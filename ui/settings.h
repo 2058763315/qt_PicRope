@@ -54,6 +54,8 @@ signals:
     void hideDelayChanged(int ms);         // 自动收起延迟
     void toggleHotkeyChanged(const QString &seq);  // 显示/收起挂绳的全局热键
     void cleanupRequested();                       // 自动清理：用户确认立即按上限裁剪
+    void clearImagesRequested();                   // 清空挂绳与图片篮子的全部图片
+    void clearTextsRequested();                    // 清空全部文字笔记
     void textRenderingChanged();                   // 文字渲染方式变更（已保存，需立即应用）
     void accentChanged();                          // 主题色变更（已保存，立即应用）
 

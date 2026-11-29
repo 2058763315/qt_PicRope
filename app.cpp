@@ -361,6 +361,20 @@ void AppController::onSettings()
         // 自动清理：用户确认立即清理时按上限裁剪现有内容
         connect(settings_, &SettingsDialog::cleanupRequested,
                 this, &AppController::enforceLimits);
+        connect(settings_, &SettingsDialog::clearImagesRequested, this, [this]{
+            QStringList ownCopies;
+            for (const Gallery::ItemPtr &item : gallery_->collected) {
+                const QString path = item->path;
+                if (QFileInfo(path).absoluteDir().absolutePath().compare(
+                        QDir(store_->inbox).absolutePath(), Qt::CaseInsensitive) == 0)
+                    ownCopies.append(path);
+            }
+            gallery_->clearAll();
+            for (const QString &path : ownCopies) QFile::moveToTrash(path);
+        });
+        connect(settings_, &SettingsDialog::clearTextsRequested, this, [this]{
+            texts_->clear();
+        });
         // 设置界面的顶部自动弹出与托盘菜单同一份状态，改动后同步两边
         connect(settings_, &SettingsDialog::edgePopupChanged, this, [this](bool enabled){
             if (shelf_) shelf_->setEdgePopupEnabled(enabled);

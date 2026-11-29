@@ -57,7 +57,8 @@ public:
 
     void remove(CaptureItem *item);              // 仅从挂绳取下
     void removeMany(const QVector<CaptureItem *> &targets);
-    void clear();
+    void clear();                            // 仅清空挂绳，保留图片篮子记录
+    void clearAll();                         // 清空挂绳与图片篮子的全部记录
     void forget(CaptureItem *item);              // 挂绳与收集同时移除记录（不删文件）
     ItemPtr replace(CaptureItem *item, const QString &newPath); // 编辑器换副本
     void prune();                                // 清理已不存在文件

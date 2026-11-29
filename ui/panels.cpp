@@ -75,9 +75,9 @@ QString commonStyle()
         + "QPushButton#primary{background:" + Accent::hex() + ";border:1px solid " + Accent::hex() + ";color:#FFFFFF;font-weight:600;}"
         + "QPushButton#primary:hover{background:" + Accent::base().darker(112).name()
         + ";border-color:" + Accent::base().darker(112).name() + ";}"
-        + "QPushButton#primary:disabled{background:" + pick("#CBD7EE", "#3A4356")
-        + ";border-color:" + pick("#CBD7EE", "#3A4356")
-        + ";color:" + pick("#F6F8FC", "#8B95A8") + ";}"
+        + "QPushButton#primary:disabled{background:" + Accent::softHex()
+        + ";border-color:" + Accent::softHex()
+        + ";color:" + Accent::strongHex() + ";}"
         + "QLineEdit{background:" + pick("#FFFFFF", "#2C323F")
         + ";border:1px solid " + pick("#DCE2EC", "#434B5C")
         + ";border-radius:9px;padding:7px 11px;selection-background-color:"
@@ -211,18 +211,23 @@ void PanelWindow::showPanel(const QRect &anchor)
 {
     QScreen *s = QGuiApplication::screenAt(anchor.center());
     if (!s) s = QGuiApplication::primaryScreen();
-    const QRect wa = s ? s->availableGeometry() : QRect(0, 0, 1280, 800);
 
-    // 贴在工具托板左侧并下移一段，避免与绳子上的图片卡片重叠；超出屏幕时向内夹紧
-    const int gap = 18;
-    const int downOffset = 96;
-    int x = anchor.left() - gap - width();
-    int y = anchor.top() + downOffset;
-    x = qMax(wa.left() + 12, x);
-    y = qMax(wa.top() + 12, qMin(y, wa.bottom() - height() - 12));
-    move(x, y);
+    auto placeOnScreen = [this, s, anchor]{
+        const QRect wa = s ? s->availableGeometry() : QRect(0, 0, 1280, 800);
+        // 贴在工具托板左侧并下移一段，避免与绳子上的图片卡片重叠；超出屏幕时向内夹紧
+        const int gap = 18;
+        const int downOffset = 96;
+        int x = anchor.left() - gap - width();
+        int y = anchor.top() + downOffset;
+        x = qMax(wa.left() + 12, x);
+        y = qMax(wa.top() + 12, qMin(y, wa.bottom() - height() - 12));
+        move(x, y);
+    };
 
     show();
+    // 首次原生显示可能覆盖此前的位置；显示后及事件循环末尾均按目标屏幕重新定位
+    placeOnScreen();
+    QTimer::singleShot(0, this, placeOnScreen);
     raise();
     activateWindow();
 }

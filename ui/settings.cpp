@@ -14,6 +14,7 @@
 #include <QDir>
 #include <QDirIterator>
 #include <QEvent>
+#include <QFile>
 #include <QFileDialog>
 #include <QFrame>
 #include <QFileInfo>
@@ -36,6 +37,7 @@
 #include <QPushButton>
 #include <QScreen>
 #include <QScrollArea>
+#include <QSet>
 #include <QScrollBar>
 #include <QSettings>
 #include <QSignalBlocker>
@@ -619,9 +621,15 @@ void SettingsDialog::showCentered()
     // 多屏下以鼠标所在屏幕居中，而不是固定主屏
     QScreen *s = QGuiApplication::screenAt(QCursor::pos());
     if (!s) s = QGuiApplication::primaryScreen();
-    const QRect wa = s ? s->availableGeometry() : QRect(0, 0, 1280, 800);
-    move(wa.center() - QPoint(width() / 2, height() / 2));   // 固定尺寸，居中即可
+    auto centerOnScreen = [this, s]{
+        const QRect wa = s ? s->availableGeometry() : QRect(0, 0, 1280, 800);
+        move(wa.center() - QPoint(width() / 2, height() / 2));
+    };
+
     show();
+    // 首次原生显示可能覆盖此前的位置；显示后及事件循环末尾均重新居中
+    centerOnScreen();
+    QTimer::singleShot(0, this, centerOnScreen);
     raise();
     activateWindow();
 }
@@ -1723,6 +1731,105 @@ void SettingsDialog::buildData(QVBoxLayout *root)
     openBtn->setMinimumHeight(30);
     openRow->addWidget(openBtn);
     root->addLayout(openRow);
+
+    // 数据维护：仅清理 Captures 中未被任何图片记录引用的文件
+    auto *orphanRow = makeRow(tr("清除无关图片"));
+    orphanRow->addStretch(1);
+    auto *orphanBtn = new QPushButton(tr("清理"), this);
+    orphanBtn->setCursor(Qt::PointingHandCursor);
+    orphanBtn->setMinimumHeight(30);
+    orphanRow->addWidget(orphanBtn);
+    root->addLayout(orphanRow);
+
+    auto *clearImagesRow = makeRow(tr("清空图片篮子"));
+    clearImagesRow->addStretch(1);
+    auto *clearImagesBtn = new QPushButton(tr("清空"), this);
+    clearImagesBtn->setCursor(Qt::PointingHandCursor);
+    clearImagesBtn->setMinimumHeight(30);
+    clearImagesRow->addWidget(clearImagesBtn);
+    root->addLayout(clearImagesRow);
+
+    auto *clearTextsRow = makeRow(tr("清空文字笔记"));
+    clearTextsRow->addStretch(1);
+    auto *clearTextsBtn = new QPushButton(tr("清空"), this);
+    clearTextsBtn->setCursor(Qt::PointingHandCursor);
+    clearTextsBtn->setMinimumHeight(30);
+    clearTextsRow->addWidget(clearTextsBtn);
+    root->addLayout(clearTextsRow);
+
+    auto refreshStorageAfterChange = [this]{
+        storageScanned_ = false;
+        if (storageExpanded_) startStorageScan();
+    };
+
+    connect(orphanBtn, &QPushButton::clicked, this, [this, refreshStorageAfterChange]{
+        auto normalized = [](const QString &path){
+            return QDir::cleanPath(QFileInfo(path).absoluteFilePath()).toLower();
+        };
+        QSet<QString> referenced;
+        for (const QString &path : store_->state.collection) referenced.insert(normalized(path));
+        for (const QString &path : store_->state.images) referenced.insert(normalized(path));
+
+        QStringList orphans;
+        qint64 totalBytes = 0;
+        const QStringList filters = {QStringLiteral("*.png"), QStringLiteral("*.jpg"),
+                                     QStringLiteral("*.jpeg"), QStringLiteral("*.bmp"),
+                                     QStringLiteral("*.gif"), QStringLiteral("*.webp")};
+        QDirIterator it(store_->inbox, filters, QDir::Files, QDirIterator::Subdirectories);
+        while (it.hasNext()) {
+            const QString path = it.next();
+            if (referenced.contains(normalized(path))) continue;
+            orphans.append(path);
+            totalBytes += it.fileInfo().size();
+        }
+        if (orphans.isEmpty()) {
+            QMessageBox::information(this, tr("清除无关图片"), tr("没有需要清理的无关图片。"));
+            return;
+        }
+        const QString message = tr("发现 %1 张未被软件记录引用的图片，共 %2。"
+                                   "这些图片将移入回收站，是否继续？")
+            .arg(orphans.size()).arg(formatBytes(totalBytes));
+        if (QMessageBox::question(this, tr("清除无关图片"), message,
+                                  QMessageBox::Yes | QMessageBox::No,
+                                  QMessageBox::No) != QMessageBox::Yes) return;
+
+        int removed = 0;
+        for (const QString &path : orphans)
+            if (QFile::moveToTrash(path)) ++removed;
+        const int failed = orphans.size() - removed;
+        const QString result = failed > 0
+            ? tr("已清理 %1 张无关图片，%2 张未能移入回收站。").arg(removed).arg(failed)
+            : tr("已清理 %1 张无关图片。").arg(removed);
+        QMessageBox::information(this, tr("清除无关图片"), result);
+        refreshStorageAfterChange();
+    });
+
+    connect(clearImagesBtn, &QPushButton::clicked, this, [this, refreshStorageAfterChange]{
+        if (store_->state.collection.isEmpty() && store_->state.images.isEmpty()) {
+            QMessageBox::information(this, tr("清空图片篮子"), tr("图片篮子已经是空的。"));
+            return;
+        }
+        const QString message = tr("将清空挂绳和图片篮子中的全部图片。软件数据目录内的图片会移入回收站，"
+                                   "外部原图不会删除。是否继续？");
+        if (QMessageBox::question(this, tr("清空图片篮子"), message,
+                                  QMessageBox::Yes | QMessageBox::No,
+                                  QMessageBox::No) != QMessageBox::Yes) return;
+        emit clearImagesRequested();
+        refreshStorageAfterChange();
+    });
+
+    connect(clearTextsBtn, &QPushButton::clicked, this, [this, refreshStorageAfterChange]{
+        if (store_->state.texts.isEmpty()) {
+            QMessageBox::information(this, tr("清空文字笔记"), tr("文字笔记已经是空的。"));
+            return;
+        }
+        if (QMessageBox::question(this, tr("清空文字笔记"),
+                                  tr("将永久删除全部文字笔记，此操作无法撤销。是否继续？"),
+                                  QMessageBox::Yes | QMessageBox::No,
+                                  QMessageBox::No) != QMessageBox::Yes) return;
+        emit clearTextsRequested();
+        refreshStorageAfterChange();
+    });
 
     connect(openBtn, &QPushButton::clicked, this, [this]{
         QDesktopServices::openUrl(QUrl::fromLocalFile(store_->root));

@@ -125,6 +125,15 @@ void Gallery::clear()
     notifyChanged();
 }
 
+void Gallery::clearAll()
+{
+    if (items.isEmpty() && collected.isEmpty()) return;
+    items.clear();
+    collected.clear();
+    saveToStore();
+    notifyChanged();
+}
+
 void Gallery::forget(CaptureItem *item)
 {
     if (!item) return;

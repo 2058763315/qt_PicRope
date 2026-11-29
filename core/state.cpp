@@ -3,6 +3,7 @@
 #include <QColor>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QSaveFile>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -10,6 +11,51 @@
 #include <QJsonValue>
 #include <QStandardPaths>
 #include <QCoreApplication>
+
+namespace {
+
+// 运行期间统一使用绝对路径；只有写入 state.json 时把 data/ 内部路径转为相对路径
+QString resolveImagePath(const QString &stored, const QString &root)
+{
+    if (stored.isEmpty()) return stored;
+    const QString portable = QDir::fromNativeSeparators(stored);
+    if (QDir::isRelativePath(portable))
+        return QDir::cleanPath(QDir(root).absoluteFilePath(portable));
+
+    const QString absolute = QDir::cleanPath(portable);
+    const QString wrapped = QStringLiteral("/") + absolute;
+    int pos = wrapped.lastIndexOf(QStringLiteral("/data/"), -1, Qt::CaseInsensitive);
+    QString relative;
+    if (pos >= 0) {
+        relative = wrapped.mid(pos + 6);
+    } else {
+        // 兼容数据目录曾被重命名的备份，至少能恢复 Captures 内的图片
+        pos = wrapped.lastIndexOf(QStringLiteral("/Captures/"), -1, Qt::CaseInsensitive);
+        if (pos >= 0) relative = QStringLiteral("Captures/") + wrapped.mid(pos + 10);
+    }
+    if (!relative.isEmpty()) {
+        const QString candidate = QDir::cleanPath(QDir(root).absoluteFilePath(relative));
+        // 即使旧设备路径在本机仍存在，也优先使用当前数据目录里已导入的副本
+        if (QFileInfo::exists(candidate)) return candidate;
+    }
+    return absolute;
+}
+
+QString imagePathForSave(const QString &path, const QString &root)
+{
+    if (path.isEmpty()) return path;
+    const QString portable = QDir::fromNativeSeparators(path);
+    if (QDir::isRelativePath(portable)) return QDir::cleanPath(portable);
+
+    const QString absolute = QDir::cleanPath(QFileInfo(portable).absoluteFilePath());
+    const QString relative = QDir(root).relativeFilePath(absolute);
+    if (!QDir::isAbsolutePath(relative) && relative != QStringLiteral("..")
+        && !relative.startsWith(QStringLiteral("../")))
+        return QDir::fromNativeSeparators(relative);
+    return absolute;   // 外部原图不在备份中，继续保留绝对路径
+}
+
+} // namespace
 
 namespace StateJson {
 
@@ -132,7 +178,23 @@ bool StateStore::load()
         logError(QStringLiteral("state.json 解析失败：") + err.errorString());
         return false;
     }
-    return StateJson::fromJson(doc.object(), state);
+    if (!StateJson::fromJson(doc.object(), state)) return false;
+
+    bool needsMigration = false;
+    auto resolveList = [this, &needsMigration](QStringList &paths){
+        for (QString &path : paths) {
+            const QString stored = QDir::fromNativeSeparators(path);
+            const bool wasAbsolute = QDir::isAbsolutePath(stored);
+            path = resolveImagePath(stored, root);
+            if (wasAbsolute && imagePathForSave(path, root) != QDir::cleanPath(stored))
+                needsMigration = true;
+        }
+    };
+    resolveList(state.images);
+    resolveList(state.collection);
+    // 旧版绝对路径在首次成功加载后立即迁移为可移植的相对路径
+    if (needsMigration) save();
+    return true;
 }
 
 bool StateStore::save()
@@ -140,7 +202,10 @@ bool StateStore::save()
     QDir().mkpath(root);
     QSaveFile f(file_);
     if (!f.open(QIODevice::WriteOnly)) { logError(QStringLiteral("无法写入 ") + file_); return false; }
-    QJsonDocument doc(StateJson::toJson(state));
+    SavedState diskState = state;
+    for (QString &path : diskState.images) path = imagePathForSave(path, root);
+    for (QString &path : diskState.collection) path = imagePathForSave(path, root);
+    QJsonDocument doc(StateJson::toJson(diskState));
     f.write(doc.toJson(QJsonDocument::Compact));
     if (!f.commit()) { logError(QStringLiteral("无法提交 ") + file_); return false; }
     return true;
