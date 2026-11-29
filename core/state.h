@@ -36,6 +36,7 @@ struct SavedState {
     bool   autoClean              = false;  // 自动清理：超出上限时移除最早的图片 / 文字
     int    imageLimit             = 200;    // 图片上限（挂绳 + 篮子合计）
     int    textLimit              = 500;    // 文字笔记上限
+    QString accentColor           = QStringLiteral("#2F6BFF");  // 主题色（强调色）
     QString displayDevice;                 // 空 = 跟随鼠标
     QString lastUpdateNotification;
     QStringList images;                    // 挂绳的图片路径（最近 50）

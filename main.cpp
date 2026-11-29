@@ -75,10 +75,11 @@ int main(int argc, char *argv[])
         if (translator.load(qmPath))
             app.installTranslator(&translator);
     }
-    // Qt 自带翻译：让 QMessageBox 的标准按钮在中文界面显示「是 / 否 / 确定」
+    // Qt 基础模块翻译：QMessageBox 标准按钮在中文界面显示「是 / 否 / 确定」
+    // Qt 6 将 QWidget / QMessageBox 翻译放在 qtbase，qt_zh_CN.qm 本身不包含这些文本
     QTranslator qtTranslator;
     if (lang == QLatin1String("zh_CN")) {
-        if (qtTranslator.load(QStringLiteral("qt_zh_CN"),
+        if (qtTranslator.load(QStringLiteral("qtbase_zh_CN"),
                               QCoreApplication::applicationDirPath()
                                   + QStringLiteral("/translations")))
             app.installTranslator(&qtTranslator);
@@ -86,6 +87,7 @@ int main(int argc, char *argv[])
 
     // 界面明暗：跟随系统 / 浅色 / 深色，在创建任何窗口前确定配色
     UiMode::setMode(store.state.appearanceMode);
+    Accent::set(QColor(store.state.accentColor));   // 主题色：按钮 / 选中 / 导航 / 托盘
 
     // 深色模式下的弹窗配色（QMessageBox 用系统默认样式，需要单独覆盖）
     app.setStyleSheet(UiMode::messageBoxStyle());

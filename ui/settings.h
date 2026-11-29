@@ -6,14 +6,18 @@
 
 #include <QUrl>
 #include <QHash>
+#include <QColor>
+#include <QVector>
 
 #include "panels.h"
 
 class StateStore;
 class UpdateChecker;
 class QButtonGroup;
+class QAbstractButton;
 class QCheckBox;
 class QComboBox;
+class QFrame;
 class QHBoxLayout;
 class QLabel;
 class QKeySequenceEdit;
@@ -22,6 +26,7 @@ class QProgressBar;
 class QProcess;
 class QPushButton;
 class QScrollArea;
+class QSlider;
 class QSpinBox;
 class QTimer;
 class QVBoxLayout;
@@ -50,6 +55,7 @@ signals:
     void toggleHotkeyChanged(const QString &seq);  // 显示/收起挂绳的全局热键
     void cleanupRequested();                       // 自动清理：用户确认立即按上限裁剪
     void textRenderingChanged();                   // 文字渲染方式变更（已保存，需立即应用）
+    void accentChanged();                          // 主题色变更（已保存，立即应用）
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;   // 可修改快捷键：点击聚焦后提示“请按下组合键”
@@ -63,6 +69,19 @@ private:
     void applyHotkeyPlaceholder();   // 使用独立标签居中显示等待提示，避免 Qt 占位提示限制
     void applyLimitChange(bool images);   // 保存上限；低于当前数量时询问是否立即清理
     void buildAppearance(QVBoxLayout *root);
+    void applyAccentColor(const QColor &color);    // 主题色：保存、同步行内面板并通知全局刷新
+    void updateAccentFromSliders();                // 行内滑块实时调整主题色
+    void updateAccentPreview();                    // 右侧色块、数值与滑块渐变
+    void refreshAccentStyles();                    // 仅更新主题色控件，不重设窗口样式
+
+    QWidget *accentPanel_ = nullptr;               // 行内 色相/饱和度/亮度 面板
+    QPushButton *accentCustomBtn_ = nullptr;
+    QFrame *accentSwatch_ = nullptr;
+    QVector<QAbstractButton*> accentDots_;
+    QSlider *accentH_ = nullptr;
+    QSlider *accentS_ = nullptr;
+    QSlider *accentV_ = nullptr;
+    QLabel *accentVals_[3] = {nullptr, nullptr, nullptr};
     void buildData(QVBoxLayout *root);
     void startStorageScan();          // 存储空间：异步统计 data 目录占用
     void refreshStorageDetail();      // 按缓存结果刷新明细（上限仅在勾选自动清理时显示）

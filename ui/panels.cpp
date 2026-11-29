@@ -60,10 +60,7 @@ QString commonStyle()
     using UiMode::pick;
     return QStringLiteral("QWidget{font-family:'Microsoft YaHei UI','Segoe UI';color:")
         + pick("#2B3240", "#DDE3EE") + ";}"
-        + "QToolButton#panelClose{color:" + pick("#7B8492", "#98A2B4")
-        + ";font-size:28px;border:none;background:transparent;border-radius:12px;}"
-        + "QToolButton#panelClose:hover{background:" + pick("#EEF1F6", "#333B4A")
-        + ";color:" + pick("#33405A", "#C9D2E2") + ";}"
+        + "QToolButton#panelClose{border:none;background:transparent;border-radius:12px;}"
         + "QPushButton{background:" + pick("#FFFFFF", "#2C323F")
         + ";border:1px solid " + pick("#DCE2EC", "#434B5C")
         + ";border-radius:9px;padding:7px 15px;color:" + pick("#33405A", "#C9D2E2") + ";}"
@@ -72,30 +69,31 @@ QString commonStyle()
         + "QPushButton:disabled{background:" + pick("#F2F5FA", "#262B36")
         + ";border-color:" + pick("#E4E9F2", "#3A414F")
         + ";color:" + pick("#AEB7C4", "#6C7688") + ";}"
-        + "QPushButton:checked{background:" + pick("#E7EFFC", "#2E3D5C")
-        + ";border-color:" + pick("#B9CFEF", "#4E6DA8")
-        + ";color:" + pick("#1B3F7A", "#CFE0FF") + ";}"
-        + "QPushButton#primary{background:#2F6BFF;border:1px solid #2F6BFF;color:#FFFFFF;font-weight:600;}"
-        + "QPushButton#primary:hover{background:#245BE0;border-color:#245BE0;}"
+        + "QPushButton:checked{background:" + Accent::softHex()
+        + ";border-color:" + Accent::strongHex()
+        + ";color:" + Accent::softTextHex() + ";}"
+        + "QPushButton#primary{background:" + Accent::hex() + ";border:1px solid " + Accent::hex() + ";color:#FFFFFF;font-weight:600;}"
+        + "QPushButton#primary:hover{background:" + Accent::base().darker(112).name()
+        + ";border-color:" + Accent::base().darker(112).name() + ";}"
         + "QPushButton#primary:disabled{background:" + pick("#CBD7EE", "#3A4356")
         + ";border-color:" + pick("#CBD7EE", "#3A4356")
         + ";color:" + pick("#F6F8FC", "#8B95A8") + ";}"
         + "QLineEdit{background:" + pick("#FFFFFF", "#2C323F")
         + ";border:1px solid " + pick("#DCE2EC", "#434B5C")
         + ";border-radius:9px;padding:7px 11px;selection-background-color:"
-        + pick("#CFE0FF", "#2E3D5C") + ";}"
-        + "QLineEdit:focus{border-color:#9DBBF0;}"
+        + Accent::softHex() + ";}"
+        + "QLineEdit:focus{border-color:" + Accent::strongHex() + ";}"
         + "QListWidget{background:" + pick("#F7F9FC", "#242934")
         + ";border:1px solid " + pick("#E4E9F1", "#3A414F")
         + ";border-radius:12px;padding:6px;outline:none;}"
         + "QListWidget::item{border-radius:9px;color:" + pick("#33405A", "#C9D2E2") + ";padding:5px;}"
-        + "QListWidget::item:selected{background:" + pick("#E7EFFC", "#2E3D5C")
-        + ";color:" + pick("#16345F", "#CFE0FF") + ";}"
-        + "QListWidget::item:hover{background:" + pick("#EDF3FD", "#2E3542") + ";}"
+        + "QListWidget::item:selected{background:" + Accent::softHex()
+        + ";color:" + Accent::softTextHex() + ";}"
+        + "QListWidget::item:hover{background:" + Accent::softHex() + ";}"
         + "QPlainTextEdit{background:" + pick("#FBFCFE", "#22262F")
         + ";border:1px solid " + pick("#E4E9F1", "#3A414F")
         + ";border-radius:12px;padding:10px;color:" + pick("#2B3240", "#DDE3EE")
-        + ";selection-background-color:" + pick("#CFE0FF", "#2E3D5C") + ";}"
+        + ";selection-background-color:" + Accent::softHex() + ";}"
         + "QLabel#muted{color:" + pick("#7D8797", "#8B95A8") + ";}";
 }
 
@@ -128,6 +126,36 @@ QIcon iconFor(const ImageContent &img)
     if (!img.thumbnail.isNull()) return QIcon(img.thumbnail);
     return placeholderIcon();
 }
+
+// 关闭按钮：自绘「×」，两条斜线严格以按钮几何中心绘制，
+// 文字「×」受字形行高影响会视觉偏下；悬停红底白叉
+class PanelCloseButton : public QToolButton
+{
+public:
+    explicit PanelCloseButton(QWidget *parent = nullptr) : QToolButton(parent)
+    {
+        setCursor(Qt::PointingHandCursor);
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        const bool over = underMouse();
+        if (over) {
+            p.setPen(Qt::NoPen);
+            p.setBrush(QColor("#E5484D"));
+            p.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 12, 12);
+        }
+        const QPointF c = QRectF(rect()).center();
+        const qreal arm = width() * 0.20;
+        p.setPen(QPen(over ? QColor(Qt::white) : UiMode::color("#7B8492", "#98A2B4"),
+                      1.8, Qt::SolidLine, Qt::RoundCap));
+        p.drawLine(QPointF(c.x() - arm, c.y() - arm), QPointF(c.x() + arm, c.y() + arm));
+        p.drawLine(QPointF(c.x() + arm, c.y() - arm), QPointF(c.x() - arm, c.y() + arm));
+    }
+};
 } // namespace
 
 // =====================================================================
@@ -157,10 +185,9 @@ PanelWindow::PanelWindow(const QString &title, QWidget *parent)
     header_->addWidget(titleLabel, 0, Qt::AlignVCenter);
     header_->addStretch(1);
 
-    auto *close = new QToolButton(this);
+    auto *close = new PanelCloseButton(this);
     closeBtn_ = close;
     close->setObjectName(QStringLiteral("panelClose"));
-    close->setText(QStringLiteral("×"));
     close->setFixedSize(36, 36);
     close->setCursor(Qt::PointingHandCursor);
     close->setToolTip(tr("关闭"));
@@ -215,11 +242,8 @@ void PanelWindow::configureHeader(int height, int titlePx, int closeSize)
         titleLabel_->setFixedHeight(height);          // 标题行整体高度
         titleLabel_->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     }
-    if (closeBtn_) {
+    if (closeBtn_)
         closeBtn_->setFixedSize(closeSize, closeSize);
-        closeBtn_->setStyleSheet(QStringLiteral(
-            "QToolButton#panelClose{font-size:%1px;}").arg(qMax(16, closeSize - 8) + 2));
-    }
     // 标题行紧贴面板顶边，正好填满标题栏高度，内容区与标题栏之间保留间距
     if (auto *v = qobject_cast<QVBoxLayout *>(layout()))
         v->setContentsMargins(kMargin + 18, kMargin, kMargin + 18, kMargin + 16);
@@ -318,9 +342,14 @@ BasketWindow::BasketWindow(Gallery *gallery, QWidget *parent)
     headerLayout()->insertWidget(2, search_, 0, Qt::AlignVCenter);
 
     auto *tabRow = new QHBoxLayout;
-    tabRow->setSpacing(6);
+    tabRow->setContentsMargins(2, 0, 0, 0);   // 给首个按钮的描边与圆角留出完整绘制空间
+    tabRow->setSpacing(10);
     pendingTab_ = new QPushButton(tr("待挂"), this);
     allTab_ = new QPushButton(tr("已挂"), this);
+    pendingTab_->setMinimumSize(96, 34);
+    allTab_->setMinimumSize(96, 34);
+    pendingTab_->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
+    allTab_->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
     pendingTab_->setCheckable(true);
     allTab_->setCheckable(true);
     pendingTab_->setChecked(true);
@@ -362,6 +391,8 @@ BasketWindow::BasketWindow(Gallery *gallery, QWidget *parent)
     QFont tf2 = tip_->font();
     tf2.setPixelSize(14);
     tip_->setFont(tf2);
+    tip_->setWordWrap(true);   // 英文说明按剩余宽度换行，避免与右侧操作按钮重叠
+    tip_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     hangBtn_ = new QPushButton(tr("挂上绳子"), this);
     hangBtn_->setObjectName(QStringLiteral("primary"));
     hangBtn_->setMinimumHeight(36);
@@ -373,8 +404,7 @@ BasketWindow::BasketWindow(Gallery *gallery, QWidget *parent)
     deleteBtn_->setEnabled(false);
     bottom->addWidget(summary_, 0, Qt::AlignVCenter);
     bottom->addSpacing(14);
-    bottom->addWidget(tip_, 0, Qt::AlignVCenter);
-    bottom->addStretch(1);
+    bottom->addWidget(tip_, 1, Qt::AlignVCenter);
     bottom->addWidget(deleteBtn_);
     bottom->addWidget(hangBtn_);
     contentLayout()->addLayout(bottom);
@@ -635,6 +665,8 @@ TextsWindow::TextsWindow(TextCollection *texts, QWidget *parent)
     hint_ = new QLabel(tr("鼠标拖动可框选，或 Ctrl / Shift 点击多选"), this);
     hint_->setObjectName(QStringLiteral("muted"));
     hint_->setFont(sf2);
+    hint_->setWordWrap(true);
+    hint_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     copyBtn_ = new QPushButton(tr("复制所选"), this);
     deleteBtn_ = new QPushButton(tr("删除所选"), this);
     copyBtn_->setCursor(Qt::PointingHandCursor);
@@ -643,8 +675,7 @@ TextsWindow::TextsWindow(TextCollection *texts, QWidget *parent)
     deleteBtn_->setEnabled(false);
     bottom->addWidget(status_, 0, Qt::AlignVCenter);
     bottom->addSpacing(12);
-    bottom->addWidget(hint_, 0, Qt::AlignVCenter);
-    bottom->addStretch(1);
+    bottom->addWidget(hint_, 1, Qt::AlignVCenter);
     bottom->addWidget(copyBtn_);
     bottom->addWidget(deleteBtn_);
     contentLayout()->addLayout(bottom);

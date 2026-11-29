@@ -1,5 +1,6 @@
 #include "state.h"
 
+#include <QColor>
 #include <QDir>
 #include <QFile>
 #include <QSaveFile>
@@ -51,6 +52,7 @@ QJsonObject toJson(const SavedState &s)
     o["AutoClean"] = s.autoClean;
     o["ImageLimit"] = s.imageLimit;
     o["TextLimit"] = s.textLimit;
+    o["AccentColor"] = s.accentColor;
     o["DisplayDevice"] = s.displayDevice;
     o["LastUpdateNotification"] = s.lastUpdateNotification;
 
@@ -90,6 +92,10 @@ bool fromJson(const QJsonObject &o, SavedState &s)
     s.autoClean = o["AutoClean"].toBool(false);
     s.imageLimit = qBound(1, o["ImageLimit"].toInt(200), 99999);
     s.textLimit = qBound(1, o["TextLimit"].toInt(500), 99999);
+    {
+        const QString a = o["AccentColor"].toString(QStringLiteral("#2F6BFF"));
+        s.accentColor = QColor(a).isValid() ? QColor(a).name() : QStringLiteral("#2F6BFF");
+    }
     s.displayDevice = o["DisplayDevice"].toString();
     s.lastUpdateNotification = o["LastUpdateNotification"].toString();
 

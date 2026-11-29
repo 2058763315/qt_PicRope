@@ -30,3 +30,16 @@ QString pick(const QString &light, const QString &dark);   // QSS 颜色二选�
 QColor  color(const char *light, const char *dark);        // 自绘颜色二选一
 QString messageBoxStyle();       // 深色返回 QMessageBox 的 QSS，浅色返回空串
 }
+
+// 主题色（强调色）：按钮、选中底色、导航选中、托盘开启状态等统一从这里取
+namespace Accent {
+void    set(const QColor &c);
+QColor  base();                  // 当前主题色
+QString hex();
+QColor  strong();                // 强调文字 / 描边（深色自动提亮）
+QColor  soft();                  // 选中底色（浅：淡色底；深：深色底混主题色）
+QColor  softText();              // 选中底色上的文字
+QString strongHex();
+QString softHex();
+QString softTextHex();
+}

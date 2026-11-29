@@ -349,6 +349,13 @@ void AppController::onSettings()
         settings_ = new SettingsDialog(store_);
         connect(settings_, &SettingsDialog::appearanceModeChanged,
                 this, &AppController::applyAppearanceMode);
+        // 主题色：设置窗口自行局部刷新，这里只刷新其它窗口，避免拖动滑块时重建面板
+        connect(settings_, &SettingsDialog::accentChanged, this, [this]{
+            if (shelf_) shelf_->refreshUiMode();
+            if (basket_) basket_->refreshUiMode();
+            if (textsWin_) textsWin_->refreshUiMode();
+            if (tray_) tray_->refreshUiMode();
+        });
         connect(settings_, &SettingsDialog::themeSelected,
                 this, &AppController::applyTheme);
         // 自动清理：用户确认立即清理时按上限裁剪现有内容

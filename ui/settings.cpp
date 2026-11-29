@@ -9,6 +9,8 @@
 #include <QCursor>
 #include <QDateTime>
 #include <QDesktopServices>
+#include <QDialog>
+#include <QDialogButtonBox>
 #include <QDir>
 #include <QDirIterator>
 #include <QEvent>
@@ -37,12 +39,14 @@
 #include <QScrollBar>
 #include <QSettings>
 #include <QSignalBlocker>
+#include <QSlider>
 #include <QSpinBox>
 #include <QStyleFactory>
 #include <QStringList>
 #include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
+#include <QWheelEvent>
 
 #include "state.h"
 #include "themes.h"
@@ -89,11 +93,11 @@ protected:
         const QRectF box(0.8, top + 0.8, 18.4, 18.4);
 
         QColor border = UiMode::color("#C6D0DF", "#4B5568");
-        if (on) border = QColor("#2F6BFF");
-        else if (underMouse()) border = QColor("#9DBBF0");
+        if (on) border = Accent::base();
+        else if (underMouse()) border = Accent::strong();
 
         p.setPen(QPen(border, 1.3));
-        p.setBrush(on ? QColor("#2F6BFF") : UiMode::color("#FFFFFF", "#2C323F"));
+        p.setBrush(on ? Accent::base() : UiMode::color("#FFFFFF", "#2C323F"));
         p.drawRoundedRect(box, 5, 5);
 
         if (on) {
@@ -120,6 +124,54 @@ protected:
 
 private:
     static constexpr int kTextGap = 26;
+};
+
+// 设置页滑块不接收滚轮改值：忽略后事件继续向父级传播，由滚动区处理页面滚动
+class NoWheelSlider : public QSlider
+{
+public:
+    using QSlider::QSlider;
+
+protected:
+    void wheelEvent(QWheelEvent *event) override { event->ignore(); }
+};
+
+// 主题色预设色点：圆形色块，选中时外圈描边 + 中心白点
+class AccentDot : public QAbstractButton
+{
+public:
+    explicit AccentDot(const QColor &color, QWidget *parent = nullptr)
+        : QAbstractButton(parent), color_(color)
+    {
+        setCheckable(true);
+        setFixedSize(24, 24);
+        setCursor(Qt::PointingHandCursor);
+        setToolTip(color.name());
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        const QRectF r(4, 4, width() - 8, height() - 8);
+        if (isChecked()) {
+            p.setPen(QPen(color_, 2));
+            p.setBrush(Qt::NoBrush);
+            p.drawEllipse(r.adjusted(-1.5, -1.5, 1.5, 1.5));
+        }
+        p.setPen(Qt::NoPen);
+        p.setBrush(color_);
+        p.drawEllipse(r);
+        if (isChecked()) {
+            p.setBrush(Qt::white);
+            const QPointF c = r.center();
+            p.drawEllipse(QRectF(c.x() - 2.5, c.y() - 2.5, 5, 5));
+        }
+    }
+
+private:
+    QColor color_;
 };
 
 // 外观缩略图：按真实挂绳的样子画——一根轻微下垂的绳子，挂着三张带木夹的图片卡
@@ -286,6 +338,24 @@ void syncSegmented(QButtonGroup *group, const QVariant &value)
     if (auto *b = group->button(bestId)) b->setChecked(true);
 }
 
+// 左侧导航从创建到主题色刷新都使用同一份局部 QSS：圆角描边按钮、文字居中
+QString navButtonStyle()
+{
+    return QStringLiteral(
+        "QPushButton#navBtn{background:%1;border:1px solid %2;border-radius:9px;"
+        "padding:7px 15px;text-align:center;color:%3;}"
+        "QPushButton#navBtn:hover{background:%4;border-color:%5;}"
+        "QPushButton#navBtn:checked{background:%6;border-color:%7;color:%8;}")
+        .arg(UiMode::pick("#FFFFFF", "#2C323F"))
+        .arg(UiMode::pick("#DCE2EC", "#434B5C"))
+        .arg(UiMode::pick("#33405A", "#C9D2E2"))
+        .arg(Accent::softHex())
+        .arg(UiMode::pick("#C9D3E2", "#4B5568"))
+        .arg(Accent::softHex())
+        .arg(Accent::strongHex())
+        .arg(Accent::softTextHex());
+}
+
 // 分段选择器：灰底圆角容器 + 互斥按钮，替代下拉框；选项值存于按钮 segData 属性
 QButtonGroup *makeSegmented(QHBoxLayout *row, QWidget *parent,
                             const QVector<QPair<QString, QVariant>> &items,
@@ -297,10 +367,11 @@ QButtonGroup *makeSegmented(QHBoxLayout *row, QWidget *parent,
         + UiMode::pick("#EDF1F7", "#2A303C") + ";border-radius:9px;}"
         + "QFrame#seg QPushButton{background:transparent;border:none;border-radius:6px;"
         + "padding:5px 12px;color:" + UiMode::pick("#3A475C", "#C9D2E2") + ";font-size:14px;}"
-        + "QFrame#seg QPushButton:hover{color:" + UiMode::pick("#16345F", "#CFE0FF") + ";}"
+        + "QFrame#seg QPushButton:hover{color:" + Accent::softTextHex() + ";}"
         // 选中态不加粗：加粗会让文字超出按常规字重算出的按钮宽度，被按钮边界裁掉
         + "QFrame#seg QPushButton:checked{background:" + UiMode::pick("#FFFFFF", "#3C465A")
-        + ";color:" + UiMode::pick("#16345F", "#CFE0FF") + ";}");
+        + ";color:" + Accent::softTextHex() + ";}");
+    wrap->setProperty("segBase", wrap->styleSheet());
     auto *lay = new QHBoxLayout(wrap);
     lay->setContentsMargins(3, 3, 3, 3);
     lay->setSpacing(2);
@@ -347,11 +418,11 @@ protected:
         const QRectF r = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
 
         QColor border = UiMode::color("#E3E8F0", "#3A414F");
-        if (isChecked()) border = QColor("#6E9AFF");
+        if (isChecked()) border = Accent::base().lighter(135);
         else if (underMouse()) border = UiMode::color("#C8D6EC", "#4B5568");
 
         p.setPen(QPen(border, isChecked() ? 2.0 : 1.0));
-        p.setBrush(isChecked() ? UiMode::color("#F7FAFF", "#2E3D5C") : UiMode::color("#FFFFFF", "#2C323F"));
+        p.setBrush(isChecked() ? Accent::soft() : UiMode::color("#FFFFFF", "#2C323F"));
         p.drawRoundedRect(r, 12, 12);
 
         const QSize iconSize(130, 68);
@@ -363,7 +434,7 @@ protected:
         f.setPixelSize(14);
         f.setBold(isChecked());
         p.setFont(f);
-        p.setPen(isChecked() ? UiMode::color("#173A70", "#CFE0FF") : UiMode::color("#3A4557", "#C9D2E2"));
+        p.setPen(isChecked() ? Accent::softText() : UiMode::color("#3A4557", "#C9D2E2"));
         p.drawText(QRect(6, iy + iconSize.height() + 4, width() - 12, 20),
                    Qt::AlignHCenter | Qt::AlignVCenter, name_);
     }
@@ -425,8 +496,8 @@ SettingsDialog::SettingsDialog(StateStore *store, QWidget *parent)
         + "QComboBox:hover{border-color:" + pick("#C9D3E2", "#4B5568") + ";}"
         + "QComboBox QAbstractItemView{background:" + pick("#FFFFFF", "#2C323F")
         + ";border:1px solid " + pick("#DCE2EC", "#434B5C")
-        + ";selection-background-color:" + pick("#E7EFFC", "#2E3D5C")
-        + ";selection-color:" + pick("#16345F", "#CFE0FF") + ";outline:none;}"
+        + ";selection-background-color:" + Accent::softHex()
+        + ";selection-color:" + Accent::softTextHex() + ";outline:none;}"
         + "QKeySequenceEdit QLineEdit{background:" + pick("#FFFFFF", "#2C323F")
         + ";border:1px solid " + pick("#DCE2EC", "#434B5C")
         + ";border-radius:8px;padding:4px 12px;color:" + pick("#33405A", "#C9D2E2") + ";}"
@@ -435,16 +506,11 @@ SettingsDialog::SettingsDialog(StateStore *store, QWidget *parent)
         + ";border-radius:8px;padding:4px 10px;color:" + pick("#33405A", "#C9D2E2") + ";}"
         + "QProgressBar{background:" + pick("#EEF2F8", "#2A303C")
         + ";border:1px solid " + pick("#E1E7F0", "#3A414F") + ";border-radius:6px;}"
-        + "QProgressBar::chunk{background:#2F6BFF;border-radius:5px;}"
+        + "QProgressBar::chunk{background:" + Accent::hex() + ";border-radius:5px;}"
         + "QScrollArea{background:" + pick("#FDFEFF", "#20242C") + ";border:none;}"
         + "QScrollArea > QWidget > QWidget{background:" + pick("#FDFEFF", "#20242C") + ";}"
         + "QWidget#settingsBody{background:" + pick("#FDFEFF", "#20242C") + ";}"
         + "QScrollBar:vertical{background:transparent;width:8px;margin:2px 0;}"
-        + "QPushButton#navBtn{background:transparent;border:none;border-radius:8px;"
-        + "padding:8px 12px;text-align:left;color:" + pick("#3A475C", "#C9D2E2") + ";font-size:16px;}"
-        + "QPushButton#navBtn:hover{background:" + pick("#EDF2FA", "#2E3542") + ";}"
-        + "QPushButton#navBtn:checked{background:" + pick("#E6EEFC", "#2E3D5C")
-        + ";color:" + pick("#1D4FD8", "#9DBBF0") + ";font-weight:600;}"
         + "QScrollBar::handle:vertical{background:" + pick("#D2DAE8", "#434B5C") + ";border-radius:4px;min-height:30px;}"
         + "QScrollBar::handle:vertical:hover{background:" + pick("#BFC9DA", "#556178") + ";}"
         + "QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{height:0;}"
@@ -630,6 +696,7 @@ QWidget *SettingsDialog::buildNav()
     for (const auto &it : items) {
         auto *btn = new QPushButton(it.second, nav);
         btn->setObjectName(QStringLiteral("navBtn"));
+        btn->setStyleSheet(navButtonStyle());
         btn->setCheckable(true);
         btn->setCursor(Qt::PointingHandCursor);
         navGroup_->addButton(btn, id++);
@@ -851,7 +918,7 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
             pal.setColor(QPalette::ButtonText, fg);
             pal.setColor(QPalette::Window, bg);
             pal.setColor(QPalette::WindowText, fg);
-            pal.setColor(QPalette::Highlight, QColor(QStringLiteral("#2F6BFF")));
+            pal.setColor(QPalette::Highlight, Accent::base());
             pal.setColor(QPalette::HighlightedText, QColor(QStringLiteral("#FFFFFF")));
             spin->setPalette(pal);
         }
@@ -1130,6 +1197,125 @@ void SettingsDialog::buildShortcuts(QVBoxLayout *root)
     });
 }
 
+void SettingsDialog::applyAccentColor(const QColor &color)
+{
+    if (!color.isValid()) return;
+    const bool changed = Accent::base() != color;
+    Accent::set(color);
+
+    int h = 0, s = 0, v = 0;
+    color.getHsv(&h, &s, &v);
+    {
+        const QSignalBlocker blockH(accentH_);
+        const QSignalBlocker blockS(accentS_);
+        const QSignalBlocker blockV(accentV_);
+        accentH_->setValue(qMax(0, h));
+        accentS_->setValue(qRound(s * 100.0 / 255.0));
+        accentV_->setValue(qRound(v * 100.0 / 255.0));
+    }
+    updateAccentPreview();
+    refreshAccentStyles();
+
+    if (changed) {
+        store_->state.accentColor = color.name();
+        store_->save();
+        emit accentChanged();
+    }
+}
+
+void SettingsDialog::updateAccentFromSliders()
+{
+    const int h = accentH_->value();
+    const int s = qRound(accentS_->value() * 255 / 100.0);
+    const int v = qRound(accentV_->value() * 255 / 100.0);
+    applyAccentColor(QColor::fromHsv(h, s, v));
+}
+
+void SettingsDialog::updateAccentPreview()
+{
+    const int hh = accentH_->value();
+    const int ss = qRound(accentS_->value() * 255 / 100.0);
+    const int vv = qRound(accentV_->value() * 255 / 100.0);
+    const QColor current = Accent::base();
+
+    accentVals_[0]->setText(QStringLiteral("%1°").arg(hh));
+    accentVals_[1]->setText(QStringLiteral("%1%").arg(accentS_->value()));
+    accentVals_[2]->setText(QStringLiteral("%1%").arg(accentV_->value()));
+    accentSwatch_->setStyleSheet(QStringLiteral(
+        "background:%1;border:1px solid %2;border-radius:6px;")
+        .arg(current.name(), UiMode::pick("#D5DCE8", "#4B5568")));
+    accentSwatch_->setToolTip(current.name().toUpper());
+
+    auto grad = [](const QVector<QPair<qreal, QColor>> &stops) {
+        QString out = QStringLiteral("qlineargradient(x1:0,y1:0,x2:1,y2:0");
+        for (const auto &p : stops)
+            out += QStringLiteral(", stop:%1 %2").arg(p.first).arg(p.second.name());
+        return out + QLatin1Char(')');
+    };
+    auto style = [&](const QString &gradient) {
+        return QStringLiteral(
+            "QSlider::groove:horizontal{height:8px;border-radius:4px;background:%1;}"
+            "QSlider::handle:horizontal{width:16px;height:16px;margin:-5px 0;border-radius:8px;"
+            "background:#FFFFFF;border:2px solid %2;}").arg(gradient, current.name());
+    };
+
+    QVector<QPair<qreal, QColor>> hueStops;
+    for (int i = 0; i <= 6; ++i)
+        hueStops.append({i / 6.0, QColor::fromHsv(qMin(359, i * 60), 255, 255)});
+    accentH_->setStyleSheet(style(grad(hueStops)));
+    accentS_->setStyleSheet(style(grad({
+        {0.0, QColor::fromHsv(hh, 0, vv)}, {1.0, QColor::fromHsv(hh, 255, vv)}})));
+    accentV_->setStyleSheet(style(grad({
+        {0.0, QColor(Qt::black)}, {1.0, QColor::fromHsv(hh, ss, 255)}})));
+}
+
+void SettingsDialog::refreshAccentStyles()
+{
+    // 不再重设 SettingsDialog 或 qApp 的样式表，避免 Qt 重新解析整页 QSS 时改变字体和控件外观
+    const QString navStyle = navButtonStyle();
+    for (QAbstractButton *btn : navGroup_->buttons()) btn->setStyleSheet(navStyle);
+
+    const QString segAccent = QStringLiteral(
+        "QFrame#seg QPushButton:hover,QFrame#seg QPushButton:checked{color:%1;}")
+        .arg(Accent::softTextHex());
+    for (QFrame *seg : findChildren<QFrame *>(QStringLiteral("seg")))
+        seg->setStyleSheet(seg->property("segBase").toString() + segAccent);
+
+    for (QSpinBox *spin : findChildren<QSpinBox *>()) {
+        QPalette pal = spin->palette();
+        pal.setColor(QPalette::Highlight, Accent::base());
+        pal.setColor(QPalette::HighlightedText, QColor(Qt::white));
+        spin->setPalette(pal);
+    }
+
+    const QString progressStyle = QStringLiteral(
+        "QProgressBar{background:%1;border:1px solid %2;border-radius:6px;}"
+        "QProgressBar::chunk{background:%3;border-radius:5px;}")
+        .arg(UiMode::pick("#EEF2F8", "#2A303C"),
+             UiMode::pick("#E1E7F0", "#3A414F"), Accent::hex());
+    progress_->setStyleSheet(progressStyle);
+    exportProgress_->setStyleSheet(progressStyle);
+
+    hotkeyLine_->setStyleSheet(QStringLiteral(
+        "QLineEdit{background:%1;border:1px solid %2;border-radius:8px;padding:4px 12px;color:%3;"
+        "selection-background-color:%4;selection-color:%5;}"
+        "QLineEdit:focus{border-color:%6;}")
+        .arg(UiMode::pick("#FFFFFF", "#2C323F"))
+        .arg(UiMode::pick("#DCE2EC", "#434B5C"))
+        .arg(UiMode::pick("#33405A", "#C9D2E2"))
+        .arg(Accent::softHex())
+        .arg(Accent::softTextHex())
+        .arg(Accent::strongHex()));
+
+    for (QAbstractButton *dot : accentDots_) {
+        dot->setChecked(QColor(dot->property("dotColor").toString()) == Accent::base());
+        dot->update();
+    }
+    // 勾选框、主题卡等自绘控件在 paintEvent 中读取 Accent，统一安排重绘
+    for (QWidget *w : findChildren<QWidget *>()) w->update();
+    update();
+}
+
 void SettingsDialog::buildAppearance(QVBoxLayout *root)
 {
     auto *title = makeSectionTitle(tr("外观"), this);
@@ -1156,6 +1342,89 @@ void SettingsDialog::buildAppearance(QVBoxLayout *root)
             store_->save();
             emit appearanceModeChanged(mode);   // 由 AppController 立即刷新全部界面
         });
+    }
+
+    // 主题色：预设色点 + 自定义（右侧色块显示当前颜色，默认 #2F6BFF）
+    // 自定义展开为行内 色相 / 饱和度 / 亮度 滑块，与自动清理子项一致，不弹窗
+    {
+        auto *row = new QHBoxLayout;
+        row->setContentsMargins(0, 0, 0, 0);
+        auto *lab = new QLabel(tr("主题色"), this);
+        lab->setObjectName(QStringLiteral("rowLabel"));
+        lab->setToolTip(tr("应用于按钮、选中项、左侧导航与托盘开启状态"));
+        row->addWidget(lab);
+        row->addStretch(1);
+
+        static const char *presets[] = {"#2F6BFF", "#7C5CFF", "#1FA8A0", "#2FA36B", "#E8853D", "#E5484D"};
+        for (const char *hex : presets) {
+            auto *dot = new AccentDot(QColor(QString::fromLatin1(hex)), this);
+            dot->setProperty("dotColor", QVariant(QString::fromLatin1(hex)));
+            dot->setChecked(Accent::base() == QColor(QString::fromLatin1(hex)));
+            connect(dot, &AccentDot::clicked, this,
+                    [this, hex]{ applyAccentColor(QColor(QString::fromLatin1(hex))); });
+            accentDots_.append(dot);
+            row->addWidget(dot);
+        }
+        row->addSpacing(8);
+
+        accentCustomBtn_ = new QPushButton(tr("自定义"), this);
+        accentCustomBtn_->setCursor(Qt::PointingHandCursor);
+        row->addWidget(accentCustomBtn_);
+        row->addSpacing(8);
+
+        accentSwatch_ = new QFrame(this);
+        accentSwatch_->setFixedSize(38, 26);
+        row->addWidget(accentSwatch_);
+        root->addLayout(row);
+
+        // 行内调节面板：默认收起
+        accentPanel_ = new QWidget(this);
+        auto *pl = new QVBoxLayout(accentPanel_);
+        pl->setContentsMargins(0, 4, 0, 4);
+        pl->setSpacing(10);
+        QSlider *sliders[3];
+        const QString names[3] = {tr("色相"), tr("饱和度"), tr("亮度")};
+        const int maxes[3] = {359, 100, 100};
+        for (int i = 0; i < 3; ++i) {
+            auto *r = new QHBoxLayout;
+            r->setContentsMargins(0, 0, 0, 0);
+            auto *l = new QLabel(names[i], accentPanel_);
+            l->setObjectName(QStringLiteral("rowLabel"));
+            l->setFixedWidth(64);
+            r->addWidget(l);
+            auto *sl = new NoWheelSlider(Qt::Horizontal, accentPanel_);
+            sl->setRange(0, maxes[i]);
+            sl->setMinimumHeight(36);   // 与普通设置行一致，避免三条滑块上下挤在一起
+            r->addWidget(sl, 1);
+            auto *val = new QLabel(accentPanel_);
+            val->setObjectName(QStringLiteral("percent"));
+            val->setFixedWidth(48);
+            val->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+            r->addWidget(val);
+            pl->addLayout(r);
+            sliders[i] = sl;
+            accentVals_[i] = val;
+        }
+        accentH_ = sliders[0];
+        accentS_ = sliders[1];
+        accentV_ = sliders[2];
+
+        int h = 0, s = 0, v = 0;
+        Accent::base().getHsv(&h, &s, &v);
+        accentH_->setValue(qMax(0, h));
+        accentS_->setValue(qRound(s * 100.0 / 255.0));
+        accentV_->setValue(qRound(v * 100.0 / 255.0));
+        for (auto *sl : sliders)
+            connect(sl, &QSlider::valueChanged, this, &SettingsDialog::updateAccentFromSliders);
+
+        accentPanel_->setVisible(false);
+        root->addWidget(accentPanel_);
+        connect(accentCustomBtn_, &QPushButton::clicked, this, [this]{
+            const bool show = !accentPanel_->isVisible();
+            accentPanel_->setVisible(show);
+            accentCustomBtn_->setText(show ? tr("收起") : tr("自定义"));
+        });
+        updateAccentPreview();      // 初始化色块 / 数值 / 渐变，不改主题色
     }
 
     auto *grid = new QGridLayout;

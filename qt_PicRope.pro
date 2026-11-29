@@ -66,6 +66,6 @@ TRANSLATIONS += translations/PicRope_en.ts
 # 构建后把翻译文件复制到产物旁，确保运行时能加载 .qm
 win32 {
     QMAKE_POST_LINK += copy /y $$shell_quote($$shell_path($$PWD/translations/PicRope_en.qm)) $$shell_quote($$shell_path($$OUT_PWD/release/translations/PicRope_en.qm))
-    # Qt 自带中文翻译：QMessageBox 标准按钮显示「是 / 否 / 确定」
-    QMAKE_POST_LINK += $$escape_expand(\\n\\t)copy /y $$shell_quote($$shell_path($$[QT_INSTALL_TRANSLATIONS]/qt_zh_CN.qm)) $$shell_quote($$shell_path($$OUT_PWD/release/translations/qt_zh_CN.qm))
+    # Qt 基础模块中文翻译：QMessageBox 标准按钮显示「是 / 否 / 确定」
+    QMAKE_POST_LINK += $$escape_expand(\\n\\t)copy /y $$shell_quote($$shell_path($$[QT_INSTALL_TRANSLATIONS]/qtbase_zh_CN.qm)) $$shell_quote($$shell_path($$OUT_PWD/release/translations/qtbase_zh_CN.qm))
 }

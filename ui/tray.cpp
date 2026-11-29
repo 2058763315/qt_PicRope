@@ -14,15 +14,15 @@ namespace {
 // indicator 宽度归零，所有菜单文字统一靠左对齐
 QString menuStyle()
 {
-    const QString accent = UiMode::pick("#2F6BFF", "#8FB3FF");
+    const QString accent = Accent::strongHex();
     return QStringLiteral("QMenu{background:") + UiMode::pick("#FFFFFF", "#262B36")
         + ";border:1px solid " + UiMode::pick("#E1E6EE", "#3A414F") + ";padding:6px;}"
         + "QMenu::item{padding:6px 14px 6px 12px;border-radius:6px;text-align:left;font-size:14px;color:"
         + UiMode::pick("#2A303A", "#DDE3EE") + ";}"
-        + "QMenu::item:selected{background:" + UiMode::pick("#EEF3FB", "#333B4A")
-        + ";color:" + UiMode::pick("#12233E", "#CFE0FF") + ";}"
+        + "QMenu::item:selected{background:" + Accent::softHex()
+        + ";color:" + Accent::softTextHex() + ";}"
         + "QMenu::item:checked{color:" + accent + ";}"
-        + "QMenu::item:selected:checked{background:" + UiMode::pick("#EEF3FB", "#333B4A")
+        + "QMenu::item:selected:checked{background:" + Accent::softHex()
         + ";color:" + accent + ";}"
         + "QMenu::separator{height:1px;background:" + UiMode::pick("#EDF0F5", "#3A414F") + ";margin:5px 10px;}"
         + "QMenu::indicator{width:0;height:0;}";

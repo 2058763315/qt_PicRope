@@ -41,8 +41,41 @@ QString UiMode::messageBoxStyle()
         "QMessageBox QPushButton{background:#2C323F;border:1px solid #434B5C;"
         "border-radius:8px;padding:6px 18px;color:#C9D2E2;min-width:64px;}"
         "QMessageBox QPushButton:hover{background:#333B4A;border-color:#4B5568;}"
-        "QMessageBox QPushButton:default{background:#2F6BFF;border-color:#2F6BFF;color:#FFFFFF;}");
+        "QMessageBox QPushButton:default{background:") + Accent::hex()
+        + QStringLiteral(";border-color:") + Accent::hex() + QStringLiteral(";color:#FFFFFF;}");
 }
+
+namespace {
+QColor g_accent(QStringLiteral("#2F6BFF"));
+
+// t = 主题色所占比例，其余为底色
+QColor mixWith(const QColor &other, double t)
+{
+    return QColor::fromRgbF(g_accent.redF() * t + other.redF() * (1 - t),
+                            g_accent.greenF() * t + other.greenF() * (1 - t),
+                            g_accent.blueF() * t + other.blueF() * (1 - t));
+}
+}
+
+void Accent::set(const QColor &c) { if (c.isValid()) g_accent = c; }
+QColor Accent::base() { return g_accent; }
+QString Accent::hex() { return g_accent.name(); }
+QColor Accent::strong()
+{
+    return UiMode::isDark() ? mixWith(QColor(Qt::white), 0.55) : g_accent.darker(120);
+}
+QColor Accent::soft()
+{
+    return UiMode::isDark() ? mixWith(QColor(QStringLiteral("#2C323F")), 0.32)
+                            : mixWith(QColor(Qt::white), 0.12);
+}
+QColor Accent::softText()
+{
+    return UiMode::isDark() ? mixWith(QColor(Qt::white), 0.78) : g_accent.darker(180);
+}
+QString Accent::strongHex() { return strong().name(); }
+QString Accent::softHex() { return soft().name(); }
+QString Accent::softTextHex() { return softText().name(); }
 
 QVector<LineTheme> LineTheme::all()
 {
