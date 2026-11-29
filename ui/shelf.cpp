@@ -20,6 +20,7 @@
 
 #include "gallery.h"
 #include "state.h"
+#include "themes.h"
 #include "card.h"
 #include "win32.h"
 
@@ -27,15 +28,15 @@ namespace {
 constexpr int kShelfH = 236;
 constexpr int kPeekMs = 2200;
 constexpr int kEdgeMs = 320;
-const QColor kInk("#3C4654");
 
 QIcon glyphIcon(const QString &kind)
 {
+    const QColor ink = UiMode::color("#3C4654", "#C9D2E2");   // 深色 dock 上图标反白
     QPixmap pm(40, 40);
     pm.fill(Qt::transparent);
     QPainter p(&pm);
     p.setRenderHint(QPainter::Antialiasing);
-    p.setPen(QPen(kInk, 3.4));
+    p.setPen(QPen(ink, 3.4));
     p.setBrush(Qt::NoBrush);
     if (kind == QLatin1String("basket")) {
         QPainterPath body;
@@ -55,7 +56,7 @@ QIcon glyphIcon(const QString &kind)
         // 文字笔记：方形笔记本 + 左侧装订 + 三条横线
         p.drawRoundedRect(QRectF(11, 8, 21, 24), 3.5, 3.5);
         p.save();
-        p.setPen(QPen(kInk, 2.4));
+        p.setPen(QPen(ink, 2.4));
         p.drawLine(QPointF(7, 13), QPointF(12, 13));
         p.drawLine(QPointF(7, 20), QPointF(12, 20));
         p.drawLine(QPointF(7, 27), QPointF(12, 27));
@@ -65,7 +66,7 @@ QIcon glyphIcon(const QString &kind)
         p.restore();
     } else if (kind == QLatin1String("gear")) {
         // 设置：圆盘 + 八颗齿 + 中心孔
-        p.setPen(QPen(kInk, 3.0));
+        p.setPen(QPen(ink, 3.0));
         const QPointF c(20, 20);
         for (int i = 0; i < 8; ++i) {
             const qreal a = i * 3.14159265358979 / 4.0;
@@ -101,10 +102,19 @@ public:
         setIconSize(QSize(20, 20));
         setFixedSize(38, 38);
         setCursor(Qt::PointingHandCursor);
-        setStyleSheet(
-            "QToolButton{background:transparent;border:none;border-radius:10px;}"
-            "QToolButton:hover{background:rgba(28,38,54,0.08);}"
-            "QToolButton:pressed{background:rgba(28,38,54,0.16);}");
+        applyHoverStyle();
+    }
+
+    // hover / 按下底色随明暗主题变化
+    void applyHoverStyle()
+    {
+        setStyleSheet(QStringLiteral(
+            "QToolButton{background:transparent;border:none;border-radius:10px;}")
+            + (UiMode::isDark()
+                ? QStringLiteral("QToolButton:hover{background:rgba(255,255,255,0.10);}"
+                                 "QToolButton:pressed{background:rgba(255,255,255,0.18);}")
+                : QStringLiteral("QToolButton:hover{background:rgba(28,38,54,0.08);}"
+                                 "QToolButton:pressed{background:rgba(28,38,54,0.16);}")));
     }
 
     void setBadge(int n)
@@ -122,7 +132,7 @@ protected:
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing);
         QFont f = font();
-        f.setPixelSize(9);
+        f.setPixelSize(11);
         f.setBold(true);
         p.setFont(f);
         const QString text = badge_ > 99 ? QStringLiteral("99+") : QString::number(badge_);
@@ -570,6 +580,16 @@ ShotCard *ShelfWindow::makeCard(const Gallery::ItemPtr &item, int index)
     return card;
 }
 
+void ShelfWindow::refreshUiMode()
+{
+    // 工具按钮：图标按新模式重新生成，hover 底色同步
+    if (basketBtn_) { basketBtn_->setIcon(glyphIcon(QStringLiteral("basket"))); basketBtn_->applyHoverStyle(); }
+    if (textsBtn_) { textsBtn_->setIcon(glyphIcon(QStringLiteral("texts"))); textsBtn_->applyHoverStyle(); }
+    if (settingsBtn_) { settingsBtn_->setIcon(glyphIcon(QStringLiteral("gear"))); settingsBtn_->applyHoverStyle(); }
+    if (hideBtn_) { hideBtn_->setIcon(glyphIcon(QStringLiteral("hide"))); hideBtn_->applyHoverStyle(); }
+    update();   // dock / 空状态 / 卡片自绘颜色由 paintEvent 按 UiMode 重绘
+}
+
 void ShelfWindow::setTheme(const LineTheme &t)
 {
     theme_ = t;
@@ -667,12 +687,17 @@ void ShelfWindow::paintEvent(QPaintEvent *)
                               14 + i, 14 + i);
         }
         QLinearGradient dockFill(QPointF(dock.left(), dock.top()), QPointF(dock.left(), dock.bottom()));
-        dockFill.setColorAt(0.0, QColor(255, 255, 255, 248));
-        dockFill.setColorAt(1.0, QColor(246, 249, 253, 240));
+        if (UiMode::isDark()) {
+            dockFill.setColorAt(0.0, QColor(32, 36, 44, 248));
+            dockFill.setColorAt(1.0, QColor(38, 43, 54, 240));
+        } else {
+            dockFill.setColorAt(0.0, QColor(255, 255, 255, 248));
+            dockFill.setColorAt(1.0, QColor(246, 249, 253, 240));
+        }
         p.setBrush(dockFill);
-        p.setPen(QPen(QColor("#E3E8F0"), 1));
+        p.setPen(QPen(UiMode::color("#E3E8F0", "#3A414F"), 1));
         p.drawRoundedRect(QRectF(dock), 14, 14);
-        p.setBrush(QColor(255, 255, 255, 130));
+        p.setBrush(QColor(255, 255, 255, UiMode::isDark() ? 40 : 130));
         p.setPen(Qt::NoPen);
         p.drawRoundedRect(QRectF(dock.left() + 8, dock.top() + 2.5, dock.width() - 16, 2), 1, 1);
     }
@@ -691,29 +716,29 @@ void ShelfWindow::paintEvent(QPaintEvent *)
             p.drawRoundedRect(hint.adjusted(-i * 0.7, -i * 0.4 + 3, i * 0.7, i * 0.9 + 3),
                               16 + i * 0.6, 16 + i * 0.6);
         }
-        p.setBrush(QColor(255, 255, 255, 246));
-        p.setPen(QPen(QColor("#DFE5EE"), 1));
+        p.setBrush(UiMode::isDark() ? QColor(38, 43, 54, 246) : QColor(255, 255, 255, 246));
+        p.setPen(QPen(UiMode::color("#DFE5EE", "#3A414F"), 1));
         p.drawRoundedRect(hint, 16, 16);
 
         QFont f = font();
-        f.setPixelSize(15);
+        f.setPixelSize(17);
         f.setBold(true);
         p.setFont(f);
-        p.setPen(QColor("#2B3240"));
+        p.setPen(UiMode::color("#2B3240", "#E8ECF4"));
         p.drawText(QRectF(hint.left(), hint.top() + 17, hint.width(), 20),
                    Qt::AlignHCenter | Qt::AlignVCenter, tr("当前没有图片"));
 
-        f.setPixelSize(12);
+        f.setPixelSize(14);
         f.setBold(false);
         p.setFont(f);
-        p.setPen(QColor("#6E7886"));
+        p.setPen(UiMode::color("#6E7886", "#9AA5B8"));
         p.drawText(QRectF(hint.left(), hint.top() + 42, hint.width(), 18),
                    Qt::AlignHCenter | Qt::AlignVCenter,
                    tr("截图或复制图片后，会自动挂到这里"));
 
-        f.setPixelSize(11);
+        f.setPixelSize(13);
         p.setFont(f);
-        p.setPen(QColor("#9AA4B2"));
+        p.setPen(UiMode::color("#9AA4B2", "#7E8AA0"));
         p.drawText(QRectF(hint.left(), hint.top() + 63, hint.width(), 18),
                    Qt::AlignHCenter | Qt::AlignVCenter,
                    tr("Win + Shift + S 截图 · 单击图片即复制"));

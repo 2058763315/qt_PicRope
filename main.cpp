@@ -5,8 +5,10 @@
 
 #include <QApplication>
 #include <QFontDatabase>
+#include <QFontInfo>
 #include <QIcon>
 #include <QLockFile>
+#include <QLocale>
 #include <QDir>
 #include <QMessageBox>
 #include <QStandardPaths>
@@ -14,12 +16,13 @@
 
 #include "app.h"
 #include "state.h"
+#include "themes.h"
 
 int main(int argc, char *argv[])
 {
     QApplication app(argc, argv);
     QApplication::setApplicationName(QStringLiteral("PicRope"));
-    QApplication::setApplicationVersion(QStringLiteral("1.1.6"));
+    QApplication::setApplicationVersion(QStringLiteral("1.1.7"));
     QApplication::setApplicationDisplayName(QStringLiteral("图绳 PicRope"));
     QApplication::setOrganizationName(QStringLiteral("PicRope"));
     QApplication::setWindowIcon(QIcon(QStringLiteral(":/app.ico")));
@@ -33,6 +36,8 @@ int main(int argc, char *argv[])
                                      QStringLiteral("Segoe UI") }) {
             if (families.contains(name)) { f.setFamily(name); break; }
         }
+        // 全局默认字号在系统基础上 +2px；显式 setPixelSize / QSS font-size 处另行 +2
+        f.setPixelSize(QFontInfo(f).pixelSize() + 2);
         QApplication::setFont(f);
     }
 
@@ -57,13 +62,33 @@ int main(int argc, char *argv[])
     store.load();
 
     // 界面语言：根据持久化设置加载对应翻译文件（重启生效）
+    // system = 跟随系统：中文区域用简体中文，其余用英文
+    QString lang = store.state.language;
+    if (lang.isEmpty() || lang == QLatin1String("system")) {
+        lang = QLocale::system().name().startsWith(QLatin1String("zh"), Qt::CaseInsensitive)
+            ? QStringLiteral("zh_CN") : QStringLiteral("en");
+    }
     QTranslator translator;
-    if (store.state.language == QLatin1String("en")) {
+    if (lang == QLatin1String("en")) {
         const QString qmPath = QCoreApplication::applicationDirPath()
             + QStringLiteral("/translations/PicRope_en.qm");
         if (translator.load(qmPath))
             app.installTranslator(&translator);
     }
+    // Qt 自带翻译：让 QMessageBox 的标准按钮在中文界面显示「是 / 否 / 确定」
+    QTranslator qtTranslator;
+    if (lang == QLatin1String("zh_CN")) {
+        if (qtTranslator.load(QStringLiteral("qt_zh_CN"),
+                              QCoreApplication::applicationDirPath()
+                                  + QStringLiteral("/translations")))
+            app.installTranslator(&qtTranslator);
+    }
+
+    // 界面明暗：跟随系统 / 浅色 / 深色，在创建任何窗口前确定配色
+    UiMode::setMode(store.state.appearanceMode);
+
+    // 深色模式下的弹窗配色（QMessageBox 用系统默认样式，需要单独覆盖）
+    app.setStyleSheet(UiMode::messageBoxStyle());
 
     AppController controller(&store);
     if (!controller.start()) {
@@ -71,6 +96,7 @@ int main(int argc, char *argv[])
                               QObject::tr("图绳启动失败，请查看 data/error.log。"));
         return 1;
     }
+    controller.applyTextRendering();   // 按设置应用文字渲染方式（平滑 / 清晰）
 
     return app.exec();
 }

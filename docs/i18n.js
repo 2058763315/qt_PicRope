@@ -34,7 +34,7 @@
 
     /* ---------- 首页 · 英雄区 ---------- */
     "截图 · 上绳": "shot · hang",
-    "v1.1.6 · 设置中心重做 · 自动清理与存储空间": "v1.1.6 · Settings rebuilt · Auto cleanup and storage usage",
+    "v1.1.7 · 主题与深色模式 · 文字渲染": "v1.1.7 · Themes and dark mode · Text rendering",
     "截图，本该随手一放。": "Screenshots, right where you left them.",
     "截图自动收集到屏幕顶部的一条绳子上，鼠标移到顶部即展开，离开自行收起。 单击即可复制，双击用内置查看器打开，暂时用不上的丢进图片篮子。":
       "New screenshots collect on a rope at the top of your screen. Move the cursor up and it unfolds; move away and it hides. Click to copy, double-click to open in the viewer, or park the ones you don't need in the basket.",
@@ -173,8 +173,8 @@
     "/ 使用文档": "/ Documentation",
     "使用文档": "Documentation",
     "托盘菜单": "Open it from the tray menu's",
-    "从安装到日常使用，按顺序读一遍大约十分钟。适用于 1.1.6 版本，Windows 10 / 11 64 位。":
-      "From install to daily use, about ten minutes read in order. Written for 1.1.6 on Windows 10 / 11 64-bit.",
+    "从安装到日常使用，按顺序读一遍大约十分钟。适用于 1.1.7 版本，Windows 10 / 11 64 位。":
+      "From install to daily use, about ten minutes read in order. Written for 1.1.7 on Windows 10 / 11 64-bit.",
     "目录": "Contents",
     "快速开始": "Quick start",
     "截图收集": "Capturing screenshots",
@@ -238,7 +238,9 @@
     "绳子只放当前要用的图片，其余的可以先收进篮子。从托盘菜单打开":
       "Keep only what you need on the rope; park the rest in the basket. Open it from the tray menu's",
     "标题栏搜索框按文件名实时筛选，右侧叉号一键清空":
-      "The title-bar search filters by file name as you type; the × clears it",
+      "The search box in the title bar filters by file name as you type; the × on the right clears it",
+    "一行固定显示 6 张，滚动条位置始终预留，滚动条出现与否都不影响排列":
+      "Exactly 6 thumbnails per row; the scrollbar space is always reserved, so its presence never shifts the grid",
     "鼠标拖动可框选，": "Drag to box-select,",
     "点击可多选": "+ click to multi-select",
     "右键": "Right-click",
@@ -263,8 +265,16 @@
       "At 100%, drag the image or the bottom bar to move the window",
     "打开。设置分为五组：": "entry. There are five sections:",
     "外观": "Appearance",
-    "内置五套主题：经典 · 银灰、棉麻 · 木夹、奶白 · 轻盈、柔彩 · 日常、石墨 · 金属。切换后界面与卡片风格同步变化。":
-      "Five built-in themes: Classic silver, Linen with wooden pegs, Porcelain, Soft colour and Graphite metal. Interface and cards change together.",
+    "内置五套：经典 · 银灰、棉麻 · 木夹、奶白 · 轻盈、柔彩 · 日常、石墨 · 金属。切换后绳子与卡片风格同步变化":
+      "Five built-in looks: Classic silver, Linen with wooden pegs, Porcelain, Soft colour and Graphite metal. Rope and cards change together",
+    "界面配色与文字渲染在这里设置，切换后立即生效，不需要重启。":
+      "Interface colours and text rendering live here; changes apply immediately without a restart.",
+    "跟随系统 / 浅色 / 深色，默认跟随系统（读取 Windows 应用模式）；设置、挂绳、图片篮子、文字笔记、托盘菜单与弹窗一并切换":
+      "Follow system / Light / Dark, Follow system by default (reads the Windows app mode); Settings, rope, basket, text notes, tray menu and dialogs all switch together",
+    "平滑 / 清晰，默认平滑；平滑不做笔画对齐，笔画更饱满，清晰让笔画对齐像素、更锐利":
+      "Smooth / Sharp, Smooth by default; Smooth skips hinting for fuller strokes, Sharp snaps strokes to the pixel grid for crisper text",
+    "语言、卡片尺寸、不透明度、收起延迟等选项都是平铺的分段选择，单击即切换。":
+      "Language, card size, opacity and the collapse delay are inline segmented pickers; one click switches them.",
     "设置": "Setting",
     "鼠标移到屏幕顶部自动弹出挂绳": "Pop the rope open when the cursor reaches the top edge",
     "与托盘菜单的": "Stays in sync with the tray menu's",
@@ -276,8 +286,8 @@
     "与托盘菜单同步；关闭后新图先收进图片篮子，需要时再挂上绳子":
       "Synced with the tray menu; when off, new images go to the basket first and can be hung on demand",
     "界面语言": "Interface language",
-    "简体中文 / English，切换后提示重启，重启生效":
-      "Chinese / English. You'll be asked to restart; the change takes effect after that",
+    "跟随系统 / 简体中文 / English，默认跟随系统：中文系统显示简体中文，其余显示 English；切换后提示重启":
+      "Follow system / Simplified Chinese / English, Follow system by default: Chinese systems show Simplified Chinese, everything else shows English. You'll be asked to restart",
     "开机时自动启动图绳": "Start PicRope at login",
     "绿色版可直接勾选；与安装包写入同一注册表项，安装时勾选的自启也能在这里关闭":
       "Portable builds can tick it directly. It writes the same registry entry as the installer, so a launch-at-login choice made during setup can be turned off here too",
@@ -296,8 +306,8 @@
     "20% ~ 100%，每档 20%；调低后对桌面内容的遮挡更少":
       "20% to 100% in 20% steps; lower values block less of the desktop",
     "收起延迟": "Auto-hide delay",
-    "鼠标离开顶部后 300 / 800 / 1200 / 1500 毫秒自动收起，默认 1200 毫秒":
-      "Hides 300 / 800 / 1200 / 1500 ms after the cursor leaves the top edge; the default is 1200 ms",
+    "鼠标离开顶部后 0.3 / 0.8 / 1.2 / 1.5 秒自动收起，默认 1.2 秒":
+      "Hides 0.3 / 0.8 / 1.2 / 1.5 s after the cursor leaves the top edge; the default is 1.2 s",
     "数据": "Data",
     "导出数据备份…": "Export data backup…",
     "把": "Pack the",
@@ -324,23 +334,27 @@
     "统计所有图片总数（挂绳 + 篮子合计），不是单独的已挂或未挂；默认 200":
       "Counts every image together (rope + basket), not the hung or un-hung list alone; 200 by default",
     "文字笔记上限": "Text note limit",
-    "文字笔记总数上限，默认 200": "Maximum number of text notes, 200 by default",
+    "文字笔记总数上限，默认 500": "Maximum number of text notes, 500 by default",
     "把上限改到低于当前已存数量时会先弹窗确认：选「否」取消修改并恢复原值，选「是」才保存新上限。":
       "Lowering a limit below the current count asks first: choose No to cancel and keep the previous value, or Yes to apply the new limit.",
     "打开。窗口左侧是分区导航（功能 / 快捷键 / 外观 / 数据 / 其他 / 关于），点击即可跳到对应分区，滚动时左侧会自动高亮当前所在分区。":
       " to open it. The window has a section list on the left (Features / Shortcuts / Appearance / Data / Other / About); click one to jump there, and the current section is highlighted as you scroll.",
     "目录打包成 zip，方便迁移到另一台电脑；导出过程异步进行，界面显示进度与百分比，完成后行内提示「导出完成」，不会弹出窗口打断操作":
       "folder into a zip archive for moving to another computer. The export runs asynchronously with a progress bar and percentage, and shows “Export complete” inline afterwards instead of a popup.",
-    "新增自动清理：设置 →「功能」新增开关，可分别设置图片篮子上限（挂绳 + 篮子合计）与文字笔记上限，默认 200，超出时从最早收集的内容开始移除":
-      "New auto cleanup: a switch under Settings → Features sets separate limits for images (rope + basket combined) and text notes, 200 by default; once exceeded, the oldest entries are removed",
-    "设置界面重构为左右两栏：左侧分区导航点击跳转、滚动时自动高亮，各分区收纳进浅色圆角卡片":
-      "Settings rebuilt as two columns: a section list on the left jumps on click and auto-highlights while scrolling, and each section sits in a light rounded card",
-    "存储空间：数据区新增「存储空间」，点击展开明细、异步扫描图片 / 文字笔记 / 配置与其它占用，勾选自动清理时同时显示数量与上限":
-      "Storage usage: a new row in Data; click to expand the breakdown, scanning images, text notes and config usage asynchronously, with counts and limits shown when auto cleanup is on",
-    "数据备份交互优化：导出 / 导入均改为异步，行内显示进度与结果、不再弹窗；恢复默认设置移至「其他」分区":
-      "Better data backup flow: export and import both run asynchronously, showing progress and results inline instead of popups; Reset to defaults moved to its own Other section",
+    "主题与深色模式：外观新增「主题」（跟随系统 / 浅色 / 深色），切换立即生效、无需重启；设置、挂绳、图片篮子、文字笔记、托盘菜单与弹窗全部适配深色":
+      "Theme and dark mode: a new Theme row under Appearance (Follow system / Light / Dark) applies instantly without a restart; Settings, rope, basket, text notes, tray menu and dialogs all support dark mode",
+    "新增「文字渲染」：平滑 / 清晰两档，默认平滑、笔画更饱满；界面语言新增「跟随系统」并作为默认":
+      "New Text rendering with Smooth / Sharp modes, Smooth by default for fuller strokes; the interface language gains Follow system as the default",
+    "设置项交互：界面语言、卡片尺寸、挂绳不透明度、收起延迟改为平铺的分段选择；全界面字号增大 2px，按钮与搜索框高度随字号自适应":
+      "Settings interaction: language, card size, rope opacity and collapse delay become inline segmented pickers; all text is 2px larger, and buttons and search fields size their height from the font",
+    "图片篮子一行固定 6 张，滚动条位置始终预留；托盘菜单已开启项改为蓝色文字，不再显示勾选图标":
+      "The basket keeps exactly 6 thumbnails per row with the scrollbar space always reserved; enabled tray menu items use blue text instead of check icons",
+    "文字笔记上限默认调整为 500；修复清晰渲染下选中项文字被裁切、英文界面设置页右侧超出等问题":
+      "The text note limit now defaults to 500; fixed clipped selected labels in Sharp rendering and Settings overflow in English",
     "设置中心重做：左右两栏布局，左侧分区导航点击跳转、滚动高亮，各分区收纳进卡片；新增自动清理（图片篮子与文字笔记上限分开设置，默认 200）；数据区新增存储空间，异步扫描图片、文字笔记、配置与其它占用；导出 / 导入数据备份改为异步，行内提示结果；恢复默认设置移至「其他」分区":
       "Settings rebuilt: two-column layout with a jump list on the left, auto-highlighted as you scroll, and each section in its own card; new auto cleanup with separate image and text limits (200 by default); new storage usage in Data, scanned asynchronously; export / import run asynchronously with inline results; Reset to defaults moved to Other",
+    "外观新增主题（跟随系统 / 浅色 / 深色）与文字渲染（平滑 / 清晰），切换立即生效，全界面支持深色；界面语言新增「跟随系统」并作为默认；四个下拉改为分段选择；全界面字号增大 2px，图片篮子固定一行 6 张，文字笔记上限默认调整为 500；修复选中项文字裁切、设置页右侧超出等问题":
+      "Appearance gains Theme (Follow system / Light / Dark) and Text rendering (Smooth / Sharp), applied instantly with full dark-mode support; Follow system is the new default language; four dropdowns become segmented pickers; all text is 2px larger, the basket keeps 6 per row, and the text note limit defaults to 500; fixed clipped selected labels and Settings overflow in English",
     "图片篮子右键新增复制与编辑（未挂 / 已挂通用）；设置新增导入数据备份，可从导出的 zip 恢复；快捷键栏目列出全部快捷键，提示文字支持中文并居中；移除冗余的区域截图全局快捷键；呼出的面板跟随鼠标所在屏幕":
       "Basket context menu gains Copy and Edit on both tabs; new import data backup under Settings, restoring from an exported zip; the shortcut list shows every shortcut with a localized, centred hint; the redundant region-screenshot hotkey is gone; panels open on the monitor with the cursor",
     "新增英文界面，设置中可切换简体中文 / English，重启生效；设置新增「功能」栏目（自动弹出、界面语言、开机自启）；托盘菜单与设置状态双向同步":

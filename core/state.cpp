@@ -40,8 +40,10 @@ QJsonObject toJson(const SavedState &s)
     o["AutoCheckUpdate"] = s.autoCheckUpdate;
     o["EdgePopup"] = s.edgePopup;
     o["Language"] = s.language;
+    o["TextRendering"] = s.textRendering;
     o["HoverPreview"] = s.hoverPreview;
     o["Theme"] = s.theme;
+    o["AppearanceMode"] = s.appearanceMode;
     o["CardSize"] = s.cardSize;
     o["ShelfOpacity"] = s.shelfOpacity;
     o["HideDelayMs"] = s.hideDelayMs;
@@ -73,9 +75,11 @@ bool fromJson(const QJsonObject &o, SavedState &s)
     s.autoHang = o["AutoHang"].toBool(true);
     s.autoCheckUpdate = o["AutoCheckUpdate"].toBool(true);
     s.edgePopup = o["EdgePopup"].toBool(true);
-    s.language = o["Language"].toString(QStringLiteral("zh_CN"));
+    s.language = o["Language"].toString(QStringLiteral("system"));
+    s.textRendering = (o["TextRendering"].toInt(2) == 1) ? 1 : 2;   // 仅两档：1 清晰 / 2 平滑（默认）
     s.hoverPreview = o["HoverPreview"].toBool(true);
     s.theme = o["Theme"].toString(QStringLiteral("classic"));
+    s.appearanceMode = qBound(0, o["AppearanceMode"].toInt(0), 2);
     s.cardSize = qBound(0, o["CardSize"].toInt(1), 2);
     // 不透明度档位为 20/40/60/80/100，旧配置里的其它值就近归到档位上
     s.shelfOpacity = qBound(20, ((o["ShelfOpacity"].toInt(100) + 10) / 20) * 20, 100);
@@ -85,7 +89,7 @@ bool fromJson(const QJsonObject &o, SavedState &s)
         s.toggleHotkey = QStringLiteral("Ctrl+Alt+T");
     s.autoClean = o["AutoClean"].toBool(false);
     s.imageLimit = qBound(1, o["ImageLimit"].toInt(200), 99999);
-    s.textLimit = qBound(1, o["TextLimit"].toInt(200), 99999);
+    s.textLimit = qBound(1, o["TextLimit"].toInt(500), 99999);
     s.displayDevice = o["DisplayDevice"].toString();
     s.lastUpdateNotification = o["LastUpdateNotification"].toString();
 

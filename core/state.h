@@ -24,16 +24,18 @@ struct SavedState {
     bool   autoHang              = true;
     bool   autoCheckUpdate       = true;   // 设置界面：自动检查更新
     bool   edgePopup             = true;   // 鼠标移到屏幕顶部自动弹出挂绳
-    QString language             = QStringLiteral("zh_CN");   // 界面语言
+    QString language             = QStringLiteral("system");   // 界面语言：system 跟随系统 / zh_CN / en
+    int    textRendering          = 2;        // 文字渲染：2 平滑（默认，无 hinting + 灰度抗锯齿）/ 1 清晰（全 hinting）
     bool   hoverPreview          = true;
     QString theme                = QStringLiteral("classic");
+    int    appearanceMode         = 0;        // 界面主题：0 跟随系统 / 1 浅色 / 2 深色（重启生效）
     int    cardSize               = 1;     // 卡片尺寸：0 小 / 1 中 / 2 大
     int    shelfOpacity           = 100;   // 挂绳不透明度（20~100%）
     int    hideDelayMs            = 1200;  // 鼠标离开后自动收起延迟（毫秒）
     QString toggleHotkey          = QStringLiteral("Ctrl+Alt+T");  // 显示/收起挂绳的全局热键
     bool   autoClean              = false;  // 自动清理：超出上限时移除最早的图片 / 文字
     int    imageLimit             = 200;    // 图片上限（挂绳 + 篮子合计）
-    int    textLimit              = 200;    // 文字笔记上限
+    int    textLimit              = 500;    // 文字笔记上限
     QString displayDevice;                 // 空 = 跟随鼠标
     QString lastUpdateNotification;
     QStringList images;                    // 挂绳的图片路径（最近 50）

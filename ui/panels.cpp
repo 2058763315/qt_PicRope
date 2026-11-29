@@ -23,6 +23,7 @@
 #include <QHideEvent>
 #include <QClipboard>
 #include <QFontMetrics>
+#include <QStyleFactory>
 #include <QTimer>
 #include <QIcon>
 #include <QPixmap>
@@ -35,6 +36,7 @@
 
 #include "gallery.h"
 #include "texts.h"
+#include "themes.h"
 
 namespace {
 constexpr int kMargin = 14;
@@ -55,27 +57,46 @@ QIcon clearTextIcon()
 
 QString commonStyle()
 {
-    return QStringLiteral(
-        "QWidget{font-family:'Microsoft YaHei UI','Segoe UI';color:#2B3240;}"
-        "QToolButton#panelClose{color:#7B8492;font-size:26px;border:none;background:transparent;border-radius:12px;}"
-        "QToolButton#panelClose:hover{background:#EEF1F6;color:#33405A;}"
-        "QPushButton{background:#FFFFFF;border:1px solid #DCE2EC;border-radius:9px;padding:7px 15px;color:#33405A;}"
-        "QPushButton:hover{background:#F4F7FC;border-color:#C9D3E2;}"
-        "QPushButton:disabled{background:#F2F5FA;border-color:#E4E9F2;color:#AEB7C4;}"
-        "QPushButton:checked{background:#E7EFFC;border-color:#B9CFEF;color:#1B3F7A;}"
-        "QPushButton#primary{background:#2F6BFF;border:1px solid #2F6BFF;color:#FFFFFF;font-weight:600;}"
-        "QPushButton#primary:hover{background:#245BE0;border-color:#245BE0;}"
-        "QPushButton#primary:disabled{background:#CBD7EE;border-color:#CBD7EE;color:#F6F8FC;}"
-        "QLineEdit{background:#FFFFFF;border:1px solid #DCE2EC;border-radius:9px;padding:7px 11px;"
-        "selection-background-color:#CFE0FF;}"
-        "QLineEdit:focus{border-color:#9DBBF0;}"
-        "QListWidget{background:#F7F9FC;border:1px solid #E4E9F1;border-radius:12px;padding:6px;outline:none;}"
-        "QListWidget::item{border-radius:9px;color:#33405A;padding:5px;}"
-        "QListWidget::item:selected{background:#E7EFFC;color:#16345F;}"
-        "QListWidget::item:hover{background:#EDF3FD;}"
-        "QPlainTextEdit{background:#FBFCFE;border:1px solid #E4E9F1;border-radius:12px;padding:10px;"
-        "color:#2B3240;selection-background-color:#CFE0FF;}"
-        "QLabel#muted{color:#7D8797;}");
+    using UiMode::pick;
+    return QStringLiteral("QWidget{font-family:'Microsoft YaHei UI','Segoe UI';color:")
+        + pick("#2B3240", "#DDE3EE") + ";}"
+        + "QToolButton#panelClose{color:" + pick("#7B8492", "#98A2B4")
+        + ";font-size:28px;border:none;background:transparent;border-radius:12px;}"
+        + "QToolButton#panelClose:hover{background:" + pick("#EEF1F6", "#333B4A")
+        + ";color:" + pick("#33405A", "#C9D2E2") + ";}"
+        + "QPushButton{background:" + pick("#FFFFFF", "#2C323F")
+        + ";border:1px solid " + pick("#DCE2EC", "#434B5C")
+        + ";border-radius:9px;padding:7px 15px;color:" + pick("#33405A", "#C9D2E2") + ";}"
+        + "QPushButton:hover{background:" + pick("#F4F7FC", "#333B4A")
+        + ";border-color:" + pick("#C9D3E2", "#4B5568") + ";}"
+        + "QPushButton:disabled{background:" + pick("#F2F5FA", "#262B36")
+        + ";border-color:" + pick("#E4E9F2", "#3A414F")
+        + ";color:" + pick("#AEB7C4", "#6C7688") + ";}"
+        + "QPushButton:checked{background:" + pick("#E7EFFC", "#2E3D5C")
+        + ";border-color:" + pick("#B9CFEF", "#4E6DA8")
+        + ";color:" + pick("#1B3F7A", "#CFE0FF") + ";}"
+        + "QPushButton#primary{background:#2F6BFF;border:1px solid #2F6BFF;color:#FFFFFF;font-weight:600;}"
+        + "QPushButton#primary:hover{background:#245BE0;border-color:#245BE0;}"
+        + "QPushButton#primary:disabled{background:" + pick("#CBD7EE", "#3A4356")
+        + ";border-color:" + pick("#CBD7EE", "#3A4356")
+        + ";color:" + pick("#F6F8FC", "#8B95A8") + ";}"
+        + "QLineEdit{background:" + pick("#FFFFFF", "#2C323F")
+        + ";border:1px solid " + pick("#DCE2EC", "#434B5C")
+        + ";border-radius:9px;padding:7px 11px;selection-background-color:"
+        + pick("#CFE0FF", "#2E3D5C") + ";}"
+        + "QLineEdit:focus{border-color:#9DBBF0;}"
+        + "QListWidget{background:" + pick("#F7F9FC", "#242934")
+        + ";border:1px solid " + pick("#E4E9F1", "#3A414F")
+        + ";border-radius:12px;padding:6px;outline:none;}"
+        + "QListWidget::item{border-radius:9px;color:" + pick("#33405A", "#C9D2E2") + ";padding:5px;}"
+        + "QListWidget::item:selected{background:" + pick("#E7EFFC", "#2E3D5C")
+        + ";color:" + pick("#16345F", "#CFE0FF") + ";}"
+        + "QListWidget::item:hover{background:" + pick("#EDF3FD", "#2E3542") + ";}"
+        + "QPlainTextEdit{background:" + pick("#FBFCFE", "#22262F")
+        + ";border:1px solid " + pick("#E4E9F1", "#3A414F")
+        + ";border-radius:12px;padding:10px;color:" + pick("#2B3240", "#DDE3EE")
+        + ";selection-background-color:" + pick("#CFE0FF", "#2E3D5C") + ";}"
+        + "QLabel#muted{color:" + pick("#7D8797", "#8B95A8") + ";}";
 }
 
 QIcon placeholderIcon()
@@ -130,7 +151,7 @@ PanelWindow::PanelWindow(const QString &title, QWidget *parent)
     auto *titleLabel = new QLabel(title, this);
     titleLabel_ = titleLabel;
     QFont tf = titleLabel->font();
-    tf.setPixelSize(16);
+    tf.setPixelSize(18);
     tf.setBold(true);
     titleLabel->setFont(tf);
     header_->addWidget(titleLabel, 0, Qt::AlignVCenter);
@@ -151,6 +172,12 @@ PanelWindow::PanelWindow(const QString &title, QWidget *parent)
     content_->setContentsMargins(0, 0, 0, 0);
     content_->setSpacing(12);
     root->addLayout(content_, 1);
+}
+
+void PanelWindow::refreshUiMode()
+{
+    setStyleSheet(commonStyle());
+    update();   // 面板底色 / 边框由 paintEvent 按 UiMode 重绘
 }
 
 void PanelWindow::showPanel(const QRect &anchor)
@@ -191,7 +218,7 @@ void PanelWindow::configureHeader(int height, int titlePx, int closeSize)
     if (closeBtn_) {
         closeBtn_->setFixedSize(closeSize, closeSize);
         closeBtn_->setStyleSheet(QStringLiteral(
-            "QToolButton#panelClose{font-size:%1px;}").arg(qMax(16, closeSize - 8)));
+            "QToolButton#panelClose{font-size:%1px;}").arg(qMax(16, closeSize - 8) + 2));
     }
     // 标题行紧贴面板顶边，正好填满标题栏高度，内容区与标题栏之间保留间距
     if (auto *v = qobject_cast<QVBoxLayout *>(layout()))
@@ -219,7 +246,7 @@ void PanelWindow::paintEvent(QPaintEvent *)
         p.drawRoundedRect(panel.adjusted(-i * 0.8, -i * 0.5 + 4, i * 0.8, i * 0.9 + 4),
                           18 + i * 0.7, 18 + i * 0.7);
     }
-    p.setBrush(QColor(253, 254, 255, 251));
+    p.setBrush(UiMode::isDark() ? QColor(32, 36, 44, 252) : QColor(253, 254, 255, 251));
     p.setPen(Qt::NoPen);
     p.drawRoundedRect(panel, 18, 18);
 
@@ -235,7 +262,7 @@ void PanelWindow::paintEvent(QPaintEvent *)
     }
 
     p.setBrush(Qt::NoBrush);
-    p.setPen(QPen(QColor("#DDE3EC"), 1));
+    p.setPen(QPen(UiMode::color("#DDE3EC", "#3A404C"), 1));
     p.drawRoundedRect(panel, 18, 18);
 }
 
@@ -271,7 +298,8 @@ BasketWindow::BasketWindow(Gallery *gallery, QWidget *parent)
     // 搜索框放到标题栏，按文件名过滤
     search_ = new QLineEdit(this);
     search_->setPlaceholderText(tr("搜索图片文件名…"));
-    search_->setFixedSize(360, 30);
+    search_->setFixedWidth(360);
+    search_->setMinimumHeight(30);   // 高度随字号自适应，避免文字上下被裁剪
     auto *clearBtn = new QToolButton(search_);
     clearBtn->setIcon(clearTextIcon());
     clearBtn->setIconSize(QSize(16, 16));
@@ -279,10 +307,11 @@ BasketWindow::BasketWindow(Gallery *gallery, QWidget *parent)
     clearBtn->setCursor(Qt::PointingHandCursor);
     clearBtn->setToolTip(tr("清空搜索"));
     clearBtn->setStyleSheet(QStringLiteral(
-        "QToolButton{background:transparent;border:none;border-radius:11px;}"
-        "QToolButton:hover{background:#DCE4F2;}"
-        "QToolButton:pressed{background:#C8D4E8;}"));
-    clearBtn->move(360 - 26, (30 - 22) / 2);
+        "QToolButton{background:transparent;border:none;border-radius:11px;}")
+        + "QToolButton:hover{background:" + UiMode::pick("#DCE4F2", "#3A4356") + ";}"
+        + "QToolButton:pressed{background:" + UiMode::pick("#C8D4E8", "#46516A") + ";}");
+    search_->ensurePolished();
+    clearBtn->move(360 - 26, (search_->sizeHint().height() - 22) / 2);
     connect(clearBtn, &QToolButton::clicked, search_, &QLineEdit::clear);
     search_->setTextMargins(10, 0, 28, 0);
     headerLayout()->insertSpacing(1, 12);
@@ -300,7 +329,7 @@ BasketWindow::BasketWindow(Gallery *gallery, QWidget *parent)
     summary_ = new QLabel(this);
     summary_->setObjectName(QStringLiteral("muted"));
     QFont sf = summary_->font();
-    sf.setPixelSize(12);
+    sf.setPixelSize(14);
     summary_->setFont(sf);
     // 所有篮子图片都在同一个文件夹里，按钮直接打开该文件夹，无需选中图片
     locateBtn_ = new QPushButton(tr("打开文件夹"), this);
@@ -320,7 +349,8 @@ BasketWindow::BasketWindow(Gallery *gallery, QWidget *parent)
     list_->setResizeMode(QListView::Adjust);
     list_->setMovement(QListView::Static);
     list_->setWordWrap(true);
-    list_->setSpacing(4);
+    // 图标模式下 spacing 会额外加在每格两侧，导致算出的列数永远差一格、右侧留白，改为 0 由格子自身留白
+    list_->setSpacing(0);
     list_->setUniformItemSizes(true);
     list_->setSelectionMode(QAbstractItemView::ExtendedSelection);
     list_->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
@@ -330,7 +360,7 @@ BasketWindow::BasketWindow(Gallery *gallery, QWidget *parent)
     tip_ = new QLabel(this);
     tip_->setObjectName(QStringLiteral("muted"));
     QFont tf2 = tip_->font();
-    tf2.setPixelSize(12);
+    tf2.setPixelSize(14);
     tip_->setFont(tf2);
     hangBtn_ = new QPushButton(tr("挂上绳子"), this);
     hangBtn_->setObjectName(QStringLiteral("primary"));
@@ -394,13 +424,15 @@ void BasketWindow::refresh()
     refreshing_ = true;
     list_->clear();
 
-    // 按可用宽度均分列宽，让缩略图铺满整行，避免右侧留下空白；
-    // 始终预留垂直滚动条宽度，否则滚动条出现后可视宽度变窄，最后一行就排不满 6 个
+    // 一行固定 6 张：格宽 = （列表总宽 - 边框 - 滚动条宽）/ 6，始终扣除滚动条宽度，
+    // 这样滚动条出现与否都不改变列数与格宽，右侧始终预留出滚动条的位置；
+    // 首次显示前先激活布局，否则取到的是默认尺寸
+    list_->ensurePolished();
+    if (QLayout *lay = layout()) lay->activate();
     const int sb = list_->style()->pixelMetric(QStyle::PM_ScrollBarExtent, nullptr, list_);
-    const int avail = list_->contentsRect().width() - sb;
+    const int avail = list_->width() - 2 * list_->frameWidth() - sb;
     if (avail > 120) {
-        const int cols = qMax(1, qRound(avail / 112.0));
-        const QSize grid(avail / cols, 132);
+        const QSize grid(avail / 6, 140);
         if (grid != list_->gridSize()) list_->setGridSize(grid);
     }
 
@@ -482,10 +514,13 @@ void BasketWindow::showListMenu(const QPoint &pos)
         list_->setCurrentItem(it);
     }
     QMenu menu(this);
+    menu.setStyle(QStyleFactory::create(QStringLiteral("Fusion")));   // 让 QSS 深色背景生效
     menu.setStyleSheet(
-        "QMenu{background:#FFFFFF;border:1px solid #E1E6EE;border-radius:10px;padding:6px;}"
-        "QMenu::item{padding:6px 26px 6px 14px;border-radius:6px;color:#2A303A;}"
-        "QMenu::item:selected{background:#EEF3FB;color:#12233E;}");
+        QStringLiteral("QMenu{background:") + UiMode::pick("#FFFFFF", "#262B36")
+        + ";border:1px solid " + UiMode::pick("#E1E6EE", "#3A414F") + ";border-radius:10px;padding:6px;}"
+        + "QMenu::item{padding:6px 26px 6px 14px;border-radius:6px;color:" + UiMode::pick("#2A303A", "#DDE3EE") + ";}"
+        + "QMenu::item:selected{background:" + UiMode::pick("#EEF3FB", "#333B4A")
+        + ";color:" + UiMode::pick("#12233E", "#CFE0FF") + ";}");
     QAction *copy = menu.addAction(tr("复制"));
     QAction *edit = menu.addAction(tr("编辑"));
     QAction *rename = menu.addAction(tr("重命名…"));
@@ -553,7 +588,8 @@ TextsWindow::TextsWindow(TextCollection *texts, QWidget *parent)
 
     search_ = new QLineEdit(this);
     search_->setPlaceholderText(tr("搜索文字…"));
-    search_->setFixedSize(360, 30);
+    search_->setFixedWidth(360);
+    search_->setMinimumHeight(30);   // 高度随字号自适应，避免文字上下被裁剪
     // 清空按钮：QLineEdit 内置 action 按钮自己重绘图标、不画样式表背景，
     // 所以这里用独立 QToolButton 盖在搜索框右侧，悬停背景才看得见
     auto *clearBtn = new QToolButton(search_);
@@ -563,10 +599,11 @@ TextsWindow::TextsWindow(TextCollection *texts, QWidget *parent)
     clearBtn->setCursor(Qt::PointingHandCursor);
     clearBtn->setToolTip(tr("清空搜索"));
     clearBtn->setStyleSheet(QStringLiteral(
-        "QToolButton{background:transparent;border:none;border-radius:11px;}"
-        "QToolButton:hover{background:#DCE4F2;}"
-        "QToolButton:pressed{background:#C8D4E8;}"));
-    clearBtn->move(360 - 26, (30 - 22) / 2);
+        "QToolButton{background:transparent;border:none;border-radius:11px;}")
+        + "QToolButton:hover{background:" + UiMode::pick("#DCE4F2", "#3A4356") + ";}"
+        + "QToolButton:pressed{background:" + UiMode::pick("#C8D4E8", "#46516A") + ";}");
+    search_->ensurePolished();
+    clearBtn->move(360 - 26, (search_->sizeHint().height() - 22) / 2);
     connect(clearBtn, &QToolButton::clicked, search_, &QLineEdit::clear);
     search_->setTextMargins(10, 0, 28, 0);
     // 搜索框放到标题栏，紧跟“文字笔记”标题，与关闭按钮同排
@@ -593,7 +630,7 @@ TextsWindow::TextsWindow(TextCollection *texts, QWidget *parent)
     status_ = new QLabel(this);
     status_->setObjectName(QStringLiteral("muted"));
     QFont sf2 = status_->font();
-    sf2.setPixelSize(12);
+    sf2.setPixelSize(14);
     status_->setFont(sf2);
     hint_ = new QLabel(tr("鼠标拖动可框选，或 Ctrl / Shift 点击多选"), this);
     hint_->setObjectName(QStringLiteral("muted"));

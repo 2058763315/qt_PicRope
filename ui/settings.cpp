@@ -13,6 +13,7 @@
 #include <QDirIterator>
 #include <QEvent>
 #include <QFileDialog>
+#include <QFrame>
 #include <QFileInfo>
 #include <QGridLayout>
 #include <QGuiApplication>
@@ -37,6 +38,7 @@
 #include <QSettings>
 #include <QSignalBlocker>
 #include <QSpinBox>
+#include <QStyleFactory>
 #include <QStringList>
 #include <QTimer>
 #include <QToolButton>
@@ -57,7 +59,7 @@ public:
         setCursor(Qt::PointingHandCursor);
         setAttribute(Qt::WA_Hover, true);
         QFont f = font();
-        f.setPixelSize(14);
+        f.setPixelSize(16);
         setFont(f);
     }
 
@@ -86,12 +88,12 @@ protected:
         const qreal top = (height() - 18.4) / 2.0;
         const QRectF box(0.8, top + 0.8, 18.4, 18.4);
 
-        QColor border = QColor("#C6D0DF");
+        QColor border = UiMode::color("#C6D0DF", "#4B5568");
         if (on) border = QColor("#2F6BFF");
         else if (underMouse()) border = QColor("#9DBBF0");
 
         p.setPen(QPen(border, 1.3));
-        p.setBrush(on ? QColor("#2F6BFF") : QColor("#FFFFFF"));
+        p.setBrush(on ? QColor("#2F6BFF") : UiMode::color("#FFFFFF", "#2C323F"));
         p.drawRoundedRect(box, 5, 5);
 
         if (on) {
@@ -110,7 +112,7 @@ protected:
 
         // 文字由本类自行绘制（不调用基类 paintEvent）
         if (!text().isEmpty()) {
-            p.setPen(QColor("#33405A"));
+            p.setPen(UiMode::color("#33405A", "#C9D2E2"));
             p.drawText(QRectF(kTextGap, 0, width() - kTextGap, height()),
                        Qt::AlignLeft | Qt::AlignVCenter, text());
         }
@@ -256,16 +258,66 @@ QPixmap themePreview(const LineTheme &t, const QSize &size)
     return pm;
 }
 
-// 分节标题：16px 加粗（QSS 与 QFont 双保险，避免字体样式不生效）
+// 分节标题：18px 加粗（QSS 与 QFont 双保险，避免字体样式不生效）
 QLabel *makeSectionTitle(const QString &text, QWidget *parent)
 {
     auto *label = new QLabel(text, parent);
     label->setObjectName(QStringLiteral("section"));
     QFont f = label->font();
-    f.setPixelSize(16);
+    f.setPixelSize(18);
     f.setBold(true);
     label->setFont(f);
     return label;
+}
+
+// 分段选择器同步：按 segData 选中匹配项，无精确匹配时选数值最接近的一档
+void syncSegmented(QButtonGroup *group, const QVariant &value)
+{
+    if (!group) return;
+    int bestId = 0;
+    int bestDiff = -1;
+    const QList<QAbstractButton *> btns = group->buttons();
+    for (QAbstractButton *b : btns) {
+        const QVariant v = b->property("segData");
+        if (v == value) { b->setChecked(true); return; }
+        const int d = qAbs(v.toInt() - value.toInt());
+        if (bestDiff < 0 || d < bestDiff) { bestDiff = d; bestId = group->id(b); }
+    }
+    if (auto *b = group->button(bestId)) b->setChecked(true);
+}
+
+// 分段选择器：灰底圆角容器 + 互斥按钮，替代下拉框；选项值存于按钮 segData 属性
+QButtonGroup *makeSegmented(QHBoxLayout *row, QWidget *parent,
+                            const QVector<QPair<QString, QVariant>> &items,
+                            const QVariant &current)
+{
+    auto *wrap = new QFrame(parent);
+    wrap->setObjectName(QStringLiteral("seg"));
+    wrap->setStyleSheet(QStringLiteral("QFrame#seg{background:")
+        + UiMode::pick("#EDF1F7", "#2A303C") + ";border-radius:9px;}"
+        + "QFrame#seg QPushButton{background:transparent;border:none;border-radius:6px;"
+        + "padding:5px 12px;color:" + UiMode::pick("#3A475C", "#C9D2E2") + ";font-size:14px;}"
+        + "QFrame#seg QPushButton:hover{color:" + UiMode::pick("#16345F", "#CFE0FF") + ";}"
+        // 选中态不加粗：加粗会让文字超出按常规字重算出的按钮宽度，被按钮边界裁掉
+        + "QFrame#seg QPushButton:checked{background:" + UiMode::pick("#FFFFFF", "#3C465A")
+        + ";color:" + UiMode::pick("#16345F", "#CFE0FF") + ";}");
+    auto *lay = new QHBoxLayout(wrap);
+    lay->setContentsMargins(3, 3, 3, 3);
+    lay->setSpacing(2);
+
+    auto *group = new QButtonGroup(wrap);
+    group->setExclusive(true);
+    for (int i = 0; i < items.size(); ++i) {
+        auto *btn = new QPushButton(items.at(i).first, wrap);
+        btn->setCheckable(true);
+        btn->setCursor(Qt::PointingHandCursor);
+        btn->setProperty("segData", items.at(i).second);
+        group->addButton(btn, i);
+        lay->addWidget(btn);
+    }
+    syncSegmented(group, current);
+    row->addWidget(wrap);
+    return group;
 }
 
 // 主题卡片：自绘预览 + 名称。选中用浅底 + 亮蓝描边，名称加粗加深，始终清晰
@@ -294,12 +346,12 @@ protected:
 
         const QRectF r = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
 
-        QColor border = QColor("#E3E8F0");
+        QColor border = UiMode::color("#E3E8F0", "#3A414F");
         if (isChecked()) border = QColor("#6E9AFF");
-        else if (underMouse()) border = QColor("#C8D6EC");
+        else if (underMouse()) border = UiMode::color("#C8D6EC", "#4B5568");
 
         p.setPen(QPen(border, isChecked() ? 2.0 : 1.0));
-        p.setBrush(isChecked() ? QColor("#F7FAFF") : QColor("#FFFFFF"));
+        p.setBrush(isChecked() ? UiMode::color("#F7FAFF", "#2E3D5C") : UiMode::color("#FFFFFF", "#2C323F"));
         p.drawRoundedRect(r, 12, 12);
 
         const QSize iconSize(130, 68);
@@ -308,10 +360,10 @@ protected:
         p.drawPixmap(QRect(ix, iy, iconSize.width(), iconSize.height()), preview_);
 
         QFont f = font();
-        f.setPixelSize(12);
+        f.setPixelSize(14);
         f.setBold(isChecked());
         p.setFont(f);
-        p.setPen(isChecked() ? QColor("#173A70") : QColor("#3A4557"));
+        p.setPen(isChecked() ? UiMode::color("#173A70", "#CFE0FF") : UiMode::color("#3A4557", "#C9D2E2"));
         p.drawText(QRect(6, iy + iconSize.height() + 4, width() - 12, 20),
                    Qt::AlignHCenter | Qt::AlignVCenter, name_);
     }
@@ -356,37 +408,47 @@ SettingsDialog::SettingsDialog(StateStore *store, QWidget *parent)
     : PanelWindow(tr("设置"), parent), store_(store)
 {
     setFixedSize(720, 740);   // 与加入本次新功能前的设置窗口尺寸一致
-    configureHeader(40, 16, 28);            // 标题行高 40，与顶部底色高度一致
-    setHeaderTint(QColor("#ECECEE"), 40);   // 标题栏底色：到标题行下方、内容区开始处为止
+    configureHeader(40, 18, 28);            // 标题行高 40，与顶部底色高度一致
+    setHeaderTint(UiMode::color("#ECECEE", "#262B33"), 40);   // 标题栏底色：到标题行下方、内容区开始处为止
     // 标题栏与内容区之间不留间隙，留白全部由内容区上边距提供
     if (auto *v = qobject_cast<QVBoxLayout *>(layout()))
         v->setSpacing(0);
-    setStyleSheet(styleSheet() + QStringLiteral(
-        "QLabel#section{font-size:24px;font-weight:700;color:#1B2330;}"
-        "QLabel#rowLabel{font-size:14px;color:#33405A;}"
-        "QLabel#percent{font-size:12px;color:#4A5668;}"
-        "QLabel#status{font-size:12px;color:#2C8A57;}"
-        "QComboBox{background:#FFFFFF;border:1px solid #DCE2EC;border-radius:8px;"
-        "padding:4px 10px;color:#33405A;min-width:110px;}"
-        "QComboBox:hover{border-color:#C9D3E2;}"
-        "QComboBox QAbstractItemView{background:#FFFFFF;border:1px solid #DCE2EC;"
-        "selection-background-color:#E7EFFC;selection-color:#16345F;outline:none;}"
-        "QKeySequenceEdit QLineEdit{background:#FFFFFF;border:1px solid #DCE2EC;"
-        "border-radius:8px;padding:4px 10px;color:#33405A;}"
-        "QProgressBar{background:#EEF2F8;border:1px solid #E1E7F0;border-radius:6px;}"
-        "QProgressBar::chunk{background:#2F6BFF;border-radius:5px;}"
-        "QScrollArea{background:#FDFEFF;border:none;}"
-        "QScrollArea > QWidget > QWidget{background:#FDFEFF;}"
-        "QWidget#settingsBody{background:#FDFEFF;}"
-        "QScrollBar:vertical{background:transparent;width:8px;margin:2px 0;}"
-        "QPushButton#navBtn{background:transparent;border:none;border-radius:8px;"
-        "padding:8px 12px;text-align:left;color:#3A475C;font-size:14px;}"
-        "QPushButton#navBtn:hover{background:#EDF2FA;}"
-        "QPushButton#navBtn:checked{background:#E6EEFC;color:#1D4FD8;font-weight:600;}"
-        "QScrollBar::handle:vertical{background:#D2DAE8;border-radius:4px;min-height:30px;}"
-        "QScrollBar::handle:vertical:hover{background:#BFC9DA;}"
-        "QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{height:0;}"
-        "QScrollBar::add-page:vertical,QScrollBar::sub-page:vertical{background:transparent;}"));
+    using UiMode::pick;
+    setStyleSheet(styleSheet()
+        + "QLabel#section{font-size:18px;font-weight:700;color:" + pick("#1B2330", "#E8ECF4") + ";}"
+        + "QLabel#rowLabel{font-size:16px;color:" + pick("#33405A", "#C9D2E2") + ";}"
+        + "QLabel#percent{font-size:14px;color:" + pick("#4A5668", "#9AA5B8") + ";}"
+        + "QLabel#status{font-size:14px;color:#2C8A57;}"
+        + "QComboBox{background:" + pick("#FFFFFF", "#2C323F")
+        + ";border:1px solid " + pick("#DCE2EC", "#434B5C")
+        + ";border-radius:8px;padding:4px 10px;color:" + pick("#33405A", "#C9D2E2") + ";min-width:110px;}"
+        + "QComboBox:hover{border-color:" + pick("#C9D3E2", "#4B5568") + ";}"
+        + "QComboBox QAbstractItemView{background:" + pick("#FFFFFF", "#2C323F")
+        + ";border:1px solid " + pick("#DCE2EC", "#434B5C")
+        + ";selection-background-color:" + pick("#E7EFFC", "#2E3D5C")
+        + ";selection-color:" + pick("#16345F", "#CFE0FF") + ";outline:none;}"
+        + "QKeySequenceEdit QLineEdit{background:" + pick("#FFFFFF", "#2C323F")
+        + ";border:1px solid " + pick("#DCE2EC", "#434B5C")
+        + ";border-radius:8px;padding:4px 12px;color:" + pick("#33405A", "#C9D2E2") + ";}"
+        + "QSpinBox{background:" + pick("#FFFFFF", "#2C323F")
+        + ";border:1px solid " + pick("#DCE2EC", "#434B5C")
+        + ";border-radius:8px;padding:4px 10px;color:" + pick("#33405A", "#C9D2E2") + ";}"
+        + "QProgressBar{background:" + pick("#EEF2F8", "#2A303C")
+        + ";border:1px solid " + pick("#E1E7F0", "#3A414F") + ";border-radius:6px;}"
+        + "QProgressBar::chunk{background:#2F6BFF;border-radius:5px;}"
+        + "QScrollArea{background:" + pick("#FDFEFF", "#20242C") + ";border:none;}"
+        + "QScrollArea > QWidget > QWidget{background:" + pick("#FDFEFF", "#20242C") + ";}"
+        + "QWidget#settingsBody{background:" + pick("#FDFEFF", "#20242C") + ";}"
+        + "QScrollBar:vertical{background:transparent;width:8px;margin:2px 0;}"
+        + "QPushButton#navBtn{background:transparent;border:none;border-radius:8px;"
+        + "padding:8px 12px;text-align:left;color:" + pick("#3A475C", "#C9D2E2") + ";font-size:16px;}"
+        + "QPushButton#navBtn:hover{background:" + pick("#EDF2FA", "#2E3542") + ";}"
+        + "QPushButton#navBtn:checked{background:" + pick("#E6EEFC", "#2E3D5C")
+        + ";color:" + pick("#1D4FD8", "#9DBBF0") + ";font-weight:600;}"
+        + "QScrollBar::handle:vertical{background:" + pick("#D2DAE8", "#434B5C") + ";border-radius:4px;min-height:30px;}"
+        + "QScrollBar::handle:vertical:hover{background:" + pick("#BFC9DA", "#556178") + ";}"
+        + "QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{height:0;}"
+        + "QScrollBar::add-page:vertical,QScrollBar::sub-page:vertical{background:transparent;}");
 
     // 左右两栏：左侧分区导航，右侧滚动内容
     auto *split = new QWidget(this);
@@ -405,7 +467,7 @@ SettingsDialog::SettingsDialog(StateStore *store, QWidget *parent)
     // 设置窗口本身是透明窗口：滚动区、内容容器都必须画白底，否则会透出桌面
     scroll_->setAutoFillBackground(true);
     QPalette scrollPal = scroll_->palette();
-    scrollPal.setColor(QPalette::Window, QColor("#FDFEFF"));
+    scrollPal.setColor(QPalette::Window, UiMode::color("#FDFEFF", "#20242C"));
     scroll_->setPalette(scrollPal);
 
     auto *body = new QWidget;
@@ -413,7 +475,7 @@ SettingsDialog::SettingsDialog(StateStore *store, QWidget *parent)
     // 只对容器自身设背景，避免级联把下拉弹层也刷成透明
     body->setAutoFillBackground(true);
     QPalette bodyPal = body->palette();
-    bodyPal.setColor(QPalette::Window, QColor("#FDFEFF"));
+    bodyPal.setColor(QPalette::Window, UiMode::color("#FDFEFF", "#20242C"));
     body->setPalette(bodyPal);
     auto *root = new QVBoxLayout(body);
     root->setContentsMargins(0, kContentTop, 18, 0);   // 内容区上边距（与快捷跳转的定位基准一致）
@@ -475,6 +537,16 @@ SettingsDialog::SettingsDialog(StateStore *store, QWidget *parent)
             this, &SettingsDialog::launchInstaller);
 }
 
+int SettingsDialog::scrollValue() const
+{
+    return scroll_ ? scroll_->verticalScrollBar()->value() : 0;
+}
+
+void SettingsDialog::setScrollValue(int v)
+{
+    if (scroll_) scroll_->verticalScrollBar()->setValue(v);
+}
+
 void SettingsDialog::showCentered()
 {
     syncFromState();   // 设置界面复用，打开前同步托盘那边可能已改过的开关
@@ -509,24 +581,10 @@ void SettingsDialog::syncFromState()
     syncCheck(textCheck_, store_->state.collectTextClipboard);
     syncCheck(hangCheck_, store_->state.autoHang);
 
-    auto syncCombo = [](QComboBox *combo, int value){
-        if (!combo) return;
-        const QSignalBlocker b(combo);
-        int idx = combo->findData(value);
-        if (idx < 0 && combo->count() > 0) {
-            int best = 0;
-            int bestDiff = -1;
-            for (int i = 0; i < combo->count(); ++i) {
-                const int d = qAbs(combo->itemData(i).toInt() - value);
-                if (bestDiff < 0 || d < bestDiff) { bestDiff = d; best = i; }
-            }
-            idx = best;
-        }
-        combo->setCurrentIndex(idx >= 0 ? idx : 0);
-    };
-    syncCombo(sizeCombo_, store_->state.cardSize);
-    syncCombo(opacityCombo_, store_->state.shelfOpacity);
-    syncCombo(delayCombo_, store_->state.hideDelayMs);
+    syncSegmented(sizeGroup_, store_->state.cardSize);
+    syncSegmented(opacityGroup_, store_->state.shelfOpacity);
+    syncSegmented(delayGroup_, store_->state.hideDelayMs);
+    syncSegmented(renderGroup_, store_->state.textRendering);
 
     if (hotkeyEdit_) {
         const QSignalBlocker b(hotkeyEdit_);
@@ -629,9 +687,9 @@ QVBoxLayout *SettingsDialog::addSectionCard(QVBoxLayout *root)
     auto *card = new QWidget(this);
     card->setObjectName(QStringLiteral("sectionCard"));
     card->setAttribute(Qt::WA_StyledBackground, true);
-    card->setStyleSheet(QStringLiteral(
-        "QWidget#sectionCard{background:#F4F7FB;border:1px solid #D8E0EB;"
-        "border-radius:10px;}"));
+    card->setStyleSheet(QStringLiteral("QWidget#sectionCard{background:")
+        + UiMode::pick("#F4F7FB", "#262B36")
+        + ";border:1px solid " + UiMode::pick("#D8E0EB", "#3A414F") + ";border-radius:10px;}");
     auto *lay = new QVBoxLayout(card);
     lay->setContentsMargins(16, 12, 16, 12);
     lay->setSpacing(10);
@@ -714,7 +772,7 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
     });
     root->addLayout(startRow);
 
-    // 界面语言：默认简体中文；切换后提示重启生效
+    // 界面语言：默认跟随系统；切换后提示重启生效
     auto *langRow = new QHBoxLayout;
     langRow->setContentsMargins(0, 0, 0, 0);
     auto *langLabel = new QLabel(tr("界面语言"), this);
@@ -722,43 +780,27 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
     langRow->addWidget(langLabel);
     langRow->addStretch(1);
 
-    auto *combo = new QComboBox(this);
-    combo->addItem(tr("简体中文"), QStringLiteral("zh_CN"));
-    combo->addItem(QStringLiteral("English"), QStringLiteral("en"));
-    // 按当前持久化语言选中
-    {
-        const QString cur = store_->state.language;
-        const int idx = combo->findData(cur);
-        combo->setCurrentIndex(idx >= 0 ? idx : 0);
-    }
-    combo->setCursor(Qt::PointingHandCursor);
-    langRow->addWidget(combo);
-    connect(combo, &QComboBox::currentIndexChanged, this,
-            [this, combo, prevIndex = combo->currentIndex()](int idx) mutable {
-        const QString lang = combo->itemData(idx).toString();
-        if (store_->state.language == lang) { prevIndex = idx; return; }
+    auto *langGroup = makeSegmented(langRow, this,
+        {{tr("跟随系统"), QStringLiteral("system")},
+         {tr("简体中文"), QStringLiteral("zh_CN")},
+         {QStringLiteral("English"), QStringLiteral("en")}},
+        store_->state.language);
+    connect(langGroup, &QButtonGroup::idClicked, this,
+            [this, langGroup, prevLang = store_->state.language](int id) mutable {
+        const QString lang = langGroup->button(id)->property("segData").toString();
+        if (store_->state.language == lang) { prevLang = lang; return; }
 
         QMessageBox box(QMessageBox::Question, tr("界面语言"),
                         tr("界面语言将在重启后生效，是否立即重启图绳？"),
                         QMessageBox::Yes | QMessageBox::No);
         box.setDefaultButton(QMessageBox::Yes);
         if (box.exec() != QMessageBox::Yes) {
-            // 选择 No 视为取消：不保存，并把下拉框恢复为切换前的选项。
-            // 这里必须延迟到本次鼠标事件处理完再恢复，否则弹出列表内部的当前项
-            // 会被事件收尾流程覆盖，表现为再次展开时高亮仍是取消掉的那一项。
-            QTimer::singleShot(0, combo, [combo, prevIndex]{
-                const QSignalBlocker blocker(combo);
-                combo->setCurrentIndex(prevIndex);
-                if (QAbstractItemView *view = combo->view()) {
-                    const QSignalBlocker viewBlocker(view->selectionModel());
-                    view->setCurrentIndex(combo->model()->index(prevIndex,
-                                                               combo->modelColumn()));
-                }
-            });
+            // 选择 No 视为取消：不保存，并把选中块恢复为切换前的一项
+            syncSegmented(langGroup, prevLang);
             return;
         }
 
-        prevIndex = idx;
+        prevLang = lang;
         store_->state.language = lang;
         store_->save();
 
@@ -796,11 +838,29 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
         row->addWidget(lab);
         row->addStretch(1);
         auto *spin = new QSpinBox(this);
+        if (UiMode::isDark()) {
+            // 深色：SpinBox 的文本区是内部 QLineEdit，外壳 QSS 管不到它，
+            // 用 Fusion + QPalette 同时设定文本区底色、文字与上下箭头颜色
+            spin->setStyle(QStyleFactory::create(QStringLiteral("Fusion")));
+            QPalette pal = spin->palette();
+            const QColor bg(QStringLiteral("#2C323F"));
+            const QColor fg(QStringLiteral("#C9D2E2"));
+            pal.setColor(QPalette::Base, bg);
+            pal.setColor(QPalette::Text, fg);
+            pal.setColor(QPalette::Button, bg);
+            pal.setColor(QPalette::ButtonText, fg);
+            pal.setColor(QPalette::Window, bg);
+            pal.setColor(QPalette::WindowText, fg);
+            pal.setColor(QPalette::Highlight, QColor(QStringLiteral("#2F6BFF")));
+            pal.setColor(QPalette::HighlightedText, QColor(QStringLiteral("#FFFFFF")));
+            spin->setPalette(pal);
+        }
         spin->setRange(1, 99999);
         spin->setSingleStep(10);
         spin->setValue(value);
-        spin->setFixedWidth(110);
-        spin->setAlignment(Qt::AlignRight);
+        spin->setFixedWidth(80);              // 缩短宽度
+        spin->setButtonSymbols(QAbstractSpinBox::NoButtons);   // 取消上下箭头
+        spin->setAlignment(Qt::AlignCenter);  // 数字居中
         spin->installEventFilter(this);   // 屏蔽滚轮改值，避免滚动设置页时误改
         row->addWidget(spin);
         limitLayout->addLayout(row);
@@ -862,6 +922,15 @@ bool SettingsDialog::eventFilter(QObject *watched, QEvent *event)
     if ((watched == imageLimitSpin_ || watched == textLimitSpin_)
         && event->type() == QEvent::Wheel) {
         return true;
+    }
+    // 上限数值框：回车提交后失焦，不再停留在编辑状态
+    if ((watched == imageLimitSpin_ || watched == textLimitSpin_)
+        && event->type() == QEvent::KeyPress) {
+        const int key = static_cast<QKeyEvent *>(event)->key();
+        if (key == Qt::Key_Return || key == Qt::Key_Enter) {
+            auto *spin = qobject_cast<QSpinBox *>(watched);
+            QTimer::singleShot(0, spin, [spin]{ spin->clearFocus(); });
+        }
     }
     // 存储空间标题行：点击展开 / 收起明细；未扫描时点击先扫描
     if (watched == storageHeader_ && event->type() == QEvent::MouseButtonRelease
@@ -940,8 +1009,8 @@ void SettingsDialog::applyHotkeyPlaceholder()
         hotkeyHint_->setAlignment(Qt::AlignCenter);
         hotkeyHint_->setFocusPolicy(Qt::NoFocus);
         hotkeyHint_->setAttribute(Qt::WA_TransparentForMouseEvents);
-        hotkeyHint_->setStyleSheet(QStringLiteral(
-            "QLabel{background:transparent;color:#98A2B3;}"));
+        hotkeyHint_->setStyleSheet(QStringLiteral("QLabel{background:transparent;color:")
+            + UiMode::pick("#98A2B3", "#7E8AA0") + ";}");
     }
     hotkeyLine_->setPlaceholderText(QString());
     hotkeyLine_->setAlignment(Qt::AlignCenter);
@@ -971,9 +1040,10 @@ void SettingsDialog::buildShortcuts(QVBoxLayout *root)
     };
 
     // 五条快捷键行统一高度：以只读按键框的自然高度为准，再把可修改的输入框压到同高
-    const QString boxStyle = QStringLiteral(
-        "QLabel{background:#F4F7FC;border:1px solid #E1E6EE;border-radius:8px;"
-        "padding:4px 12px;color:#6B7486;}");
+    const QString boxStyle = QStringLiteral("QLabel{background:")
+        + UiMode::pick("#F4F7FC", "#2A303C")
+        + ";border:1px solid " + UiMode::pick("#E1E6EE", "#3A414F")
+        + ";border-radius:8px;padding:4px 12px;color:" + UiMode::pick("#6B7486", "#8B95A8") + ";}";
     int rowH = 0;
     {
         QLabel probe(QStringLiteral("Ag"), this);
@@ -989,9 +1059,11 @@ void SettingsDialog::buildShortcuts(QVBoxLayout *root)
         h->setSpacing(6);
         auto *lab = new QLabel(keys, wrap);
         lab->setAlignment(Qt::AlignCenter);
-        lab->setMinimumWidth(150);
+        lab->setFixedWidth(170);   // 与可编辑热键框同宽，五行左右缘对齐
         lab->setStyleSheet(boxStyle);
         auto *lock = new QLabel(QStringLiteral("\U0001F512"), wrap);
+        lock->setAlignment(Qt::AlignCenter);
+        lock->setFixedWidth(22);   // 锁位固定宽，第一行用同宽占位对齐
         lock->setStyleSheet(QStringLiteral("color:#9AA4B2;"));
         h->addWidget(lab);
         h->addWidget(lock);
@@ -1012,7 +1084,16 @@ void SettingsDialog::buildShortcuts(QVBoxLayout *root)
     if (rowH > 0) edit->setFixedHeight(rowH);   // 与下方四项等高，避免首行偏高
     applyHotkeyPlaceholder();
     edit->installEventFilter(this);
-    addRow(tr("显示 / 收起挂绳"), edit);
+    // 与只读行同构：按键框 + 锁位宽度的空白占位，保证五行按键框左右缘完全对齐
+    auto *editWrap = new QWidget(this);
+    auto *eh = new QHBoxLayout(editWrap);
+    eh->setContentsMargins(0, 0, 0, 0);
+    eh->setSpacing(6);
+    eh->addWidget(edit);
+    auto *lockSpace = new QWidget(editWrap);
+    lockSpace->setFixedWidth(22);
+    eh->addWidget(lockSpace);
+    addRow(tr("显示 / 收起挂绳"), editWrap);
 
     // 不可修改：系统默认与查看器内置
     addRow(tr("区域截图"), keyBox(QStringLiteral("Win + Shift + S"),
@@ -1056,6 +1137,27 @@ void SettingsDialog::buildAppearance(QVBoxLayout *root)
     root->addWidget(title);
     root = addSectionCard(root);
 
+    // 界面主题：跟随系统 / 浅色 / 深色，切换后立即应用，无需重启
+    {
+        auto *row = new QHBoxLayout;
+        row->setContentsMargins(0, 0, 0, 0);
+        auto *lab = new QLabel(tr("主题"), this);
+        lab->setObjectName(QStringLiteral("rowLabel"));
+        row->addWidget(lab);
+        row->addStretch(1);
+        auto *group = makeSegmented(row, this,
+            {{tr("跟随系统"), 0}, {tr("浅色"), 1}, {tr("深色"), 2}},
+            store_->state.appearanceMode);
+        root->addLayout(row);
+        connect(group, &QButtonGroup::idClicked, this, [this, group](int id){
+            const int mode = group->button(id)->property("segData").toInt();
+            if (store_->state.appearanceMode == mode) return;
+            store_->state.appearanceMode = mode;
+            store_->save();
+            emit appearanceModeChanged(mode);   // 由 AppController 立即刷新全部界面
+        });
+    }
+
     auto *grid = new QGridLayout;
     grid->setContentsMargins(0, 0, 0, 0);
     grid->setHorizontalSpacing(10);
@@ -1085,49 +1187,61 @@ void SettingsDialog::buildAppearance(QVBoxLayout *root)
         emit themeSelected(themeId);
     });
 
-    // 卡片尺寸 / 挂绳不透明度 / 收起延迟：一行一项，改动立即生效并持久化
-    auto addIntCombo = [this, root](const QString &text, QComboBox **member,
-                                    const QVector<QPair<QString, int>> &items,
-                                    int current, void (SettingsDialog::*sig)(int)){
+    // 文字渲染：平滑（默认，无 hinting + 灰度抗锯齿）/ 清晰（全 hinting，笔画对齐像素）
+    {
+        auto *row = new QHBoxLayout;
+        row->setContentsMargins(0, 0, 0, 0);
+        auto *lab = new QLabel(tr("文字渲染"), this);
+        lab->setObjectName(QStringLiteral("rowLabel"));
+        lab->setToolTip(tr("文字发虚时选「清晰」，笔画对齐像素；「平滑」保留原始笔画，立即生效"));
+        row->addWidget(lab);
+        row->addStretch(1);
+        renderGroup_ = makeSegmented(row, this,
+            {{tr("平滑"), 2}, {tr("清晰"), 1}},
+            store_->state.textRendering);
+        root->addLayout(row);
+        connect(renderGroup_, &QButtonGroup::idClicked, this, [this](int id){
+            const int mode = renderGroup_->button(id)->property("segData").toInt();
+            if (store_->state.textRendering == mode) return;
+            store_->state.textRendering = mode;
+            store_->save();
+            emit textRenderingChanged();
+        });
+    }
+
+    // 卡片尺寸 / 挂绳不透明度 / 收起延迟：分段平铺，改动立即生效并持久化
+    auto addIntSeg = [this, root](const QString &text, QButtonGroup **member,
+                                  const QVector<QPair<QString, int>> &items,
+                                  int current, void (SettingsDialog::*sig)(int)){
         auto *row = new QHBoxLayout;
         row->setContentsMargins(0, 0, 0, 0);
         auto *lab = new QLabel(text, this);
         lab->setObjectName(QStringLiteral("rowLabel"));
         row->addWidget(lab);
         row->addStretch(1);
-        auto *combo = new QComboBox(this);
-        for (const auto &it : items) combo->addItem(it.first, it.second);
-        int idx = combo->findData(current);
-        if (idx < 0 && combo->count() > 0) {
-            // 旧配置里的值可能不在新档位中（如原来的 85%），选最接近的一档显示
-            int best = 0;
-            int bestDiff = -1;
-            for (int i = 0; i < combo->count(); ++i) {
-                const int d = qAbs(combo->itemData(i).toInt() - current);
-                if (bestDiff < 0 || d < bestDiff) { bestDiff = d; best = i; }
-            }
-            idx = best;
-        }
-        combo->setCurrentIndex(idx);
-        combo->setCursor(Qt::PointingHandCursor);
-        row->addWidget(combo);
+        QVector<QPair<QString, QVariant>> opts;
+        opts.reserve(items.size());
+        for (const auto &it : items) opts.append({it.first, it.second});
+        auto *group = makeSegmented(row, this, opts, current);
         root->addLayout(row);
-        *member = combo;
-        connect(combo, &QComboBox::currentIndexChanged, this,
-                [this, combo, sig](int i){ emit (this->*sig)(combo->itemData(i).toInt()); });
+        *member = group;
+        connect(group, &QButtonGroup::idClicked, this,
+                [this, group, sig](int id){
+                    emit (this->*sig)(group->button(id)->property("segData").toInt());
+                });
     };
-    addIntCombo(tr("卡片尺寸"), &sizeCombo_,
-                {{tr("小"), 0}, {tr("中"), 1}, {tr("大"), 2}},
-                store_->state.cardSize, &SettingsDialog::cardSizeChanged);
-    addIntCombo(tr("挂绳不透明度"), &opacityCombo_,
-                {{QStringLiteral("20%"), 20}, {QStringLiteral("40%"), 40},
-                 {QStringLiteral("60%"), 60}, {QStringLiteral("80%"), 80},
-                 {QStringLiteral("100%"), 100}},
-                store_->state.shelfOpacity, &SettingsDialog::shelfOpacityChanged);
-    addIntCombo(tr("收起延迟"), &delayCombo_,
-                {{tr("300 毫秒"), 300}, {tr("800 毫秒"), 800},
-                 {tr("1200 毫秒"), 1200}, {tr("1500 毫秒"), 1500}},
-                store_->state.hideDelayMs, &SettingsDialog::hideDelayChanged);
+    addIntSeg(tr("卡片尺寸"), &sizeGroup_,
+              {{tr("小"), 0}, {tr("中"), 1}, {tr("大"), 2}},
+              store_->state.cardSize, &SettingsDialog::cardSizeChanged);
+    addIntSeg(tr("挂绳不透明度"), &opacityGroup_,
+              {{QStringLiteral("20%"), 20}, {QStringLiteral("40%"), 40},
+               {QStringLiteral("60%"), 60}, {QStringLiteral("80%"), 80},
+               {QStringLiteral("100%"), 100}},
+              store_->state.shelfOpacity, &SettingsDialog::shelfOpacityChanged);
+    addIntSeg(tr("收起延迟"), &delayGroup_,
+              {{QStringLiteral("0.3s"), 300}, {QStringLiteral("0.8s"), 800},
+               {QStringLiteral("1.2s"), 1200}, {QStringLiteral("1.5s"), 1500}},
+              store_->state.hideDelayMs, &SettingsDialog::hideDelayChanged);
 }
 
 QString SettingsDialog::formatBytes(qint64 bytes) const
@@ -1244,11 +1358,11 @@ void SettingsDialog::buildData(QVBoxLayout *root)
     storageRow->addWidget(storageLab);
     storageRow->addStretch(1);
     storageSummary_ = new QLabel(tr("未扫描"), storageHeader_);
-    storageSummary_->setStyleSheet(QStringLiteral("color:#8A94A6;font-size:12px;"));
+    storageSummary_->setStyleSheet(QStringLiteral("color:#8A94A6;font-size:14px;"));
     storageRow->addWidget(storageSummary_);
     storageBtn_ = new QPushButton(tr("扫描"), storageHeader_);
     storageBtn_->setCursor(Qt::PointingHandCursor);
-    storageBtn_->setFixedHeight(28);
+    storageBtn_->setMinimumHeight(30);
     storageRow->addWidget(storageBtn_);
     storageCol->addWidget(storageHeader_);
 
@@ -1261,9 +1375,9 @@ void SettingsDialog::buildData(QVBoxLayout *root)
     QLabel **targets[] = {&storageImg_, &storageTxt_, &storageOther_, &storageTotal_};
     for (int i = 0; i < names.size(); ++i) {
         auto *name = new QLabel(names.at(i), storageDetail_);
-        name->setStyleSheet(QStringLiteral("color:#7A8699;font-size:12px;"));
+        name->setStyleSheet(QStringLiteral("color:") + UiMode::pick("#7A8699", "#8B95A8") + ";font-size:14px;");
         auto *value = new QLabel(QStringLiteral("—"), storageDetail_);
-        value->setStyleSheet(QStringLiteral("color:#33405A;font-size:12px;"));
+        value->setStyleSheet(QStringLiteral("color:") + UiMode::pick("#33405A", "#C9D2E2") + ";font-size:14px;");
         value->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
         detailGrid->addWidget(name, i, 0);
         detailGrid->addWidget(value, i, 1);
@@ -1315,7 +1429,7 @@ void SettingsDialog::buildData(QVBoxLayout *root)
 
     exportBtn_ = new QPushButton(tr("导出"), this);
     exportBtn_->setCursor(Qt::PointingHandCursor);
-    exportBtn_->setFixedHeight(28);   // 与其它设置项行高保持一致
+    exportBtn_->setMinimumHeight(30);   // 最小 30，实际高度随字号自适应，避免文字被裁剪
     exportRow->addWidget(exportBtn_);
     root->addLayout(exportRow);
 
@@ -1328,7 +1442,7 @@ void SettingsDialog::buildData(QVBoxLayout *root)
     importRow->addStretch(1);
     importBtn_ = new QPushButton(tr("导入"), this);
     importBtn_->setCursor(Qt::PointingHandCursor);
-    importBtn_->setFixedHeight(28);
+    importBtn_->setMinimumHeight(30);
     importRow->addWidget(importBtn_);
     root->addLayout(importRow);
 
@@ -1337,7 +1451,7 @@ void SettingsDialog::buildData(QVBoxLayout *root)
     openRow->addStretch(1);
     auto *openBtn = new QPushButton(tr("打开"), this);
     openBtn->setCursor(Qt::PointingHandCursor);
-    openBtn->setFixedHeight(28);
+    openBtn->setMinimumHeight(30);
     openRow->addWidget(openBtn);
     root->addLayout(openRow);
 
@@ -1513,7 +1627,7 @@ void SettingsDialog::buildOther(QVBoxLayout *root)
     row->addStretch(1);
     auto *resetBtn = new QPushButton(tr("恢复默认"), this);
     resetBtn->setCursor(Qt::PointingHandCursor);
-    resetBtn->setFixedHeight(28);
+    resetBtn->setMinimumHeight(30);
     row->addWidget(resetBtn);
     root->addLayout(row);
 
@@ -1607,7 +1721,7 @@ void SettingsDialog::buildAbout(QVBoxLayout *root)
 
     checkBtn_ = new QPushButton(tr("检查更新"), this);
     checkBtn_->setCursor(Qt::PointingHandCursor);
-    checkBtn_->setFixedHeight(28);
+    checkBtn_->setMinimumHeight(30);
     connect(checkBtn_, &QPushButton::clicked, this, &SettingsDialog::startManualCheck);
     verRow->addWidget(checkBtn_);
     root->addLayout(verRow);

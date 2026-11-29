@@ -33,18 +33,18 @@ English | [简体中文](README.md)
 | **Rope staging** | New images go onto the rope (up to 50 most recent) or into the image basket according to the "auto-hang" switch; cards overlap automatically to fit the visible width when there are many |
 | **Copy & drag** | Click an image to copy it and drag it into a target app (drag copies only); right-click to "take off the rope" or batch take-off |
 | **Built-in viewer** | Double-click opens the built-in viewer: switch among images in the same folder with ← / →, zoom with the wheel, press `0` to reset zoom, close with Esc; the bottom bar shows the file name, zoom and index |
-| **Image basket** | Search by file name, right-click to rename, open the containing folder; right-click "copy to clipboard", "open with the system editor", "hang on rope / take off rope", "delete"; double-click preview, rubber-band or Ctrl/Shift multi-select |
+| **Image basket** | Fixed 6 per row; search by file name, right-click to rename, open the containing folder; right-click "copy to clipboard", "open with the system editor", "hang on rope / take off rope", "delete"; double-click preview, rubber-band or Ctrl/Shift multi-select |
 | **Text notes** | Collects clipboard text (called "text envelope" in the original); supports search, full-text view, copy and multi-delete, preserving original line breaks and indentation |
 | **Settings** | Opened from the tray "Settings…", centered on screen; two columns — a section list on the left (click to jump, auto-highlights while scrolling) and scrollable content on the right — with six sections: **Features / Shortcuts / Appearance / Data / Other / About**; the Shortcuts section lists every shortcut (only show/hide the rope is editable) |
-| **UI language** | Simplified Chinese / English, applied by an automatic restart; UI strings are loaded from Qt translation files (`translations/PicRope_en.qm`) |
+| **UI language** | Follow system (default) / Simplified Chinese / English; follow system picks Chinese for Chinese locales and English otherwise, applied by an automatic restart; English strings are loaded from Qt translation files (`translations/PicRope_en.qm`) |
 | **Custom hotkey** | The show/hide global hotkey can be changed (default `Ctrl+Alt+T`) and must include Ctrl/Alt/Shift/Win; a failed registration is reported and rolls back automatically |
-| **Appearance tuning** | Card size small / medium / large, rope opacity 20%–100%, and auto-collapse delay 300 / 800 / 1200 / 1500 ms, applied immediately |
-| **Auto cleanup** | A switch under Settings → Features; separate limits for images (rope + basket combined) and text notes, 200 each by default, oldest entries removed once exceeded; lowering a limit below the current count asks for confirmation first |
+| **Appearance tuning** | Theme follow system / light / dark (applied immediately, every window and tray menu adapts to dark), text rendering smooth / sharp; card size small / medium / large, rope opacity 20%–100%, and auto-collapse delay 300 / 800 / 1200 / 1500 ms — segmented choices, applied immediately |
+| **Auto cleanup** | A switch under Settings → Features; separate limits for images (rope + basket combined, 200 by default) and text notes (500 by default), oldest entries removed once exceeded; lowering a limit below the current count asks for confirmation first |
 | **Data management** | Export / import a data backup (Zip with settings, images and text notes; both run asynchronously, with inline progress and result for export), storage usage report (click to expand the breakdown, scanned asynchronously for images / text notes / config and other / total), open the data folder |
 | **Launch at startup** | A switch in Settings that writes the current user's registry Run key; the auto-start option ticked in the installer wizard is reflected here as well |
 | **In-app update** | Silently checks the latest GitHub release after startup; when a new version is found it asks, then automatically downloads the installer and launches it (auto check can be disabled in Settings) |
 | **Region capture** | Launches the system screenshot tool (`ms-screenclip:`, default shortcut `Win + Shift + S`); the tray "More → Region capture…" item also triggers it |
-| **Tray control** | Show/hide, Image basket…, Text notes…, clipboard image/text collection switches, auto pop-up, auto-hang new images, Settings, More (region capture / open collection folder / clear the rope keeping files), Exit |
+| **Tray control** | Show/hide, Image basket…, Text notes…, auto pop-up rope, clipboard image/text collection switches, auto-hang new images, Settings, More (region capture / open collection folder / clear the rope keeping files), Exit |
 | **Multi-monitor** | Monitor selection (follow mouse or fixed), panels shown on the monitor under the cursor, auto-collapse at the top, click-through |
 
 ---
@@ -55,8 +55,8 @@ English | [简体中文](README.md)
 
 ```
 qt_PicRope/
-├── main.cpp              Entry: font, single-instance lock, state loading, UI translation
-│                         by setting, start controller
+├── main.cpp              Entry: font (system size +2px), single-instance lock, state loading,
+│                         UI translation by setting, light/dark mode init, start controller
 ├── app.h / app.cpp       Desktop controller (AppController): assembles modules, handles
 │                         actions, listens to clipboard, binds tray/settings/hotkeys, update scheduling
 ├── system/               Windows platform capability wrappers
@@ -64,8 +64,9 @@ qt_PicRope/
 │   │                     topmost/click-through window, cursor position, foreground-window detection
 │   └── clipboard.h/.cpp  Clipboard read/write: image, text, file references, own-format marker
 ├── core/                 Core business logic
-│   ├── state.h/.cpp      State persistence: settings, language, card size, opacity, hide delay,
-│   │                     auto-cleanup switch and image/text limits, collection paths in data/state.json
+│   ├── state.h/.cpp      State persistence: settings, UI language, light/dark mode, text
+│   │                     rendering, card size, opacity, hide delay, auto-cleanup switch and
+│   │                     image/text limits, collection paths in data/state.json
 │   ├── image.h/.cpp      Image read/validation, thumbnail generation, pixel fingerprint (dedup)
 │   ├── gallery.h/.cpp    Collection management: rope items + collected list, shared items
 │   │                     managed with QSharedPointer
@@ -76,6 +77,7 @@ qt_PicRope/
 │                         download installer (Qt Network)
 ├── ui/                   UI layer
 │   ├── themes.h/.cpp     Five themes (Classic Silver / Linen / Porcelain / Soft Color / Graphite)
+│   │                     plus UiMode light/dark (follow system / light / dark)
 │   ├── shelf.h/.cpp      Rope main window: topmost transparent strip, auto expand/collapse at
 │   │                     the edge, click-through areas, card overlap layout, size/opacity/delay
 │   ├── card.h/.cpp       Single image card: click to copy, double-click to open, long-press to edit,
@@ -97,7 +99,8 @@ qt_PicRope/
 ├── app.ico               Application icon
 ├── translations/         UI translations (Qt Linguist project)
 │   ├── PicRope_en.ts     English translation source
-│   └── PicRope_en.qm     Compiled translation loaded at runtime
+│   ├── PicRope_en.qm     Compiled translation loaded at runtime
+│   └── qt_zh_CN.qm       Qt's built-in Chinese translation (copied next to the binary for standard buttons)
 └── qt_PicRope.pro        qmake project file (core/gui/widgets/network, TRANSLATIONS, .qm copy)
 ```
 
@@ -121,7 +124,8 @@ qt_PicRope/
 - **Built-in viewer**：`ImageViewer` is a fixed-size window that browses images in the same folder in order, zooms with the wheel, resets with `0`, pans when zoomed, and shows the file name, zoom and index in its bottom bar.
 - **Panel pre-creation & multi-monitor placement**：the basket / text notes panels are pre-created while idle after startup (with native handles pre-created); when shown, they anchor to the rope tool dock if it is on the monitor under the cursor, otherwise to that monitor's top-right corner.
 - **Custom hotkey with rollback**：`registerToggleHotkey(sequence)` maps a Qt key combination to Win32 modifiers and a virtual key code, accepting only combinations with modifiers; if registration fails it warns and rolls back to the last working hotkey, so Settings never shows a hotkey that cannot actually summon the rope.
-- **UI language**：the UI language is stored as `Language` in `state.json` (default `zh_CN`); at startup, if it is `en`, a `QTranslator` loads `translations/PicRope_en.qm` next to the program, and switching the language in Settings restarts the app automatically.
+- **UI language**：the UI language is stored as `Language` in `state.json` (default `system`, following the OS locale — `zh_CN` for Chinese, `en` otherwise); at startup, if it is `en`, a `QTranslator` loads `translations/PicRope_en.qm` next to the program, while a Chinese UI loads `qt_zh_CN.qm` so QMessageBox standard buttons read "Yes / No / OK" in Chinese; switching the language in Settings restarts the app automatically.
+- **Light/dark mode & text rendering**：`UiMode` offers follow system / light / dark (follow system reads the Windows app mode); windows, self-drawn cards, menus and dialogs pick colors per mode, and switching in Settings refreshes the whole UI immediately without a restart. Text rendering has two levels — "smooth" (default, no hinting + grayscale antialiasing) and "sharp" (full hinting, strokes snapped to pixels) — applied instantly.
 - **Auto cleanup & limits**：once enabled under Settings → Features, images are counted across the rope + basket and text notes by count; when a limit is exceeded the oldest entries are removed first (own copies in the inbox go to the Recycle Bin). Lowering a limit below the current count asks for confirmation first, and the actual trimming happens on the next add/remove.
 - **Settings layout**：a fixed-size window split into two columns — a section list on the left that jumps on click and auto-highlights while scrolling, scrollable content on the right; each section sits in a light rounded card and the page scrolls when the window is too short.
 - **Data backup & restore**：export / import run asynchronously through the system PowerShell, packing or extracting the Zip; export shows progress from the growing zip and reports the result inline (no dialog); import overwrites current settings and data and prompts for a restart; "restore default settings" (under Other) only resets settings and keeps images, text notes and collected files.
@@ -151,13 +155,14 @@ make          # MinGW: mingw32-make; MSVC: nmake / jom
 **Translations**
 
 - The English UI is compiled from `translations/PicRope_en.ts` into `PicRope_en.qm` (`lrelease PicRope_en.ts`).
-- The project configures `TRANSLATIONS` and a post-build copy step: the `.qm` is copied to `translations/` next to the build output and loaded at runtime according to the `Language` setting; without the `.qm` the UI falls back to Simplified Chinese.
+- The project configures `TRANSLATIONS` and a post-build copy step: the `.qm` is copied to `translations/` next to the build output and loaded at runtime according to the `Language` setting; without the `.qm` the UI falls back to the default Chinese UI.
+- Qt's built-in `qt_zh_CN.qm` is also copied to `translations/` next to the build output, so standard dialog buttons (QMessageBox etc.) show Chinese text.
 
 **Runtime directory layout**
 
-- State & settings：`data/state.json` next to the program (settings, theme, UI language, card size, opacity, hide delay, hotkey, auto-cleanup switch and image/text limits, rope and collection paths, text notes)
+- State & settings：`data/state.json` next to the program (settings, light/dark mode, text rendering, UI language, card size, opacity, hide delay, hotkey, auto-cleanup switch and image/text limits, rope and collection paths, text notes)
 - Image inbox：`data/Captures/` next to the program (copies of collected and manually imported images)
-- UI translation：`translations/PicRope_en.qm` next to the program
+- UI translation：`translations/PicRope_en.qm` and `translations/qt_zh_CN.qm` next to the program
 - Error log：`data/error.log` (hotkey registration failures, update errors, etc.)
 
 **Release, website & update**
@@ -173,8 +178,8 @@ make          # MinGW: mingw32-make; MSVC: nmake / jom
 | Region capture | `Win + Shift + S` (default shortcut of the system screenshot tool, not editable in the app; the tray "More → Region capture…" item also triggers it); the result goes to the clipboard |
 | Open an image | Double-click a card to use the built-in viewer (← / → in the same folder, wheel zoom, `0` to reset, Esc to close) |
 | Copy / edit | Click to copy; long-press or right-click → "Edit" (system default image editor) |
-| Image basket | Search by name, right-click rename, open folder, copy to clipboard, open with the system editor, hang/take off the rope, double-click preview, rubber-band or Ctrl/Shift multi-select, delete |
+| Image basket | Fixed 6 per row; search by name, right-click rename, open folder, copy to clipboard, open with the system editor, hang/take off the rope, double-click preview, rubber-band or Ctrl/Shift multi-select, delete |
 | Text notes | Search, full-text view, copy, rubber-band multi-select, "delete selected" |
-| Settings / theme / language | Tray "Settings…" or the gear button on the rope tool dock; jump between the six sections; switch themes, adjust card size / opacity / hide delay, change the hotkey, enable auto cleanup and set limits, and switch the UI language (a language change restarts the app) |
+| Settings / theme / language | Tray "Settings…" or the gear button on the rope tool dock; jump between the six sections; switch light/dark mode (follow system / light / dark, applied instantly), set text rendering (smooth / sharp), adjust card size / opacity / hide delay, change the hotkey, enable auto cleanup and set limits, and switch the UI language (follow system / Chinese / English, a language change restarts the app) |
 | Data management | Settings → Data: check storage usage (press "Scan"), export/import a backup (asynchronous, progress shown inline); Settings → Other: restore default settings |
-| Tray management | Show/hide, Image basket…, Text notes…, clipboard image/text collection switches, auto pop-up (persisted), auto-hang, Settings, under "More": region capture / open collection folder / clear the rope (keeping files), Exit |
+| Tray management | Show/hide, Image basket…, Text notes…, auto pop-up rope (persisted), clipboard image/text collection switches, auto-hang, Settings, under "More": region capture / open collection folder / clear the rope (keeping files), Exit |

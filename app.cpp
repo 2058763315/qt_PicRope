@@ -1,6 +1,8 @@
 #include "app.h"
 
 #include <QClipboard>
+#include <QApplication>
+#include <QFont>
 #include <QGuiApplication>
 #include <QScreen>
 #include <QCoreApplication>
@@ -345,6 +347,8 @@ void AppController::onSettings()
 {
     if (!settings_) {
         settings_ = new SettingsDialog(store_);
+        connect(settings_, &SettingsDialog::appearanceModeChanged,
+                this, &AppController::applyAppearanceMode);
         connect(settings_, &SettingsDialog::themeSelected,
                 this, &AppController::applyTheme);
         // 自动清理：用户确认立即清理时按上限裁剪现有内容
@@ -370,6 +374,9 @@ void AppController::onSettings()
             capture_->setAutoHang(on);
             tray_->refresh();
         });
+        // 文字渲染：立即把 hinting / 抗锯齿策略应用到所有已建窗口
+        connect(settings_, &SettingsDialog::textRenderingChanged,
+                this, &AppController::applyTextRendering);
         // 卡片尺寸 / 不透明度 / 收起延迟：持久化并立即应用到挂绳
         connect(settings_, &SettingsDialog::cardSizeChanged, this, [this](int level){
             store_->state.cardSize = level;
@@ -403,6 +410,63 @@ void AppController::onSettings()
         });
     }
     settings_->showCentered();
+}
+
+// 明暗主题切换：不重启进程——设置窗口原地重建（其 QSS / 调色板在构造时生成），
+// 其余窗口只刷新配色；自绘颜色本来就在 paintEvent 里读 UiMode，update 即可
+void AppController::applyAppearanceMode(int mode)
+{
+    UiMode::setMode(mode);
+    qApp->setStyleSheet(UiMode::messageBoxStyle());   // 弹窗配色同步
+
+    const bool visible = settings_ && settings_->isVisible();
+    QRect geo;
+    int scroll = 0;
+    if (settings_) {
+        geo = settings_->geometry();
+        scroll = settings_->scrollValue();
+        settings_->deleteLater();
+        settings_ = nullptr;
+    }
+
+    if (shelf_) shelf_->refreshUiMode();
+    if (basket_) basket_->refreshUiMode();
+    if (textsWin_) textsWin_->refreshUiMode();
+    if (tray_) tray_->refreshUiMode();
+
+    if (visible) {
+        onSettings();                       // 按新模式重建设置窗口并显示
+        settings_->setGeometry(geo);        // 回到原位置，而不是重新居中
+        settings_->setScrollValue(scroll);  // 保留滚动位置
+    }
+}
+
+// 文字渲染：2 平滑（默认，无 hinting + 灰度抗锯齿）/ 1 清晰（全 hinting，笔画对齐像素）
+void AppController::applyTextRendering()
+{
+    const int mode = store_->state.textRendering;
+    auto tune = [mode](QFont f) {
+        int strategy = f.styleStrategy();
+        if (mode == 1) {
+            // 清晰：全 hinting，保留默认抗锯齿
+            f.setHintingPreference(QFont::PreferFullHinting);
+            strategy &= ~QFont::NoSubpixelAntialias;
+        } else {
+            // 平滑：不做 hinting，改灰度抗锯齿，笔画更饱满
+            f.setHintingPreference(QFont::PreferNoHinting);
+            strategy |= QFont::NoSubpixelAntialias;
+        }
+        f.setStyleStrategy(QFont::StyleStrategy(strategy));
+        return f;
+    };
+    // 先改应用默认字体：重启后新建的窗口才能继承同样的渲染方式，
+    // 否则只对已存在的窗口生效，新窗口又回到系统默认（清晰）
+    QApplication::setFont(tune(QApplication::font()));
+    const QList<QWidget *> widgets = QApplication::allWidgets();
+    for (QWidget *w : widgets) {
+        w->setFont(tune(w->font()));   // 保留各控件原有字号，只改渲染方式
+        w->update();
+    }
 }
 
 void AppController::applyTheme(const QString &id)

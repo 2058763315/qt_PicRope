@@ -1,5 +1,7 @@
 #include "card.h"
 
+#include "themes.h"
+
 #include <QPainter>
 #include <QPainterPath>
 #include <QMouseEvent>
@@ -10,6 +12,7 @@
 #include <QMimeData>
 #include <QUrl>
 #include <QApplication>
+#include <QStyleFactory>
 
 namespace {
 constexpr int kLongPressMs = 480;
@@ -149,16 +152,16 @@ void ShotCard::paintEvent(QPaintEvent *)
     }
 
     // 卡片主体
-    QColor fill = hover_ ? QColor(255, 255, 255) : QColor(253, 253, 255);
+    QColor fill = hover_ ? UiMode::color("#FFFFFF", "#3A4150") : UiMode::color("#FDFDFF", "#2C323F");
     p.setBrush(fill);
-    p.setPen(QPen(hover_ ? theme_.ropeColor.lighter(135) : QColor("#E2E7EF"), 1.2));
+    p.setPen(QPen(hover_ ? theme_.ropeColor.lighter(135) : UiMode::color("#E2E7EF", "#434B5C"), 1.2));
     p.drawRoundedRect(s, 12, 12);
 
     // 图片区
     const QRectF ir = imageRect();
     QPainterPath imagePath;
     imagePath.addRoundedRect(ir, 7, 7);
-    p.fillPath(imagePath, QColor("#F2F4F8"));
+    p.fillPath(imagePath, UiMode::color("#F2F4F8", "#242934"));
 
     if (item_ && !item_->image.thumbnail.isNull()) {
         const QPixmap pix = item_->image.thumbnail;
@@ -173,7 +176,7 @@ void ShotCard::paintEvent(QPaintEvent *)
         p.restore();
     } else {
         // 无预览时的占位图形
-        p.setPen(QPen(QColor("#C9D0DA"), 1.4));
+        p.setPen(QPen(UiMode::color("#C9D0DA", "#556178"), 1.4));
         p.setBrush(Qt::NoBrush);
         const QRectF ph(ir.center().x() - 17, ir.center().y() - 14, 34, 28);
         p.drawRoundedRect(ph, 5, 5);
@@ -263,12 +266,12 @@ void ShotCard::paintEvent(QPaintEvent *)
         const qreal pw = qMax<qreal>(64, 84 * k);
         const qreal ph = qMax<qreal>(20, 24 * k);
         const QRectF pill(cardW / 2.0 - pw / 2.0, s.bottom() + 8 * k, pw, ph);
-        p.setPen(QPen(QColor("#DDE3EC"), 1));
-        p.setBrush(QColor(255, 255, 255, 246));
+        p.setPen(QPen(UiMode::color("#DDE3EC", "#4B5568"), 1));
+        p.setBrush(UiMode::isDark() ? QColor(60, 70, 90, 246) : QColor(255, 255, 255, 246));
         p.drawRoundedRect(pill, ph / 2.0, ph / 2.0);
-        p.setPen(QColor("#20408E"));
+        p.setPen(UiMode::color("#20408E", "#CFE0FF"));
         QFont f = font();
-        f.setPixelSize(qMax(9, int(11 * k)));
+        f.setPixelSize(qMax(9, int(11 * k)) + 2);
         f.setBold(true);
         p.setFont(f);
         p.drawText(pill, Qt::AlignCenter, tr("✓ 已复制"));
@@ -370,11 +373,14 @@ void ShotCard::contextMenuEvent(QContextMenuEvent *e)
     if (!item_) return;
 
     QMenu menu(this);
+    menu.setStyle(QStyleFactory::create(QStringLiteral("Fusion")));   // 让 QSS 深色背景生效
     menu.setStyleSheet(
-        "QMenu{background:#FFFFFF;border:1px solid #E1E6EE;border-radius:10px;padding:6px;}"
-        "QMenu::item{padding:6px 26px 6px 14px;border-radius:6px;color:#2A303A;}"
-        "QMenu::item:selected{background:#EEF3FB;color:#12233E;}"
-        "QMenu::separator{height:1px;background:#EDF0F5;margin:5px 10px;}");
+        QStringLiteral("QMenu{background:") + UiMode::pick("#FFFFFF", "#262B36")
+        + ";border:1px solid " + UiMode::pick("#E1E6EE", "#3A414F") + ";border-radius:10px;padding:6px;}"
+        + "QMenu::item{padding:6px 26px 6px 14px;border-radius:6px;color:" + UiMode::pick("#2A303A", "#DDE3EE") + ";}"
+        + "QMenu::item:selected{background:" + UiMode::pick("#EEF3FB", "#333B4A")
+        + ";color:" + UiMode::pick("#12233E", "#CFE0FF") + ";}"
+        + "QMenu::separator{height:1px;background:" + UiMode::pick("#EDF0F5", "#3A414F") + ";margin:5px 10px;}");
 
     QAction *copy = menu.addAction(tr("复制图片"));
     QAction *open = menu.addAction(tr("打开图片"));

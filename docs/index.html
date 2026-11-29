@@ -47,7 +47,7 @@
 <div class="hero">
   <div class="hero-watermark" aria-hidden="true">截图 · 上绳</div>
   <div class="container hero-inner">
-    <span class="hero-eyebrow"><i></i>v1.1.6 · 设置中心重做 · 自动清理与存储空间</span>
+    <span class="hero-eyebrow"><i></i>v1.1.7 · 主题与深色模式 · 文字渲染</span>
     <h1>图绳<span class="latin">PICROPE</span></h1>
     <p class="tagline">截图，本该随手一放。</p>
     <p class="lede">
@@ -300,15 +300,16 @@
 
     <div class="dl-log reveal">
       <div class="dl-log-head">
-        <span class="ver">1.1.6</span>
+        <span class="ver">1.1.7</span>
         <h4>本次更新</h4>
         <a class="link-btn log-more" href="https://github.com/2058763315/qt_PicRope/releases" target="_blank" rel="noreferrer">全部更新记录 →</a>
       </div>
       <ul>
-        <li>新增自动清理：设置 →「功能」新增开关，可分别设置图片篮子上限（挂绳 + 篮子合计）与文字笔记上限，默认 200，超出时从最早收集的内容开始移除</li>
-        <li>设置界面重构为左右两栏：左侧分区导航点击跳转、滚动时自动高亮，各分区收纳进浅色圆角卡片</li>
-        <li>存储空间：数据区新增「存储空间」，点击展开明细、异步扫描图片 / 文字笔记 / 配置与其它占用，勾选自动清理时同时显示数量与上限</li>
-        <li>数据备份交互优化：导出 / 导入均改为异步，行内显示进度与结果、不再弹窗；恢复默认设置移至「其他」分区</li>
+        <li>主题与深色模式：外观新增「主题」（跟随系统 / 浅色 / 深色），切换立即生效、无需重启；设置、挂绳、图片篮子、文字笔记、托盘菜单与弹窗全部适配深色</li>
+        <li>新增「文字渲染」：平滑 / 清晰两档，默认平滑、笔画更饱满；界面语言新增「跟随系统」并作为默认</li>
+        <li>设置项交互：界面语言、卡片尺寸、挂绳不透明度、收起延迟改为平铺的分段选择；全界面字号增大 2px，按钮与搜索框高度随字号自适应</li>
+        <li>图片篮子一行固定 6 张，滚动条位置始终预留；托盘菜单已开启项改为蓝色文字，不再显示勾选图标</li>
+        <li>文字笔记上限默认调整为 500；修复清晰渲染下选中项文字被裁切、英文界面设置页右侧超出等问题</li>
       </ul>
     </div>
   </div>
@@ -366,6 +367,6 @@
 </footer>
 
 <script src="site.js?v=1.1.6d"></script>
-<script src="i18n.js?v=1.1.6h"></script>
+<script src="i18n.js?v=1.1.7b"></script>
 </body>
 </html>

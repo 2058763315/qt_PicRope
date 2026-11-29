@@ -42,6 +42,9 @@ public:
     // 调整标题行高度、标题字号与关闭按钮尺寸（默认不调用，保持原样式）
     void configureHeader(int height, int titlePx, int closeSize);
 
+    // 明暗主题切换后刷新公共样式与自绘背景（无需重启）
+    void refreshUiMode();
+
 signals:
     void hidden();
 

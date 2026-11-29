@@ -34,8 +34,11 @@ public:
 
     void showCentered();
     void syncFromState();          // 按最新状态刷新控件（托盘可能在设置打开时改动过）
+    int  scrollValue() const;      // 内容滚动位置：主题切换原地重建时保留
+    void setScrollValue(int v);
 
 signals:
+    void appearanceModeChanged(int mode);      // 界面明暗主题变更（已保存，立即应用）
     void themeSelected(const QString &id);
     void edgePopupChanged(bool enabled);   // 鼠标到屏幕顶部自动弹出挂绳
     void collectClipboardChanged(bool on); // 剪贴板收集 · 图片
@@ -46,6 +49,7 @@ signals:
     void hideDelayChanged(int ms);         // 自动收起延迟
     void toggleHotkeyChanged(const QString &seq);  // 显示/收起挂绳的全局热键
     void cleanupRequested();                       // 自动清理：用户确认立即按上限裁剪
+    void textRenderingChanged();                   // 文字渲染方式变更（已保存，需立即应用）
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;   // 可修改快捷键：点击聚焦后提示“请按下组合键”
@@ -86,9 +90,10 @@ private:
     QSpinBox *imageLimitSpin_ = nullptr; // 图片上限（挂绳 + 篮子合计）
     QSpinBox *textLimitSpin_ = nullptr;  // 文字笔记上限
     bool limitPrompting_ = false;        // 上限确认弹窗进行中，防止重复弹出
-    QComboBox *sizeCombo_ = nullptr;     // 卡片尺寸
-    QComboBox *opacityCombo_ = nullptr;  // 挂绳不透明度
-    QComboBox *delayCombo_ = nullptr;    // 自动收起延迟
+    QButtonGroup *sizeGroup_ = nullptr;    // 卡片尺寸（分段选择）
+    QButtonGroup *opacityGroup_ = nullptr; // 挂绳不透明度
+    QButtonGroup *delayGroup_ = nullptr;   // 自动收起延迟
+    QButtonGroup *renderGroup_ = nullptr;  // 文字渲染
     QKeySequenceEdit *hotkeyEdit_ = nullptr;  // 显示/收起挂绳热键
     QLineEdit *hotkeyLine_ = nullptr;         // hotkeyEdit_ 内部的输入框，用于显示按键
     QLabel *hotkeyHint_ = nullptr;            // 独立居中的“请按下快捷键”提示层
