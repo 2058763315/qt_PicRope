@@ -12,6 +12,10 @@ English | [简体中文](README.md)
 
 **PicRope (图绳)** is a Windows screenshot staging and desktop-pin tool. It automatically collects screenshots onto a "rope" along the top edge of the screen: move the mouse to the top to expand it, and it collapses when the mouse leaves. Click an image to copy it, then drag it into chat windows, documents or any other target app; double-click to open it in the built-in viewer. It is handy for writing docs, making tutorials and organizing reference images.
 
+<div align="center">
+<img src="docs/rope-demo.png" alt="PicRope interface preview" width="100%">
+</div>
+
 ---
 
 ## 1. Origin
