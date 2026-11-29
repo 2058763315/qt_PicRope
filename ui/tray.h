@@ -20,6 +20,7 @@ public:
 
     void show();
     void refresh();                       // 依据 StateStore 刷新开关状态
+    void refreshUiMode();                 // 明暗主题切换后刷新菜单配色
     QSystemTrayIcon *icon() const { return icon_; }
 
 signals:

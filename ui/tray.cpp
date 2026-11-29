@@ -4,8 +4,30 @@
 #include <QAction>
 #include <QApplication>
 #include <QIcon>
+#include <QStyleFactory>
 
 #include "state.h"
+#include "themes.h"
+
+namespace {
+// 托盘菜单配色：不显示勾选图标，打开的功能用蓝色文字表示（深色用更醒目的亮蓝），
+// indicator 宽度归零，所有菜单文字统一靠左对齐
+QString menuStyle()
+{
+    const QString accent = UiMode::pick("#2F6BFF", "#8FB3FF");
+    return QStringLiteral("QMenu{background:") + UiMode::pick("#FFFFFF", "#262B36")
+        + ";border:1px solid " + UiMode::pick("#E1E6EE", "#3A414F") + ";padding:6px;}"
+        + "QMenu::item{padding:6px 14px 6px 12px;border-radius:6px;text-align:left;font-size:14px;color:"
+        + UiMode::pick("#2A303A", "#DDE3EE") + ";}"
+        + "QMenu::item:selected{background:" + UiMode::pick("#EEF3FB", "#333B4A")
+        + ";color:" + UiMode::pick("#12233E", "#CFE0FF") + ";}"
+        + "QMenu::item:checked{color:" + accent + ";}"
+        + "QMenu::item:selected:checked{background:" + UiMode::pick("#EEF3FB", "#333B4A")
+        + ";color:" + accent + ";}"
+        + "QMenu::separator{height:1px;background:" + UiMode::pick("#EDF0F5", "#3A414F") + ";margin:5px 10px;}"
+        + "QMenu::indicator{width:0;height:0;}";
+}
+}
 
 TrayController::TrayController(StateStore *store, QObject *parent)
     : QObject(parent), store_(store)
@@ -35,11 +57,21 @@ void TrayController::show()
 void TrayController::buildMenu()
 {
     menu_ = new QMenu;
+    // windows11 风格会忽略菜单 QSS 背景，换 Fusion 让深色配色真正生效
+    menu_->setStyle(QStyleFactory::create(QStringLiteral("Fusion")));
+    menu_->setStyleSheet(menuStyle());
     actToggle_ = menu_->addAction(tr("显示/收起"), this, &TrayController::toggleRequested);
 
     menu_->addAction(tr("图片篮子…"), this, &TrayController::basketRequested);
     menu_->addAction(tr("文字笔记…"), this, &TrayController::textsRequested);
     menu_->addSeparator();
+    // 勾选 = 已开启“鼠标移到屏幕顶部自动弹出挂绳”，与设置界面同一份状态并持久化
+    actEdge_ = menu_->addAction(tr("自动弹出挂绳"));
+    actEdge_->setCheckable(true);
+    connect(actEdge_, &QAction::toggled, this, [this](bool on){
+        emit edgePopupChanged(on);
+    });
+
     actClip_ = menu_->addAction(tr("剪贴板收集 · 图片"));
     actClip_->setCheckable(true);
     connect(actClip_, &QAction::toggled, this, &TrayController::collectClipboardChanged);
@@ -47,13 +79,6 @@ void TrayController::buildMenu()
     actText_ = menu_->addAction(tr("剪贴板收集 · 文字"));
     actText_->setCheckable(true);
     connect(actText_, &QAction::toggled, this, &TrayController::collectTextClipboardChanged);
-
-    // 勾选 = 已开启“鼠标移到屏幕顶部自动弹出挂绳”，与设置界面同一份状态并持久化
-    actEdge_ = menu_->addAction(tr("自动弹出"));
-    actEdge_->setCheckable(true);
-    connect(actEdge_, &QAction::toggled, this, [this](bool on){
-        emit edgePopupChanged(on);
-    });
 
     actHang_ = menu_->addAction(tr("新图片自动上绳"));
     actHang_->setCheckable(true);
@@ -63,6 +88,8 @@ void TrayController::buildMenu()
     menu_->addAction(tr("设置…"), this, &TrayController::settingsRequested);
 
     QMenu *more = menu_->addMenu(tr("更多"));
+    more->setStyle(QStyleFactory::create(QStringLiteral("Fusion")));
+    more->setStyleSheet(menuStyle());
     actCapture_ = more->addAction(tr("区域截图…"), this, &TrayController::captureRequested);
     more->addAction(tr("打开收集文件夹"), this, &TrayController::openFolderRequested);
     more->addAction(tr("全部取下（保留文件）"), this, &TrayController::clearShelfRequested);
@@ -71,6 +98,14 @@ void TrayController::buildMenu()
     menu_->addAction(tr("退出图绳"), this, &TrayController::exitRequested);
 
     refresh();
+}
+
+void TrayController::refreshUiMode()
+{
+    if (!menu_) return;
+    menu_->setStyleSheet(menuStyle());
+    const QList<QMenu *> subs = menu_->findChildren<QMenu *>();
+    for (QMenu *m : subs) m->setStyleSheet(menuStyle());
 }
 
 void TrayController::refresh()

@@ -1,6 +1,48 @@
 #include "themes.h"
 
 #include <QCoreApplication>
+#include <QSettings>
+
+namespace {
+int g_mode = UiMode::Light;
+}
+
+void UiMode::setMode(int mode)
+{
+    if (mode == System) {
+        // Windows「选择默认应用模式」：AppsUseLightTheme = 0 表示深色
+        const QSettings reg(QStringLiteral(
+            "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"),
+            QSettings::NativeFormat);
+        g_mode = reg.value(QStringLiteral("AppsUseLightTheme"), 1).toInt() == 0 ? Dark : Light;
+    } else {
+        g_mode = (mode == Dark ? Dark : Light);
+    }
+}
+
+bool UiMode::isDark() { return g_mode == Dark; }
+
+QString UiMode::pick(const QString &light, const QString &dark)
+{
+    return isDark() ? dark : light;
+}
+
+QColor UiMode::color(const char *light, const char *dark)
+{
+    return QColor(isDark() ? dark : light);
+}
+
+QString UiMode::messageBoxStyle()
+{
+    if (!isDark()) return QString();
+    return QStringLiteral(
+        "QMessageBox{background:#20242C;}"
+        "QMessageBox QLabel{color:#DDE3EE;background:transparent;}"
+        "QMessageBox QPushButton{background:#2C323F;border:1px solid #434B5C;"
+        "border-radius:8px;padding:6px 18px;color:#C9D2E2;min-width:64px;}"
+        "QMessageBox QPushButton:hover{background:#333B4A;border-color:#4B5568;}"
+        "QMessageBox QPushButton:default{background:#2F6BFF;border-color:#2F6BFF;color:#FFFFFF;}");
+}
 
 QVector<LineTheme> LineTheme::all()
 {

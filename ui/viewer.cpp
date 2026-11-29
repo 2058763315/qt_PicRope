@@ -244,7 +244,7 @@ void ImageViewer::paintEvent(QPaintEvent *)
         p.drawPixmap(target, display_, QRectF(display_.rect()));
     } else {
         QFont f = font();
-        f.setPixelSize(13);
+        f.setPixelSize(15);
         p.setFont(f);
         p.setPen(QColor(200, 206, 216));
         p.drawText(ir, Qt::AlignCenter, tr("无法打开图片"));
@@ -307,7 +307,7 @@ void ImageViewer::paintEvent(QPaintEvent *)
     p.drawLine(QPointF(bg.left(), barRect().top()), QPointF(bg.right(), barRect().top()));
 
     QFont f = font();
-    f.setPixelSize(12);
+    f.setPixelSize(14);
     f.setBold(true);
     p.setFont(f);
     p.setPen(QColor(226, 230, 236));

@@ -51,6 +51,7 @@ public:
     void setCardSize(int level);        // 卡片尺寸：0 小 / 1 中 / 2 大
     void setOpacityPercent(int pct);    // 挂绳不透明度（80~100）
     void setHideDelay(int ms);          // 鼠标离开后自动收起延迟
+    void refreshUiMode();               // 明暗主题切换后刷新图标、按钮与自绘颜色
 
 signals:
     void copyRequested(CaptureItem *item);

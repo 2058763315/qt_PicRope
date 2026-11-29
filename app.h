@@ -32,6 +32,8 @@ public:
 
     bool start();
     void stop();
+    void applyTextRendering();   // 按 state.textRendering 应用字体 hinting / 抗锯齿（立即生效）
+    void applyAppearanceMode(int mode);   // 明暗主题切换：立即刷新，不重启进程
 
 private:
     void connectAll();
