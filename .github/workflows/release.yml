@@ -1,0 +1,139 @@
+name: 自动发布
+
+# 触发方式：
+#   1. 推送到 main：读取 qt_PicRope.pro 的 VERSION，若该版本标签尚未发布，
+#      自动编译、打包 zip 与安装包、创建标签并发布 GitHub Release。
+#   2. 推送 v* 标签：按标签版本发布（版本号需与 qt_PicRope.pro 一致）。
+#   3. 手动触发：可勾选 force 重新打包并覆盖同版本发布资产。
+# 发布说明来自 docs/release-notes/v<版本>.md，缺失时直接失败提醒补齐。
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 已有同版本标签也重新打包并覆盖发布资产
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+    env:
+      QT_VERSION: '6.11.1'
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # 需要本地标签，用于判断该版本是否已经发布
+
+      - name: 读取版本号并检查发布条件
+        id: meta
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+
+          $pro = Get-Content -Raw -Encoding UTF8 'qt_PicRope.pro'
+          if ($pro -notmatch '(?m)^\s*VERSION\s*=\s*(\d+\.\d+\.\d+)\s*$') {
+            throw '未能从 qt_PicRope.pro 读取 VERSION'
+          }
+          $proVersion = $Matches[1]
+
+          $version = $proVersion
+          $ref = '${{ github.ref }}'
+          if ($ref -like 'refs/tags/v*') {
+            $version = $ref.Substring('refs/tags/v'.Length)
+            if ($version -ne $proVersion) {
+              throw "标签版本 $version 与 qt_PicRope.pro 中的 $proVersion 不一致"
+            }
+          }
+
+          $mainFile = Get-Content -Raw -Encoding UTF8 'main.cpp'
+          $expected = 'setApplicationVersion(QStringLiteral("' + $version + '"))'
+          if (-not $mainFile.Contains($expected)) {
+            throw "main.cpp 中的应用版本号与 $version 不一致，请同步修改"
+          }
+
+          $tag = "v$version"
+          $notes = "docs/release-notes/$tag.md"
+          if (-not (Test-Path $notes)) {
+            throw "缺少发布说明 $notes，请先编写完成再提交"
+          }
+
+          git rev-parse -q --verify "refs/tags/$tag" | Out-Null
+          $tagExists = ($LASTEXITCODE -eq 0)
+
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "tag_exists=$($tagExists.ToString().ToLower())" >> $env:GITHUB_OUTPUT
+
+          Write-Host "版本：$version　标签：$tag　已发布：$tagExists"
+          if ($tagExists) {
+            Write-Host '该版本已存在标签，跳过构建；如需重新发布请手动触发并勾选 force。'
+          }
+
+      - name: 安装 Qt
+        if: steps.meta.outputs.tag_exists == 'false' || inputs.force == true
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          arch: 'win64_mingw'
+          tools: 'qt.tools.win64_mingw1310'
+          cache: true
+
+      - name: 安装 Inno Setup
+        if: steps.meta.outputs.tag_exists == 'false' || inputs.force == true
+        shell: pwsh
+        run: choco install innosetup --no-progress -y
+
+      - name: 编译并打包
+        if: steps.meta.outputs.tag_exists == 'false' || inputs.force == true
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+
+          $mingw = Get-ChildItem $env:IQTA_TOOLS -Directory -ErrorAction SilentlyContinue |
+            Where-Object { Test-Path (Join-Path $_.FullName 'bin\mingw32-make.exe') } |
+            Select-Object -First 1
+          if (-not $mingw) { throw "未在 $env:IQTA_TOOLS 中找到 MinGW 工具链" }
+
+          Write-Host "Qt：$env:QT_ROOT_DIR"
+          Write-Host "MinGW：$($mingw.FullName)"
+
+          & .\package.ps1 -QtDir $env:QT_ROOT_DIR -MingwDir $mingw.FullName `
+            -Version '${{ steps.meta.outputs.version }}' -Clean -Installer
+          if ($LASTEXITCODE -ne 0) { throw "打包失败（退出码 $LASTEXITCODE）" }
+
+      - name: 准备发布说明
+        if: steps.meta.outputs.tag_exists == 'false' || inputs.force == true
+        shell: pwsh
+        run: Copy-Item "docs/release-notes/${{ steps.meta.outputs.tag }}.md" dist/release-body.md
+
+      - name: 发布 Release
+        if: steps.meta.outputs.tag_exists == 'false' || inputs.force == true
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: qt_PicRope ${{ steps.meta.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          body_path: dist/release-body.md
+          draft: false
+          prerelease: false
+          make_latest: 'true'
+          fail_on_unmatched_files: true
+          files: |
+            dist/PicRope-${{ steps.meta.outputs.version }}-win64.zip
+            dist/PicRope-${{ steps.meta.outputs.version }}-Setup.exe

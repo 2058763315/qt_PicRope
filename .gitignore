@@ -1,0 +1,38 @@
+# =====================================================================
+#  不想提交的文件 / 文件夹写在这里
+#  规则对本仓库所有人生效；已经提交过的文件需要先取消跟踪才会生效
+# =====================================================================
+
+# 构建与打包产物（体积大，且由 GitHub Actions 重新生成）
+/build/
+/build-package/
+/dist/
+/debug/
+/release/
+
+# qmake / Makefile 生成物
+Makefile
+Makefile.*
+.qmake.stash
+*.o
+*.obj
+object_script.*
+moc_*.cpp
+moc_*.h
+qrc_*.cpp
+ui_*.h
+
+# Qt Creator / 编辑器本地配置
+*.pro.user
+*.pro.user.*
+/.qtcreator/
+/.vscode/
+
+# 本地工具缓存与截图暂存
+/.screenshots/
+/.trae-html-share-packages/
+
+# 系统与临时文件
+Thumbs.db
+Desktop.ini
+*.log
