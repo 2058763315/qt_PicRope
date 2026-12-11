@@ -94,6 +94,9 @@ private:
     void renameItem(QListWidgetItem *item);
     void showListMenu(const QPoint &pos);
 
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override;
+
     Gallery *gallery_;
     QLineEdit *search_ = nullptr;
     QPushButton *pendingTab_ = nullptr;
@@ -134,5 +137,6 @@ private:
     QLabel *hint_ = nullptr;
     QPushButton *copyBtn_ = nullptr;
     QPushButton *deleteBtn_ = nullptr;
+    QString lastQuery_;          // 上一次的搜索词，用于识别“清空搜索框”
     bool refreshing_ = false;
 };

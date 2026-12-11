@@ -686,7 +686,9 @@ QWidget *SettingsDialog::buildNav()
     nav->setObjectName(QStringLiteral("settingsNav"));
     nav->setFixedWidth(128);
     auto *lay = new QVBoxLayout(nav);
-    lay->setContentsMargins(0, 15, 0, 0);   // 左侧导航整体下移
+    // 顶部留白、行距与按钮高度都取 4 的倍数：125%~200% 缩放下按钮顶部落在整像素，
+    // 否则 1px 描边会跨在半个设备像素上，上边框有一半被窗口边缘裁掉、看起来比其它三边细
+    lay->setContentsMargins(0, 16, 0, 0);
     lay->setSpacing(4);
 
     navGroup_ = new QButtonGroup(this);
@@ -707,6 +709,9 @@ QWidget *SettingsDialog::buildNav()
         btn->setStyleSheet(navButtonStyle());
         btn->setCheckable(true);
         btn->setCursor(Qt::PointingHandCursor);
+        // 高度向上取整到 4 的倍数，保证每行顶部都落在整像素上，描边四边等粗
+        btn->ensurePolished();
+        btn->setFixedHeight(((btn->sizeHint().height() + 3) / 4) * 4);
         navGroup_->addButton(btn, id++);
         lay->addWidget(btn);
         const QString key = it.first;

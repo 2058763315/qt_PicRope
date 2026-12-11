@@ -388,6 +388,7 @@ BasketWindow::BasketWindow(Gallery *gallery, QWidget *parent)
     list_->setUniformItemSizes(true);
     list_->setSelectionMode(QAbstractItemView::ExtendedSelection);
     list_->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+    list_->viewport()->installEventFilter(this);
     contentLayout()->addWidget(list_, 1);
 
     auto *bottom = new QHBoxLayout;
@@ -613,6 +614,22 @@ void BasketWindow::renameItem(QListWidgetItem *item)
     refresh();
 }
 
+// 图片篮子滚轮：按固定像素步进，避免一格滚轮翻过好几行
+bool BasketWindow::eventFilter(QObject *watched, QEvent *event)
+{
+    if (watched == list_->viewport() && event->type() == QEvent::Wheel) {
+        auto *we = static_cast<QWheelEvent *>(event);
+        QScrollBar *sb = list_->verticalScrollBar();
+        const int step = 44;                          // 每格滚轮滚动像素
+        const int degrees = we->angleDelta().y() / 8; // 单位：度
+        int notches = qRound(degrees / 15.0);
+        if (notches == 0) notches = degrees > 0 ? 1 : -1;
+        sb->setValue(sb->value() - notches * step);
+        return true;
+    }
+    return PanelWindow::eventFilter(watched, event);
+}
+
 // =====================================================================
 //  TextsWindow
 // =====================================================================
@@ -715,9 +732,12 @@ TextsWindow::TextsWindow(TextCollection *texts, QWidget *parent)
 void TextsWindow::refresh()
 {
     refreshing_ = true;
-    const QString keep = list_->currentItem()
-        ? list_->currentItem()->data(Qt::UserRole).toString() : QString();
     const QString query = search_->text().trimmed();
+    // 清空搜索框时不再保留搜索期间的选中项，避免停留在很早以前的那条记录上
+    const bool cleared = !lastQuery_.isEmpty() && query.isEmpty();
+    lastQuery_ = query;
+    const QString keep = (cleared || !list_->currentItem())
+        ? QString() : list_->currentItem()->data(Qt::UserRole).toString();
     list_->clear();
 
     const QFontMetrics fm(list_->font());
@@ -732,10 +752,16 @@ void TextsWindow::refresh()
         auto *row = new QListWidgetItem(QStringLiteral("%1\n%2").arg(line, when), list_);
         row->setData(Qt::UserRole, t.id);
         row->setSizeHint(QSize(260, 46));
-        if (t.id == keep) list_->setCurrentItem(row);
+        if (!keep.isEmpty() && t.id == keep) list_->setCurrentItem(row);
         ++shown;
     }
     refreshing_ = false;
+
+    if (cleared) {
+        list_->clearSelection();
+        list_->setCurrentItem(nullptr);
+        list_->scrollToTop();
+    }
 
     if (shown == 0) {
         preview_->setPlainText(QString());
