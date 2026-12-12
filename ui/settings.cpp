@@ -44,6 +44,7 @@
 #include <QSlider>
 #include <QSpinBox>
 #include <QStyleFactory>
+#include <QStackedWidget>
 #include <QStringList>
 #include <QTimer>
 #include <QToolButton>
@@ -404,7 +405,9 @@ public:
         setCheckable(true);
         setCursor(Qt::PointingHandCursor);
         setAttribute(Qt::WA_Hover, true);
-        setFixedSize(150, 116);   // 一行四个外观
+        setMinimumWidth(140);
+        setFixedHeight(116);
+        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);   // 三列等宽收缩，避免撑宽外观页
         setAccessibleName(name);
     }
 
@@ -452,7 +455,7 @@ private:
 const QLatin1String kRunKey(
     "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run");
 const QLatin1String kRunValue("PicRope");
-// 内容区顶部留白：快捷跳转与滚动高亮都按这个值对齐标题位置
+// 各设置页面内容区的统一顶部留白
 constexpr int kContentTop = 15;
 
 bool autoStartEnabled()
@@ -518,53 +521,51 @@ SettingsDialog::SettingsDialog(StateStore *store, QWidget *parent)
         + "QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{height:0;}"
         + "QScrollBar::add-page:vertical,QScrollBar::sub-page:vertical{background:transparent;}");
 
-    // 左右两栏：左侧分区导航，右侧滚动内容
+    // 左右两栏：左侧分区导航，右侧一次只显示一个独立设置页面
     auto *split = new QWidget(this);
     auto *splitLayout = new QHBoxLayout(split);
     splitLayout->setContentsMargins(0, 0, 0, 0);
     splitLayout->setSpacing(14);
 
-    // 内容放进滚动区：窗口高度不够时上下滑动，不再为了塞下内容拉高窗口
-    scroll_ = new QScrollArea(split);
-    scroll_->setObjectName(QStringLiteral("settingsScroll"));
-    scroll_->setWidgetResizable(true);
-    scroll_->setFrameShape(QFrame::NoFrame);
-    scroll_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    scroll_->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
-    scroll_->viewport()->setAutoFillBackground(false);
-    // 设置窗口本身是透明窗口：滚动区、内容容器都必须画白底，否则会透出桌面
-    scroll_->setAutoFillBackground(true);
-    QPalette scrollPal = scroll_->palette();
-    scrollPal.setColor(QPalette::Window, UiMode::color("#FDFEFF", "#20242C"));
-    scroll_->setPalette(scrollPal);
+    pages_ = new QStackedWidget(split);
+    auto addPage = [this](void (SettingsDialog::*build)(QVBoxLayout *)){
+        auto *scroll = new QScrollArea(pages_);
+        scroll->setObjectName(QStringLiteral("settingsScroll"));
+        scroll->setWidgetResizable(true);
+        scroll->setFrameShape(QFrame::NoFrame);
+        scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+        scroll->viewport()->setAutoFillBackground(false);
+        // 设置窗口本身是透明窗口：滚动区、内容容器都必须画白底，否则会透出桌面
+        scroll->setAutoFillBackground(true);
+        QPalette scrollPal = scroll->palette();
+        scrollPal.setColor(QPalette::Window, UiMode::color("#FDFEFF", "#20242C"));
+        scroll->setPalette(scrollPal);
 
-    auto *body = new QWidget;
-    body->setObjectName(QStringLiteral("settingsBody"));
-    // 只对容器自身设背景，避免级联把下拉弹层也刷成透明
-    body->setAutoFillBackground(true);
-    QPalette bodyPal = body->palette();
-    bodyPal.setColor(QPalette::Window, UiMode::color("#FDFEFF", "#20242C"));
-    body->setPalette(bodyPal);
-    auto *root = new QVBoxLayout(body);
-    root->setContentsMargins(0, kContentTop, 18, 0);   // 内容区上边距（与快捷跳转的定位基准一致）
-    root->setSpacing(12);
+        auto *body = new QWidget(scroll);
+        body->setObjectName(QStringLiteral("settingsBody"));
+        // 只对容器自身设背景，避免级联把下拉弹层也刷成透明
+        body->setAutoFillBackground(true);
+        QPalette bodyPal = body->palette();
+        bodyPal.setColor(QPalette::Window, UiMode::color("#FDFEFF", "#20242C"));
+        body->setPalette(bodyPal);
+        auto *root = new QVBoxLayout(body);
+        root->setContentsMargins(0, kContentTop, 18, 0);
+        root->setSpacing(12);
+        (this->*build)(root);
+        root->addStretch(1);
+        scroll->setWidget(body);
+        pages_->addWidget(scroll);
+    };
+    addPage(&SettingsDialog::buildFeatures);
+    addPage(&SettingsDialog::buildShortcuts);
+    addPage(&SettingsDialog::buildAppearance);
+    addPage(&SettingsDialog::buildData);
+    addPage(&SettingsDialog::buildOther);
+    addPage(&SettingsDialog::buildAbout);
 
-    buildFeatures(root);
-    root->addSpacing(10);
-    buildShortcuts(root);
-    root->addSpacing(10);
-    buildAppearance(root);
-    root->addSpacing(10);
-    buildData(root);
-    root->addSpacing(10);
-    buildOther(root);
-    root->addSpacing(10);
-    buildAbout(root);
-    root->addStretch(1);
-
-    scroll_->setWidget(body);
     splitLayout->addWidget(buildNav(), 0);
-    splitLayout->addWidget(scroll_, 1);
+    splitLayout->addWidget(pages_, 1);
     contentLayout()->addWidget(split, 1);
 
     updater_ = new UpdateChecker(this);
@@ -607,12 +608,28 @@ SettingsDialog::SettingsDialog(StateStore *store, QWidget *parent)
 
 int SettingsDialog::scrollValue() const
 {
-    return scroll_ ? scroll_->verticalScrollBar()->value() : 0;
+    auto *scroll = pages_ ? qobject_cast<QScrollArea *>(pages_->currentWidget()) : nullptr;
+    return scroll ? scroll->verticalScrollBar()->value() : 0;
 }
 
 void SettingsDialog::setScrollValue(int v)
 {
-    if (scroll_) scroll_->verticalScrollBar()->setValue(v);
+    auto *scroll = pages_ ? qobject_cast<QScrollArea *>(pages_->currentWidget()) : nullptr;
+    if (scroll) scroll->verticalScrollBar()->setValue(v);
+}
+
+int SettingsDialog::currentPage() const
+{
+    return pages_ ? pages_->currentIndex() : 0;
+}
+
+void SettingsDialog::setCurrentPage(int index)
+{
+    if (!pages_ || index < 0 || index >= pages_->count()) return;
+    pages_->setCurrentIndex(index);
+    if (navGroup_) {
+        if (auto *button = navGroup_->button(index)) button->setChecked(true);
+    }
 }
 
 void SettingsDialog::showCentered()
@@ -658,12 +675,19 @@ void SettingsDialog::syncFromState()
     syncSegmented(sizeGroup_, store_->state.cardSize);
     syncSegmented(opacityGroup_, store_->state.shelfOpacity);
     syncSegmented(delayGroup_, store_->state.hideDelayMs);
+    syncSegmented(showDelayGroup_, store_->state.showDelayMs);
     syncSegmented(renderGroup_, store_->state.textRendering);
 
     if (hotkeyEdit_) {
         const QSignalBlocker b(hotkeyEdit_);
         hotkeyEdit_->setKeySequence(QKeySequence(store_->state.toggleHotkey));
     }
+    if (captureHotkeyEdit_) {
+        const QSignalBlocker b(captureHotkeyEdit_);
+        captureHotkeyEdit_->setKeySequence(QKeySequence(store_->state.captureHotkey));
+    }
+    applyHotkeyPlaceholder(hotkeyEdit_);
+    applyHotkeyPlaceholder(captureHotkeyEdit_);
 
     if (cleanCheck_) {
         const QSignalBlocker b(cleanCheck_);
@@ -694,17 +718,10 @@ QWidget *SettingsDialog::buildNav()
     navGroup_ = new QButtonGroup(this);
     navGroup_->setExclusive(true);
 
-    const QVector<QPair<QString, QString>> items = {
-        {QStringLiteral("features"),   tr("功能")},
-        {QStringLiteral("shortcuts"),  tr("快捷键")},
-        {QStringLiteral("appearance"), tr("外观")},
-        {QStringLiteral("data"),       tr("数据")},
-        {QStringLiteral("other"),      tr("其他")},
-        {QStringLiteral("about"),      tr("关于")},
-    };
-    int id = 0;
-    for (const auto &it : items) {
-        auto *btn = new QPushButton(it.second, nav);
+    const QStringList items = {tr("功能"), tr("快捷键"), tr("外观"),
+                               tr("数据"), tr("其他"), tr("关于")};
+    for (int i = 0; i < items.size(); ++i) {
+        auto *btn = new QPushButton(items.at(i), nav);
         btn->setObjectName(QStringLiteral("navBtn"));
         btn->setStyleSheet(navButtonStyle());
         btn->setCheckable(true);
@@ -712,53 +729,14 @@ QWidget *SettingsDialog::buildNav()
         // 高度向上取整到 4 的倍数，保证每行顶部都落在整像素上，描边四边等粗
         btn->ensurePolished();
         btn->setFixedHeight(((btn->sizeHint().height() + 3) / 4) * 4);
-        navGroup_->addButton(btn, id++);
+        navGroup_->addButton(btn, i);
         lay->addWidget(btn);
-        const QString key = it.first;
-        connect(btn, &QPushButton::clicked, this, [this, key]{
-            // 点击后短暂锁定高亮：否则滚动到目标位置时，滚动信号会按当前
-            // 位置把高亮改回上一分区（数据 / 关于位于底部时尤其明显）
-            navPinning_ = true;
-            QTimer::singleShot(400, this, [this]{ navPinning_ = false; });
-            scrollToSection(key);
-        });
     }
     lay->addStretch(1);
-    if (auto *first = navGroup_->button(0)) first->setChecked(true);
-
-    // 滚动时根据当前位置高亮对应分区
-    if (scroll_) {
-        connect(scroll_->verticalScrollBar(), &QScrollBar::valueChanged, this, [this](int v){
-            if (navPinning_) return;   // 点击跳转的锁定期内不按位置改高亮
-            const QStringList keys = {QStringLiteral("features"), QStringLiteral("shortcuts"),
-                                      QStringLiteral("appearance"), QStringLiteral("data"),
-                                      QStringLiteral("other"), QStringLiteral("about")};
-            int best = 0;
-            for (int i = 0; i < keys.size(); ++i) {
-                QWidget *w = anchors_.value(keys.at(i));
-                if (w && w->y() - kContentTop <= v) best = i;
-            }
-            // 滚到底部时，标题可能仍在视口下方，按可视范围补选最后一个
-            auto *bar = scroll_->verticalScrollBar();
-            if (bar->value() >= bar->maximum() - 2) {
-                const int bottom = v + scroll_->viewport()->height();
-                for (int i = 0; i < keys.size(); ++i) {
-                    QWidget *w = anchors_.value(keys.at(i));
-                    if (w && w->y() <= bottom) best = i;
-                }
-            }
-            if (navGroup_ && navGroup_->button(best))
-                navGroup_->button(best)->setChecked(true);
-        });
-    }
+    connect(navGroup_, &QButtonGroup::idClicked,
+            this, &SettingsDialog::setCurrentPage);
+    setCurrentPage(0);
     return nav;
-}
-
-void SettingsDialog::scrollToSection(const QString &key)
-{
-    QWidget *w = anchors_.value(key);
-    if (!scroll_ || !w) return;
-    scroll_->verticalScrollBar()->setValue(qMax(0, w->y() - kContentTop));
 }
 
 QVBoxLayout *SettingsDialog::addSectionCard(QVBoxLayout *root)
@@ -780,9 +758,15 @@ QVBoxLayout *SettingsDialog::addSectionCard(QVBoxLayout *root)
 void SettingsDialog::buildFeatures(QVBoxLayout *root)
 {
     auto *title = makeSectionTitle(tr("功能"), this);
-    anchors_.insert(QStringLiteral("features"), title);
     root->addWidget(title);
     root = addSectionCard(root);
+    QVector<QWidget *> rows;
+    auto addRow = [this, root, &rows](QHBoxLayout *row){
+        auto *container = new QWidget(this);
+        container->setLayout(row);
+        root->addWidget(container);
+        rows.append(container);
+    };
 
     // 鼠标移到屏幕顶部自动弹出挂绳：与托盘菜单共用同一份状态，改动会持久化
     auto *edgeRow = new QHBoxLayout;
@@ -802,10 +786,10 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
         store_->save();
         emit edgePopupChanged(on);
     });
-    root->addLayout(edgeRow);
+    addRow(edgeRow);
 
     // 剪贴板收集与新图片自动上绳：一行一项，标签在左、勾选框在右，与其它开关样式一致
-    auto addSwitchRow = [this, root](const QString &text, bool on) {
+    auto addSwitchRow = [this, addRow](const QString &text, bool on) {
         auto *row = new QHBoxLayout;
         row->setContentsMargins(0, 0, 0, 0);
         auto *lab = new QLabel(text, this);
@@ -815,7 +799,7 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
         auto *box = new WhiteCheckBox(this);
         box->setChecked(on);
         row->addWidget(box);
-        root->addLayout(row);
+        addRow(row);
         return box;
     };
 
@@ -850,7 +834,47 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
     connect(startCheck, &QCheckBox::toggled, this, [](bool on){
         setAutoStartEnabled(on);
     });
-    root->addLayout(startRow);
+    addRow(startRow);
+
+    // 文字渲染：平滑（默认，无 hinting + 灰度抗锯齿）/ 清晰（全 hinting，笔画对齐像素）
+    {
+        auto *row = new QHBoxLayout;
+        row->setContentsMargins(0, 0, 0, 0);
+        auto *lab = new QLabel(tr("文字渲染"), this);
+        lab->setObjectName(QStringLiteral("rowLabel"));
+        lab->setToolTip(tr("文字发虚时选「清晰」，笔画对齐像素；「平滑」保留原始笔画，立即生效"));
+        row->addWidget(lab);
+        row->addStretch(1);
+        renderGroup_ = makeSegmented(row, this,
+            {{tr("平滑"), 2}, {tr("清晰"), 1}}, store_->state.textRendering);
+        addRow(row);
+        connect(renderGroup_, &QButtonGroup::idClicked, this, [this](int id){
+            const int mode = renderGroup_->button(id)->property("segData").toInt();
+            if (store_->state.textRendering == mode) return;
+            store_->state.textRendering = mode;
+            store_->save();
+            emit textRenderingChanged();
+        });
+    }
+
+    // 图片篮子与文字笔记共用：清空搜索后回到顶部，或保留原选中项并滚动到该位置
+    auto *searchRow = new QHBoxLayout;
+    searchRow->setContentsMargins(0, 0, 0, 0);
+    auto *searchLabel = new QLabel(tr("搜索清空后"), this);
+    searchLabel->setObjectName(QStringLiteral("rowLabel"));
+    searchLabel->setToolTip(tr("同时应用于图片篮子和文字笔记"));
+    searchRow->addWidget(searchLabel);
+    searchRow->addStretch(1);
+    auto *searchGroup = makeSegmented(searchRow, this,
+        {{tr("回到顶部"), false}, {tr("保持选中"), true}},
+        store_->state.searchClearKeepSelection);
+    addRow(searchRow);
+    connect(searchGroup, &QButtonGroup::idClicked, this, [this, searchGroup](int id){
+        const bool keep = searchGroup->button(id)->property("segData").toBool();
+        if (store_->state.searchClearKeepSelection == keep) return;
+        store_->state.searchClearKeepSelection = keep;
+        store_->save();
+    });
 
     // 界面语言：默认跟随系统；切换后提示重启生效
     auto *langRow = new QHBoxLayout;
@@ -888,7 +912,45 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
                                 QStringList());
         QCoreApplication::quit();
     });
-    root->addLayout(langRow);
+    addRow(langRow);
+
+    // 鼠标碰顶边后的显示延迟：停留多久才展开挂绳，改动立即生效并持久化
+    {
+        auto *row = new QHBoxLayout;
+        row->setContentsMargins(0, 0, 0, 0);
+        auto *lab = new QLabel(tr("显示延迟"), this);
+        lab->setObjectName(QStringLiteral("rowLabel"));
+        row->addWidget(lab);
+        row->addStretch(1);
+        showDelayGroup_ = makeSegmented(row, this,
+            {{tr("立即"), 0}, {QStringLiteral("0.2s"), 200},
+             {QStringLiteral("0.3s"), 300}, {QStringLiteral("0.5s"), 500},
+             {QStringLiteral("0.8s"), 800}},
+            store_->state.showDelayMs);
+        addRow(row);
+        connect(showDelayGroup_, &QButtonGroup::idClicked, this, [this](int id){
+            emit showDelayChanged(showDelayGroup_->button(id)->property("segData").toInt());
+        });
+    }
+
+    // 鼠标离开挂绳后的自动收起延迟，改动立即生效并持久化
+    {
+        auto *row = new QHBoxLayout;
+        row->setContentsMargins(0, 0, 0, 0);
+        auto *lab = new QLabel(tr("收起延迟"), this);
+        lab->setObjectName(QStringLiteral("rowLabel"));
+        row->addWidget(lab);
+        row->addStretch(1);
+        delayGroup_ = makeSegmented(row, this,
+            {{tr("立即"), 0}, {QStringLiteral("0.3s"), 300},
+             {QStringLiteral("0.8s"), 800}, {QStringLiteral("1.2s"), 1200},
+             {QStringLiteral("1.5s"), 1500}, {tr("从不"), -1}},
+            store_->state.hideDelayMs);
+        addRow(row);
+        connect(delayGroup_, &QButtonGroup::idClicked, this, [this](int id){
+            emit hideDelayChanged(delayGroup_->button(id)->property("segData").toInt());
+        });
+    }
 
     // 自动清理：勾选后在下方展开图片与文字的数量上限，默认各 200
     auto *cleanRow = new QHBoxLayout;
@@ -902,7 +964,7 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
     cleanCheck_ = cleanCheck;
     cleanCheck->setChecked(store_->state.autoClean);
     cleanRow->addWidget(cleanCheck);
-    root->addLayout(cleanRow);
+    addRow(cleanRow);
 
     auto *limitBox = new QWidget(this);
     limitBox_ = limitBox;
@@ -910,7 +972,7 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
     limitLayout->setContentsMargins(16, 0, 0, 0);
     limitLayout->setSpacing(10);
 
-    auto makeLimitRow = [this, limitLayout](const QString &text, int value) -> QSpinBox * {
+    auto makeLimitRow = [this, limitLayout, &rows](const QString &text, int value) -> QSpinBox * {
         auto *row = new QHBoxLayout;
         row->setContentsMargins(0, 0, 0, 0);
         auto *lab = new QLabel(text, this);
@@ -943,11 +1005,17 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
         spin->setAlignment(Qt::AlignCenter);  // 数字居中
         spin->installEventFilter(this);   // 屏蔽滚轮改值，避免滚动设置页时误改
         row->addWidget(spin);
-        limitLayout->addLayout(row);
+        auto *container = new QWidget(this);
+        container->setLayout(row);
+        limitLayout->addWidget(container);
+        rows.append(container);
         return spin;
     };
     imageLimitSpin_ = makeLimitRow(tr("图片篮子上限"), store_->state.imageLimit);
     textLimitSpin_ = makeLimitRow(tr("文字笔记上限"), store_->state.textLimit);
+    // 以平铺选择的自然高度为准，与外观页一致；勾选框和二级设置也使用相同行高
+    standardRowHeight_ = searchRow->sizeHint().height();
+    for (QWidget *row : rows) row->setFixedHeight(standardRowHeight_);
     limitBox->setVisible(store_->state.autoClean);
     root->addWidget(limitBox);
 
@@ -1024,16 +1092,25 @@ bool SettingsDialog::eventFilter(QObject *watched, QEvent *event)
         }
         return true;
     }
-    if (watched == hotkeyEdit_ && event->type() == QEvent::FocusIn) {
-        // 点击聚焦后清空，居中提示等待用户按下新键
-        const QSignalBlocker blocker(hotkeyEdit_);
-        hotkeyEdit_->clear();
-        applyHotkeyPlaceholder();
-    } else if (watched == hotkeyEdit_ && event->type() == QEvent::FocusOut) {
-        QTimer::singleShot(0, this, [this]{ applyHotkeyPlaceholder(); });
-    } else if (watched == hotkeyLine_ && event->type() == QEvent::Resize) {
-        if (hotkeyHint_) hotkeyHint_->setGeometry(hotkeyLine_->rect());
-    } else if (watched == hotkeyEdit_
+    QKeySequenceEdit *hotkeyEdit = nullptr;
+    if (watched == hotkeyEdit_) hotkeyEdit = hotkeyEdit_;
+    else if (watched == captureHotkeyEdit_) hotkeyEdit = captureHotkeyEdit_;
+
+    if (hotkeyEdit && event->type() == QEvent::FocusIn) {
+        // 点击聚焦后清空，仅清空当前编辑器并居中提示等待用户按下新键
+        const QSignalBlocker blocker(hotkeyEdit);
+        hotkeyEdit->clear();
+        applyHotkeyPlaceholder(hotkeyEdit);
+    } else if (hotkeyEdit && event->type() == QEvent::FocusOut) {
+        QTimer::singleShot(0, hotkeyEdit, [this, hotkeyEdit]{
+            applyHotkeyPlaceholder(hotkeyEdit);
+        });
+    } else if ((watched == hotkeyLine_ || watched == captureHotkeyLine_)
+               && event->type() == QEvent::Resize) {
+        auto *line = static_cast<QLineEdit *>(watched);
+        QLabel *hint = watched == captureHotkeyLine_ ? captureHotkeyHint_ : hotkeyHint_;
+        if (hint) hint->setGeometry(line->rect());
+    } else if (hotkeyEdit
                && (event->type() == QEvent::KeyPress
                    || event->type() == QEvent::KeyRelease)) {
         auto *keyEvent = static_cast<QKeyEvent *>(event);
@@ -1053,58 +1130,62 @@ bool SettingsDialog::eventFilter(QObject *watched, QEvent *event)
                 modifiers |= modifier;
             else
                 modifiers &= ~modifier;
-            QTimer::singleShot(0, this, [this, modifiers]{
-                if (!hotkeyLine_ || !hotkeyEdit_->hasFocus()
-                    || !hotkeyEdit_->keySequence().isEmpty()) return;
+            QTimer::singleShot(0, hotkeyEdit, [this, hotkeyEdit, modifiers]{
+                QLineEdit *line = hotkeyEdit == captureHotkeyEdit_
+                    ? captureHotkeyLine_ : hotkeyLine_;
+                if (!line || !hotkeyEdit->hasFocus()
+                    || !hotkeyEdit->keySequence().isEmpty()) return;
                 QStringList keys;
                 if (modifiers & Qt::ControlModifier) keys << QStringLiteral("Ctrl");
                 if (modifiers & Qt::AltModifier)     keys << QStringLiteral("Alt");
                 if (modifiers & Qt::ShiftModifier)   keys << QStringLiteral("Shift");
                 if (modifiers & Qt::MetaModifier)    keys << QStringLiteral("Win");
-                hotkeyLine_->setText(keys.join(QStringLiteral("+")));
-                applyHotkeyPlaceholder();
+                line->setText(keys.join(QStringLiteral("+")));
+                applyHotkeyPlaceholder(hotkeyEdit);
             });
         } else if (event->type() == QEvent::KeyPress
                    && keyEvent->key() != Qt::Key_unknown) {
-            // 等 QKeySequenceEdit 收下主键后立即退出编辑，后续按键不再被录入。
-            QTimer::singleShot(0, hotkeyEdit_, [this]{ hotkeyEdit_->clearFocus(); });
+            // 等当前 QKeySequenceEdit 收下主键后立即退出编辑，后续按键不再被录入。
+            QTimer::singleShot(0, hotkeyEdit, [hotkeyEdit]{ hotkeyEdit->clearFocus(); });
         }
     }
     return PanelWindow::eventFilter(watched, event);
 }
 
-void SettingsDialog::applyHotkeyPlaceholder()
+void SettingsDialog::applyHotkeyPlaceholder(QKeySequenceEdit *edit)
 {
-    if (!hotkeyEdit_) return;
-    if (!hotkeyLine_) {
-        hotkeyLine_ = hotkeyEdit_->findChild<QLineEdit *>();
-        if (hotkeyLine_)
-            hotkeyLine_->installEventFilter(this);
-    }
-    if (!hotkeyLine_) return;
+    if (!edit) return;
+    const bool capture = edit == captureHotkeyEdit_;
+    QLineEdit *&line = capture ? captureHotkeyLine_ : hotkeyLine_;
+    QLabel *&hint = capture ? captureHotkeyHint_ : hotkeyHint_;
 
-    if (!hotkeyHint_) {
+    if (!line) {
+        line = edit->findChild<QLineEdit *>();
+        if (line) line->installEventFilter(this);
+    }
+    if (!line) return;
+
+    if (!hint) {
         // Qt 在聚焦且居中对齐时不绘制 QLineEdit 占位提示，因此用透明子标签绘制。
-        hotkeyHint_ = new QLabel(tr("请按下快捷键…"), hotkeyLine_);
-        hotkeyHint_->setAlignment(Qt::AlignCenter);
-        hotkeyHint_->setFocusPolicy(Qt::NoFocus);
-        hotkeyHint_->setAttribute(Qt::WA_TransparentForMouseEvents);
-        hotkeyHint_->setStyleSheet(QStringLiteral("QLabel{background:transparent;color:")
+        hint = new QLabel(tr("请按下快捷键…"), line);
+        hint->setAlignment(Qt::AlignCenter);
+        hint->setFocusPolicy(Qt::NoFocus);
+        hint->setAttribute(Qt::WA_TransparentForMouseEvents);
+        hint->setStyleSheet(QStringLiteral("QLabel{background:transparent;color:")
             + UiMode::pick("#98A2B3", "#7E8AA0") + ";}");
     }
-    hotkeyLine_->setPlaceholderText(QString());
-    hotkeyLine_->setAlignment(Qt::AlignCenter);
-    hotkeyHint_->setFont(hotkeyLine_->font());
-    hotkeyHint_->setGeometry(hotkeyLine_->rect());
-    const bool showHint = hotkeyLine_->text().isEmpty() && hotkeyEdit_->hasFocus();
-    hotkeyHint_->setVisible(showHint);
-    if (showHint) hotkeyHint_->raise();
+    line->setPlaceholderText(QString());
+    line->setAlignment(Qt::AlignCenter);
+    hint->setFont(line->font());
+    hint->setGeometry(line->rect());
+    const bool showHint = line->text().isEmpty() && edit->hasFocus();
+    hint->setVisible(showHint);
+    if (showHint) hint->raise();
 }
 
 void SettingsDialog::buildShortcuts(QVBoxLayout *root)
 {
     auto *title = makeSectionTitle(tr("快捷键"), this);
-    anchors_.insert(QStringLiteral("shortcuts"), title);
     root->addWidget(title);
     root = addSectionCard(root);
 
@@ -1116,20 +1197,17 @@ void SettingsDialog::buildShortcuts(QVBoxLayout *root)
         r->addWidget(n);
         r->addStretch(1);
         r->addWidget(value);
-        root->addLayout(r);
+        auto *container = new QWidget(this);
+        container->setLayout(r);
+        container->setFixedHeight(standardRowHeight_);
+        root->addWidget(container);
     };
 
-    // 五条快捷键行统一高度：以只读按键框的自然高度为准，再把可修改的输入框压到同高
+    // 五条快捷键行与其它设置页等高；按键框本身也保持统一尺寸
     const QString boxStyle = QStringLiteral("QLabel{background:")
         + UiMode::pick("#F4F7FC", "#2A303C")
         + ";border:1px solid " + UiMode::pick("#E1E6EE", "#3A414F")
         + ";border-radius:8px;padding:4px 12px;color:" + UiMode::pick("#6B7486", "#8B95A8") + ";}";
-    int rowH = 0;
-    {
-        QLabel probe(QStringLiteral("Ag"), this);
-        probe.setStyleSheet(boxStyle);
-        rowH = probe.sizeHint().height();
-    }
 
     // 不可修改的快捷键：只读按键框 + 锁标，鼠标悬停给出说明提示
     auto keyBox = [this, &boxStyle](const QString &keys, const QString &tip) -> QWidget * {
@@ -1139,11 +1217,11 @@ void SettingsDialog::buildShortcuts(QVBoxLayout *root)
         h->setSpacing(6);
         auto *lab = new QLabel(keys, wrap);
         lab->setAlignment(Qt::AlignCenter);
-        lab->setFixedWidth(170);   // 与可编辑热键框同宽，五行左右缘对齐
+        lab->setFixedSize(170, standardRowHeight_);   // 与两个可编辑热键框同宽同高
         lab->setStyleSheet(boxStyle);
         auto *lock = new QLabel(QStringLiteral("\U0001F512"), wrap);
         lock->setAlignment(Qt::AlignCenter);
-        lock->setFixedWidth(22);   // 锁位固定宽，第一行用同宽占位对齐
+        lock->setFixedWidth(22);   // 锁位固定宽，可编辑行用同宽占位对齐
         lock->setStyleSheet(QStringLiteral("color:#9AA4B2;"));
         h->addWidget(lab);
         h->addWidget(lock);
@@ -1153,61 +1231,68 @@ void SettingsDialog::buildShortcuts(QVBoxLayout *root)
         return wrap;
     };
 
-    // 可修改：显示/收起挂绳（默认 Ctrl+Alt+T）
-    auto *edit = new QKeySequenceEdit(this);
-    hotkeyEdit_ = edit;
-    edit->setMaximumSequenceLength(1);
-    edit->setClearButtonEnabled(false);
-    edit->setFixedWidth(170);
-    edit->setCursor(Qt::PointingHandCursor);
-    edit->setKeySequence(QKeySequence(store_->state.toggleHotkey));
-    if (rowH > 0) edit->setFixedHeight(rowH);   // 与下方四项等高，避免首行偏高
-    applyHotkeyPlaceholder();
-    edit->installEventFilter(this);
-    // 与只读行同构：按键框 + 锁位宽度的空白占位，保证五行按键框左右缘完全对齐
-    auto *editWrap = new QWidget(this);
-    auto *eh = new QHBoxLayout(editWrap);
-    eh->setContentsMargins(0, 0, 0, 0);
-    eh->setSpacing(6);
-    eh->addWidget(edit);
-    auto *lockSpace = new QWidget(editWrap);
-    lockSpace->setFixedWidth(22);
-    eh->addWidget(lockSpace);
-    addRow(tr("显示 / 收起挂绳"), editWrap);
+    // 可修改热键：两个编辑器共用创建与提交逻辑，状态和提示层彼此独立
+    auto makeHotkeyBox = [this](const QString &sequence, bool capture) -> QWidget * {
+        auto *edit = new QKeySequenceEdit(this);
+        if (capture) captureHotkeyEdit_ = edit;
+        else hotkeyEdit_ = edit;
+        edit->setMaximumSequenceLength(1);
+        edit->setClearButtonEnabled(false);
+        edit->setFixedSize(170, standardRowHeight_);
+        edit->setCursor(Qt::PointingHandCursor);
+        edit->setKeySequence(QKeySequence(sequence));
+        applyHotkeyPlaceholder(edit);
+        edit->installEventFilter(this);
 
-    // 不可修改：系统默认与查看器内置
-    addRow(tr("区域截图"), keyBox(QStringLiteral("Win + Shift + S"),
-        tr("系统默认截图快捷键，无法在此修改，可在 Windows 设置中更改。")));
+        // 与只读行同构：按键框 + 锁位宽度的空白占位，保证五行按键框左右缘完全对齐
+        auto *editWrap = new QWidget(this);
+        auto *eh = new QHBoxLayout(editWrap);
+        eh->setContentsMargins(0, 0, 0, 0);
+        eh->setSpacing(6);
+        eh->addWidget(edit);
+        auto *lockSpace = new QWidget(editWrap);
+        lockSpace->setFixedWidth(22);
+        eh->addWidget(lockSpace);
+
+        connect(edit, &QKeySequenceEdit::editingFinished, this, [this, edit, capture]{
+            edit->clearFocus();   // 完整组合键或取消录入后均退出编辑，避免继续捕获按键
+            const QKeySequence seq = edit->keySequence();
+            QString &saved = capture ? store_->state.captureHotkey : store_->state.toggleHotkey;
+            auto restore = [this, edit, capture]{
+                const QSignalBlocker b(edit);
+                edit->setKeySequence(QKeySequence(capture ? store_->state.captureHotkey
+                                                          : store_->state.toggleHotkey));
+                applyHotkeyPlaceholder(edit);
+            };
+            if (seq.isEmpty()) { restore(); return; }   // 清空视为取消，保持原热键可用
+            if (!(seq[0].keyboardModifiers() & (Qt::ControlModifier | Qt::AltModifier
+                                                | Qt::ShiftModifier | Qt::MetaModifier))) {
+                QMessageBox::warning(this, tr("快捷键"),
+                                     tr("全局热键需要包含 Ctrl、Alt、Shift 或 Win 修饰键。"));
+                restore();
+                return;
+            }
+            const QString text = seq.toString(QKeySequence::PortableText);
+            if (text == saved) { applyHotkeyPlaceholder(edit); return; }
+            saved = text;
+            store_->save();
+            if (capture) emit captureHotkeyChanged(text);
+            else emit toggleHotkeyChanged(text);
+            applyHotkeyPlaceholder(edit);
+        });
+        return editWrap;
+    };
+
+    addRow(tr("显示 / 收起挂绳"), makeHotkeyBox(store_->state.toggleHotkey, false));
+    addRow(tr("区域截图"), makeHotkeyBox(store_->state.captureHotkey, true));
+
+    // 不可修改：保留图片查看器的三行内置只读快捷键
     addRow(tr("图片查看器 · 切换图片"), keyBox(QStringLiteral("← / →"),
         tr("图片查看器内置快捷键，无法在此修改。")));
     addRow(tr("图片查看器 · 缩放复位"), keyBox(QStringLiteral("0"),
         tr("图片查看器内置快捷键，无法在此修改。")));
     addRow(tr("图片查看器 · 关闭"), keyBox(QStringLiteral("Esc"),
         tr("图片查看器内置快捷键，无法在此修改。")));
-
-    connect(edit, &QKeySequenceEdit::editingFinished, this, [this, edit]{
-        edit->clearFocus();   // 完整组合键或取消录入后均退出编辑，避免继续捕获按键
-        const QKeySequence seq = edit->keySequence();
-        auto restore = [this, edit]{
-            const QSignalBlocker b(edit);
-            edit->setKeySequence(QKeySequence(store_->state.toggleHotkey));
-            applyHotkeyPlaceholder();
-        };
-        if (seq.isEmpty()) { restore(); return; }   // 清空视为取消，保持原热键可用
-        if (!(seq[0].keyboardModifiers() & (Qt::ControlModifier | Qt::AltModifier
-                                            | Qt::ShiftModifier | Qt::MetaModifier))) {
-            QMessageBox::warning(this, tr("快捷键"),
-                                 tr("全局热键需要包含 Ctrl、Alt、Shift 或 Win 修饰键。"));
-            restore();
-            return;
-        }
-        const QString text = seq.toString(QKeySequence::PortableText);
-        if (text == store_->state.toggleHotkey) { applyHotkeyPlaceholder(); return; }
-        store_->state.toggleHotkey = text;
-        store_->save();
-        emit toggleHotkeyChanged(text);
-        applyHotkeyPlaceholder();
-    });
 }
 
 void SettingsDialog::applyAccentColor(const QColor &color)
@@ -1309,7 +1394,7 @@ void SettingsDialog::refreshAccentStyles()
     progress_->setStyleSheet(progressStyle);
     exportProgress_->setStyleSheet(progressStyle);
 
-    hotkeyLine_->setStyleSheet(QStringLiteral(
+    const QString hotkeyStyle = QStringLiteral(
         "QLineEdit{background:%1;border:1px solid %2;border-radius:8px;padding:4px 12px;color:%3;"
         "selection-background-color:%4;selection-color:%5;}"
         "QLineEdit:focus{border-color:%6;}")
@@ -1318,7 +1403,10 @@ void SettingsDialog::refreshAccentStyles()
         .arg(UiMode::pick("#33405A", "#C9D2E2"))
         .arg(Accent::softHex())
         .arg(Accent::softTextHex())
-        .arg(Accent::strongHex()));
+        .arg(Accent::strongHex());
+    // 两个热键输入框同时刷新主题色，避免截图热键沿用旧样式
+    for (QLineEdit *line : {hotkeyLine_, captureHotkeyLine_})
+        if (line) line->setStyleSheet(hotkeyStyle);
 
     for (QAbstractButton *dot : accentDots_) {
         dot->setChecked(QColor(dot->property("dotColor").toString()) == Accent::base());
@@ -1332,7 +1420,6 @@ void SettingsDialog::refreshAccentStyles()
 void SettingsDialog::buildAppearance(QVBoxLayout *root)
 {
     auto *title = makeSectionTitle(tr("外观"), this);
-    anchors_.insert(QStringLiteral("appearance"), title);
     root->addWidget(title);
     root = addSectionCard(root);
 
@@ -1403,7 +1490,8 @@ void SettingsDialog::buildAppearance(QVBoxLayout *root)
             r->setContentsMargins(0, 0, 0, 0);
             auto *l = new QLabel(names[i], accentPanel_);
             l->setObjectName(QStringLiteral("rowLabel"));
-            l->setFixedWidth(64);
+            // 三行统一按较长英文标签预留，所有语言下滑块都保持相同的缩短长度
+            l->setFixedWidth(96);
             r->addWidget(l);
             auto *sl = new NoWheelSlider(Qt::Horizontal, accentPanel_);
             sl->setRange(0, maxes[i]);
@@ -1444,6 +1532,7 @@ void SettingsDialog::buildAppearance(QVBoxLayout *root)
     grid->setContentsMargins(0, 0, 0, 0);
     grid->setHorizontalSpacing(10);
     grid->setVerticalSpacing(10);
+    for (int column = 0; column < 3; ++column) grid->setColumnStretch(column, 1);
 
     themeGroup_ = new QButtonGroup(this);
     themeGroup_->setExclusive(true);
@@ -1469,29 +1558,7 @@ void SettingsDialog::buildAppearance(QVBoxLayout *root)
         emit themeSelected(themeId);
     });
 
-    // 文字渲染：平滑（默认，无 hinting + 灰度抗锯齿）/ 清晰（全 hinting，笔画对齐像素）
-    {
-        auto *row = new QHBoxLayout;
-        row->setContentsMargins(0, 0, 0, 0);
-        auto *lab = new QLabel(tr("文字渲染"), this);
-        lab->setObjectName(QStringLiteral("rowLabel"));
-        lab->setToolTip(tr("文字发虚时选「清晰」，笔画对齐像素；「平滑」保留原始笔画，立即生效"));
-        row->addWidget(lab);
-        row->addStretch(1);
-        renderGroup_ = makeSegmented(row, this,
-            {{tr("平滑"), 2}, {tr("清晰"), 1}},
-            store_->state.textRendering);
-        root->addLayout(row);
-        connect(renderGroup_, &QButtonGroup::idClicked, this, [this](int id){
-            const int mode = renderGroup_->button(id)->property("segData").toInt();
-            if (store_->state.textRendering == mode) return;
-            store_->state.textRendering = mode;
-            store_->save();
-            emit textRenderingChanged();
-        });
-    }
-
-    // 卡片尺寸 / 挂绳不透明度 / 收起延迟：分段平铺，改动立即生效并持久化
+    // 卡片尺寸 / 挂绳不透明度：分段平铺，改动立即生效并持久化
     auto addIntSeg = [this, root](const QString &text, QButtonGroup **member,
                                   const QVector<QPair<QString, int>> &items,
                                   int current, void (SettingsDialog::*sig)(int)){
@@ -1520,10 +1587,6 @@ void SettingsDialog::buildAppearance(QVBoxLayout *root)
                {QStringLiteral("60%"), 60}, {QStringLiteral("80%"), 80},
                {QStringLiteral("100%"), 100}},
               store_->state.shelfOpacity, &SettingsDialog::shelfOpacityChanged);
-    addIntSeg(tr("收起延迟"), &delayGroup_,
-              {{QStringLiteral("0.3s"), 300}, {QStringLiteral("0.8s"), 800},
-               {QStringLiteral("1.2s"), 1200}, {QStringLiteral("1.5s"), 1500}},
-              store_->state.hideDelayMs, &SettingsDialog::hideDelayChanged);
 }
 
 QString SettingsDialog::formatBytes(qint64 bytes) const
@@ -1619,7 +1682,6 @@ void SettingsDialog::refreshStorageDetail()
 void SettingsDialog::buildData(QVBoxLayout *root)
 {
     auto *title = makeSectionTitle(tr("数据"), this);
-    anchors_.insert(QStringLiteral("data"), title);
     root->addWidget(title);
     root = addSectionCard(root);
 
@@ -1761,6 +1823,18 @@ void SettingsDialog::buildData(QVBoxLayout *root)
     clearTextsBtn->setMinimumHeight(30);
     clearTextsRow->addWidget(clearTextsBtn);
     root->addLayout(clearTextsRow);
+
+    // 右侧操作按钮统一采用最长文案所需宽度，中英文下都保持左右边缘整齐
+    const QVector<QPushButton *> actionButtons = {
+        storageBtn_, exportBtn_, importBtn_, openBtn,
+        orphanBtn, clearImagesBtn, clearTextsBtn
+    };
+    int actionWidth = 0;
+    for (QPushButton *button : actionButtons) {
+        button->ensurePolished();
+        actionWidth = qMax(actionWidth, button->sizeHint().width());
+    }
+    for (QPushButton *button : actionButtons) button->setFixedWidth(actionWidth);
 
     auto refreshStorageAfterChange = [this]{
         storageScanned_ = false;
@@ -1994,7 +2068,6 @@ void SettingsDialog::buildData(QVBoxLayout *root)
 void SettingsDialog::buildOther(QVBoxLayout *root)
 {
     auto *title = makeSectionTitle(tr("其他"), this);
-    anchors_.insert(QStringLiteral("other"), title);
     root->addWidget(title);
     root = addSectionCard(root);
 
@@ -2024,6 +2097,7 @@ void SettingsDialog::buildOther(QVBoxLayout *root)
         SavedState def;
         def.images = store_->state.images;
         def.collection = store_->state.collection;
+        def.favoriteImages = store_->state.favoriteImages;
         def.texts = store_->state.texts;
         store_->state = def;
         store_->save();
@@ -2041,9 +2115,14 @@ void SettingsDialog::buildOther(QVBoxLayout *root)
 void SettingsDialog::buildAbout(QVBoxLayout *root)
 {
     auto *title = makeSectionTitle(tr("关于"), this);
-    anchors_.insert(QStringLiteral("about"), title);
     root->addWidget(title);
     root = addSectionCard(root);
+    auto addRow = [this, root](QHBoxLayout *row){
+        auto *container = new QWidget(this);
+        container->setLayout(row);
+        container->setFixedHeight(standardRowHeight_);
+        root->addWidget(container);
+    };
 
     // 自动检查更新
     auto *autoRow = new QHBoxLayout;
@@ -2060,7 +2139,7 @@ void SettingsDialog::buildAbout(QVBoxLayout *root)
         store_->state.autoCheckUpdate = on;
         store_->save();
     });
-    root->addLayout(autoRow);
+    addRow(autoRow);
 
     // 当前版本 + 检查结果 + 下载进度 + 检查更新，全部排在同一行
     auto *verRow = new QHBoxLayout;
@@ -2105,7 +2184,35 @@ void SettingsDialog::buildAbout(QVBoxLayout *root)
     checkBtn_->setMinimumHeight(30);
     connect(checkBtn_, &QPushButton::clicked, this, &SettingsDialog::startManualCheck);
     verRow->addWidget(checkBtn_);
-    root->addLayout(verRow);
+    addRow(verRow);
+
+    // 项目主页：仿 GitHub 仓库链接的浅色胶囊按钮，点击用默认浏览器打开
+    auto *projectRow = new QHBoxLayout;
+    projectRow->setContentsMargins(0, 0, 0, 0);
+    auto *projectLabel = new QLabel(tr("项目链接"), this);
+    projectLabel->setObjectName(QStringLiteral("rowLabel"));
+    projectRow->addWidget(projectLabel);
+    projectRow->addStretch(1);
+    auto *projectBtn = new QPushButton(QStringLiteral("2058763315/qt_PicRope  ↗"), this);
+    projectBtn->setCursor(Qt::PointingHandCursor);
+    projectBtn->setToolTip(tr("在浏览器中打开 GitHub 项目页"));
+    projectBtn->setStyleSheet(QStringLiteral(
+        "QPushButton{background:%1;border:1px solid %2;border-radius:8px;"
+        "padding:4px 12px;color:%3;font-size:13px;}"
+        "QPushButton:hover{background:%4;color:%5;}"
+        "QPushButton:pressed{background:%6;}")
+        .arg(UiMode::pick("#F2F4F7", "#2A303C"),
+             UiMode::pick("#E4E7EC", "#3A414F"),
+             UiMode::pick("#475467", "#D0D5DD"),
+             UiMode::pick("#E9EEF5", "#343C4B"),
+             Accent::strongHex(),
+             UiMode::pick("#E4E9F1", "#303746")));
+    const QUrl projectUrl(QStringLiteral("https://github.com/2058763315/qt_PicRope"));
+    connect(projectBtn, &QPushButton::clicked, this, [projectUrl]{
+        QDesktopServices::openUrl(projectUrl);
+    });
+    projectRow->addWidget(projectBtn);
+    addRow(projectRow);
 }
 
 void SettingsDialog::startManualCheck()

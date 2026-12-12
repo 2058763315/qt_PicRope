@@ -5,7 +5,6 @@
 // =====================================================================
 
 #include <QUrl>
-#include <QHash>
 #include <QColor>
 #include <QVector>
 
@@ -25,9 +24,9 @@ class QLineEdit;
 class QProgressBar;
 class QProcess;
 class QPushButton;
-class QScrollArea;
 class QSlider;
 class QSpinBox;
+class QStackedWidget;
 class QTimer;
 class QVBoxLayout;
 
@@ -39,8 +38,10 @@ public:
 
     void showCentered();
     void syncFromState();          // 按最新状态刷新控件（托盘可能在设置打开时改动过）
-    int  scrollValue() const;      // 内容滚动位置：主题切换原地重建时保留
+    int  scrollValue() const;      // 当前页滚动位置：主题切换原地重建时保留
     void setScrollValue(int v);
+    int  currentPage() const;      // 当前设置分区
+    void setCurrentPage(int index);
 
 signals:
     void appearanceModeChanged(int mode);      // 界面明暗主题变更（已保存，立即应用）
@@ -52,7 +53,9 @@ signals:
     void cardSizeChanged(int level);       // 卡片尺寸：0 小 / 1 中 / 2 大
     void shelfOpacityChanged(int pct);     // 挂绳不透明度（20~100）
     void hideDelayChanged(int ms);         // 自动收起延迟
+    void showDelayChanged(int ms);         // 鼠标碰顶边后的显示延迟
     void toggleHotkeyChanged(const QString &seq);  // 显示/收起挂绳的全局热键
+    void captureHotkeyChanged(const QString &seq); // 区域截图的全局热键
     void cleanupRequested();                       // 自动清理：用户确认立即按上限裁剪
     void clearImagesRequested();                   // 清空挂绳与图片篮子的全部图片
     void clearTextsRequested();                    // 清空全部文字笔记
@@ -66,9 +69,8 @@ private:
     void buildFeatures(QVBoxLayout *root);
     QVBoxLayout *addSectionCard(QVBoxLayout *root);   // 设置分区：带底色圆角容器，内部统一行距
     QWidget *buildNav();                              // 左侧分区导航
-    void scrollToSection(const QString &key);         // 点击导航跳转到对应分区
     void buildShortcuts(QVBoxLayout *root);
-    void applyHotkeyPlaceholder();   // 使用独立标签居中显示等待提示，避免 Qt 占位提示限制
+    void applyHotkeyPlaceholder(QKeySequenceEdit *edit); // 为指定编辑器显示独立的居中等待提示
     void applyLimitChange(bool images);   // 保存上限；低于当前数量时询问是否立即清理
     void buildAppearance(QVBoxLayout *root);
     void applyAccentColor(const QColor &color);    // 主题色：保存、同步行内面板并通知全局刷新
@@ -96,10 +98,9 @@ private:
     void resetUpdateUi();
 
     StateStore *store_;
-    QScrollArea *scroll_ = nullptr;          // 右侧内容滚动区
+    QStackedWidget *pages_ = nullptr;         // 各设置分区的独立页面
     QButtonGroup *navGroup_ = nullptr;       // 左侧分区导航按钮
-    QHash<QString, QWidget *> anchors_;      // 分区 key → 标题控件，用于跳转与高亮
-    bool navPinning_ = false;                // 点击导航后的高亮锁定期
+    int standardRowHeight_ = 0;              // 各设置页共用的自然平铺选项行高
     QButtonGroup *themeGroup_ = nullptr;
     QCheckBox *edgeCheck_ = nullptr;
     QCheckBox *startCheck_ = nullptr;
@@ -114,10 +115,14 @@ private:
     QButtonGroup *sizeGroup_ = nullptr;    // 卡片尺寸（分段选择）
     QButtonGroup *opacityGroup_ = nullptr; // 挂绳不透明度
     QButtonGroup *delayGroup_ = nullptr;   // 自动收起延迟
+    QButtonGroup *showDelayGroup_ = nullptr; // 显示延迟（鼠标碰顶边后）
     QButtonGroup *renderGroup_ = nullptr;  // 文字渲染
     QKeySequenceEdit *hotkeyEdit_ = nullptr;  // 显示/收起挂绳热键
     QLineEdit *hotkeyLine_ = nullptr;         // hotkeyEdit_ 内部的输入框，用于显示按键
-    QLabel *hotkeyHint_ = nullptr;            // 独立居中的“请按下快捷键”提示层
+    QLabel *hotkeyHint_ = nullptr;            // 挂绳热键独立的“请按下快捷键”提示层
+    QKeySequenceEdit *captureHotkeyEdit_ = nullptr; // 区域截图热键
+    QLineEdit *captureHotkeyLine_ = nullptr;        // 截图热键编辑器内部的输入框
+    QLabel *captureHotkeyHint_ = nullptr;           // 截图热键独立的等待提示层
     QPushButton *checkBtn_ = nullptr;
     QProgressBar *progress_ = nullptr;
     QLabel *percent_ = nullptr;

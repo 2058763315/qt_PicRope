@@ -65,6 +65,7 @@ QJsonObject textToJson(const TextItem &t)
     o["id"] = t.id;
     o["content"] = t.content;
     o["createdUtc"] = t.createdUtc.toString(Qt::ISODate);
+    o["favorite"] = t.favorite;
     return o;
 }
 
@@ -74,6 +75,7 @@ TextItem textFromJson(const QJsonObject &o)
     t.id = o["id"].toString();
     t.content = o["content"].toString();
     t.createdUtc = QDateTime::fromString(o["createdUtc"].toString(), Qt::ISODate);
+    t.favorite = o["favorite"].toBool(false);
     if (!t.createdUtc.isValid()) t.createdUtc = QDateTime::currentDateTimeUtc();
     return t;
 }
@@ -84,6 +86,7 @@ QJsonObject toJson(const SavedState &s)
     o["CollectClipboard"] = s.collectClipboard;
     o["CollectTextClipboard"] = s.collectTextClipboard;
     o["AutoHang"] = s.autoHang;
+    o["SearchClearKeepSelection"] = s.searchClearKeepSelection;
     o["AutoCheckUpdate"] = s.autoCheckUpdate;
     o["EdgePopup"] = s.edgePopup;
     o["Language"] = s.language;
@@ -94,7 +97,9 @@ QJsonObject toJson(const SavedState &s)
     o["CardSize"] = s.cardSize;
     o["ShelfOpacity"] = s.shelfOpacity;
     o["HideDelayMs"] = s.hideDelayMs;
+    o["ShowDelayMs"] = s.showDelayMs;
     o["ToggleHotkey"] = s.toggleHotkey;
+    o["CaptureHotkey"] = s.captureHotkey;
     o["AutoClean"] = s.autoClean;
     o["ImageLimit"] = s.imageLimit;
     o["TextLimit"] = s.textLimit;
@@ -110,6 +115,10 @@ QJsonObject toJson(const SavedState &s)
     for (const QString &p : s.collection) coll.append(p);
     o["Collection"] = coll;
 
+    QJsonArray favoriteImages;
+    for (const QString &p : s.favoriteImages) favoriteImages.append(p);
+    o["FavoriteImages"] = favoriteImages;
+
     QJsonArray texts;
     for (const TextItem &t : s.texts) texts.append(textToJson(t));
     o["Texts"] = texts;
@@ -121,6 +130,7 @@ bool fromJson(const QJsonObject &o, SavedState &s)
     s.collectClipboard = o["CollectClipboard"].toBool();
     s.collectTextClipboard = o["CollectTextClipboard"].toBool();
     s.autoHang = o["AutoHang"].toBool(true);
+    s.searchClearKeepSelection = o["SearchClearKeepSelection"].toBool(false);
     s.autoCheckUpdate = o["AutoCheckUpdate"].toBool(true);
     s.edgePopup = o["EdgePopup"].toBool(true);
     s.language = o["Language"].toString(QStringLiteral("system"));
@@ -132,9 +142,13 @@ bool fromJson(const QJsonObject &o, SavedState &s)
     // 不透明度档位为 20/40/60/80/100，旧配置里的其它值就近归到档位上
     s.shelfOpacity = qBound(20, ((o["ShelfOpacity"].toInt(100) + 10) / 20) * 20, 100);
     s.hideDelayMs = o["HideDelayMs"].toInt(1200);
+    s.showDelayMs = qBound(0, o["ShowDelayMs"].toInt(300), 5000);
     s.toggleHotkey = o["ToggleHotkey"].toString(QStringLiteral("Ctrl+Alt+T"));
     if (s.toggleHotkey.trimmed().isEmpty())
         s.toggleHotkey = QStringLiteral("Ctrl+Alt+T");
+    s.captureHotkey = o["CaptureHotkey"].toString(QStringLiteral("Ctrl+Alt+S"));
+    if (s.captureHotkey.trimmed().isEmpty())
+        s.captureHotkey = QStringLiteral("Ctrl+Alt+S");
     s.autoClean = o["AutoClean"].toBool(false);
     s.imageLimit = qBound(1, o["ImageLimit"].toInt(200), 99999);
     s.textLimit = qBound(1, o["TextLimit"].toInt(500), 99999);
@@ -149,6 +163,8 @@ bool fromJson(const QJsonObject &o, SavedState &s)
     for (const QJsonValue &v : o["Images"].toArray()) s.images.append(v.toString());
     s.collection.clear();
     for (const QJsonValue &v : o["Collection"].toArray()) s.collection.append(v.toString());
+    s.favoriteImages.clear();
+    for (const QJsonValue &v : o["FavoriteImages"].toArray()) s.favoriteImages.append(v.toString());
     s.texts.clear();
     for (const QJsonValue &v : o["Texts"].toArray())
         if (v.isObject()) s.texts.append(textFromJson(v.toObject()));
@@ -192,6 +208,7 @@ bool StateStore::load()
     };
     resolveList(state.images);
     resolveList(state.collection);
+    resolveList(state.favoriteImages);
     // 旧版绝对路径在首次成功加载后立即迁移为可移植的相对路径
     if (needsMigration) save();
     return true;
@@ -205,6 +222,7 @@ bool StateStore::save()
     SavedState diskState = state;
     for (QString &path : diskState.images) path = imagePathForSave(path, root);
     for (QString &path : diskState.collection) path = imagePathForSave(path, root);
+    for (QString &path : diskState.favoriteImages) path = imagePathForSave(path, root);
     QJsonDocument doc(StateJson::toJson(diskState));
     f.write(doc.toJson(QJsonDocument::Compact));
     if (!f.commit()) { logError(QStringLiteral("无法提交 ") + file_); return false; }

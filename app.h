@@ -22,6 +22,7 @@ class UpdateChecker;
 class ImageViewer;
 class PanelWindow;
 class CaptureItem;
+class ScreenshotOverlay;
 
 class AppController : public QObject
 {
@@ -70,6 +71,8 @@ private:
     UpdateChecker *updater_ = nullptr;
     ImageViewer *viewer_ = nullptr;
     QString activeHotkey_;      // 当前已成功注册的显示/收起热键（注册失败时用于回滚）
+    QString activeCaptureHotkey_; // 当前已成功注册的区域截图热键
+    ScreenshotOverlay *screenshot_ = nullptr;
     bool running_ = false;
     bool trimming_ = false;     // 自动清理进行中，避免 changed 信号递归
 };

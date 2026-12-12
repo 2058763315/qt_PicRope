@@ -55,6 +55,19 @@ void TextCollection::removeMany(const QVector<TextItem *> &selected)
     emit changed();
 }
 
+void TextCollection::setFavorite(const QStringList &ids, bool favorite)
+{
+    bool modified = false;
+    for (TextItem &item : store_->state.texts) {
+        if (!ids.contains(item.id) || item.favorite == favorite) continue;
+        item.favorite = favorite;
+        modified = true;
+    }
+    if (!modified) return;
+    store_->save();
+    emit changed();
+}
+
 void TextCollection::clear()
 {
     if (store_->state.texts.isEmpty()) return;

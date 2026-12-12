@@ -31,6 +31,7 @@ SOURCES += \
     ui/shelf.cpp \
     ui/panels.cpp \
     ui/settings.cpp \
+    ui/screenshot.cpp \
     ui/viewer.cpp \
     ui/tray.cpp
 
@@ -49,6 +50,7 @@ HEADERS += \
     ui/shelf.h \
     ui/panels.h \
     ui/settings.h \
+    ui/screenshot.h \
     ui/viewer.h \
     ui/tray.h
 

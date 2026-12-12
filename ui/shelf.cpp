@@ -16,6 +16,7 @@
 #include <QDateTime>
 #include <QFontMetrics>
 #include <QIcon>
+#include <QKeySequence>
 #include <cmath>
 
 #include "gallery.h"
@@ -27,7 +28,6 @@
 namespace {
 constexpr int kShelfH = 236;
 constexpr int kPeekMs = 2200;
-constexpr int kEdgeMs = 320;
 
 QIcon glyphIcon(const QString &kind)
 {
@@ -165,6 +165,7 @@ ShelfWindow::ShelfWindow(Gallery *gallery, StateStore *store, QWidget *parent)
     shelfH_ = qMax(kShelfH, ShotCard::cardH + 34);   // 大卡片时窗口随之加高，避免底部被裁切
     setWindowOpacity(store->state.shelfOpacity / 100.0);
     awayMs_ = store->state.hideDelayMs;
+    edgeMs_ = store->state.showDelayMs;
 
     auto *root = new QHBoxLayout(this);
     root->setContentsMargins(24, 14, 12, 18);
@@ -302,6 +303,11 @@ void ShelfWindow::setHideDelay(int ms)
     awayMs_ = ms;
 }
 
+void ShelfWindow::setShowDelay(int ms)
+{
+    edgeMs_ = qMax(0, ms);
+}
+
 void ShelfWindow::edgeTick()
 {
     const QPoint cur = Win32::cursorPos();
@@ -343,7 +349,7 @@ void ShelfWindow::edgeTick()
     if (edgePopup_ && nearTop && !down && !suppressEdge_
         && !Win32::foregroundFullscreen(windowHandle())) {
         if (edgeSince_ < 0) edgeSince_ = now;
-        else if (now - edgeSince_ >= kEdgeMs && (!shown_ || screenGeom_ != b)) {
+        else if (now - edgeSince_ >= edgeMs_ && (!shown_ || screenGeom_ != b)) {
             setScreenGeom(b);
             slideIn(0);
         }
@@ -377,9 +383,14 @@ void ShelfWindow::edgeTick()
     const bool inside = geometry().contains(cur);
     if (inside) pinned_ = false;
 
-    if (inside || pinned_ || down || dragActive_ || holdOpen_
-        || QApplication::activePopupWidget() || now < peekUntil_) {
+    // 立即模式下，顶部呼出后的滑入动画尚未让窗口覆盖光标，此时不能立即收回
+    const bool entering = nearTop || (anim_->state() == QAbstractAnimation::Running
+                                      && !hideAfterAnim_);
+    if (awayMs_ < 0 || (awayMs_ == 0 && entering) || inside || pinned_ || down
+        || dragActive_ || holdOpen_ || QApplication::activePopupWidget() || now < peekUntil_) {
         awaySince_ = -1;
+    } else if (awayMs_ == 0) {
+        slideOut();
     } else if (awaySince_ < 0) {
         awaySince_ = now;
     } else if (now - awaySince_ > awayMs_) {
@@ -741,6 +752,7 @@ void ShelfWindow::paintEvent(QPaintEvent *)
         p.setPen(UiMode::color("#9AA4B2", "#7E8AA0"));
         p.drawText(QRectF(hint.left(), hint.top() + 63, hint.width(), 18),
                    Qt::AlignHCenter | Qt::AlignVCenter,
-                   tr("Win + Shift + S 截图 · 单击图片即复制"));
+                   tr("%1 截图 · 单击图片即复制")
+                       .arg(QKeySequence(store_->state.captureHotkey).toString(QKeySequence::NativeText)));
     }
 }

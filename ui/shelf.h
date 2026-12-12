@@ -51,6 +51,7 @@ public:
     void setCardSize(int level);        // 卡片尺寸：0 小 / 1 中 / 2 大
     void setOpacityPercent(int pct);    // 挂绳不透明度（80~100）
     void setHideDelay(int ms);          // 鼠标离开后自动收起延迟
+    void setShowDelay(int ms);          // 鼠标碰到顶边后多久展开挂绳
     void refreshUiMode();               // 明暗主题切换后刷新图标、按钮与自绘颜色
 
 signals:
@@ -112,6 +113,7 @@ private:
     qint64 edgeSince_ = -1;
     qint64 awaySince_ = -1;
     qint64 peekUntil_ = -1;
-    int awayMs_ = 1200;              // 鼠标离开后多久自动收起（可在设置中调整）
+    int awayMs_ = 1200;              // 鼠标离开后多久自动收起（0 立即，负数从不）
+    int edgeMs_ = 300;               // 鼠标碰到顶边后多久展开（0 立即）
     int shelfH_ = 236;               // 挂绳窗口高度，随卡片尺寸变化
 };

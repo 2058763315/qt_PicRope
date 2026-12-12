@@ -46,6 +46,8 @@ public:
 
     bool contains(const QString &path) const;
     bool containsInCollected(const QString &path) const;
+    bool isFavorite(const QString &path) const;
+    void setFavorite(const QStringList &paths, bool favorite);
 
     // 收进篮子（不进挂绳）；已存在则返回原项
     ItemPtr collect(const QString &path, const ImageContent &img);

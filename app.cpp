@@ -24,6 +24,7 @@
 #include "shelf.h"
 #include "panels.h"
 #include "settings.h"
+#include "screenshot.h"
 #include "viewer.h"
 #include "tray.h"
 #include "updater.h"
@@ -124,6 +125,13 @@ bool AppController::start()
                              .arg(events_->lastError()));
         else
             activeHotkey_ = store_->state.toggleHotkey;
+        if (!events_->registerCaptureHotkey(store_->state.captureHotkey))
+            store_->logError(QStringLiteral("%1 截图热键注册失败（错误码 %2），"
+                                            "可能已被其它程序占用")
+                             .arg(store_->state.captureHotkey)
+                             .arg(events_->lastError()));
+        else
+            activeCaptureHotkey_ = store_->state.captureHotkey;
     });
 
     running_ = true;
@@ -136,6 +144,8 @@ void AppController::stop()
     running_ = false;
     if (shelf_) shelf_->forceHidden();
     events_->unregisterToggleHotkey();
+    events_->unregisterCaptureHotkey();
+    if (screenshot_) { screenshot_->close(); screenshot_ = nullptr; }
     if (basket_) { basket_->hide(); basket_->deleteLater(); basket_ = nullptr; }
     if (textsWin_) { textsWin_->hide(); textsWin_->deleteLater(); textsWin_ = nullptr; }
     if (settings_) { settings_->hide(); settings_->deleteLater(); settings_ = nullptr; }
@@ -182,6 +192,8 @@ void AppController::connectAll()
     connect(events_, &SystemEvents::toggleRequested, this, [this]{
         if (shelf_) shelf_->toggleShelf();
     });
+    connect(events_, &SystemEvents::captureRequested,
+            this, &AppController::onCaptureShortcut);
 
     // 托盘
     connect(tray_, &TrayController::toggleRequested, this, [this]{
@@ -414,6 +426,11 @@ void AppController::onSettings()
             store_->save();
             if (shelf_) shelf_->setHideDelay(ms);
         });
+        connect(settings_, &SettingsDialog::showDelayChanged, this, [this](int ms){
+            store_->state.showDelayMs = ms;
+            store_->save();
+            if (shelf_) shelf_->setShowDelay(ms);
+        });
         // 显示/收起挂绳的全局热键：重新注册；失败（多半被别的程序占用）则回滚
         connect(settings_, &SettingsDialog::toggleHotkeyChanged, this, [this](const QString &seq){
             if (events_->registerToggleHotkey(seq)) {
@@ -427,6 +444,20 @@ void AppController::onSettings()
                 ? QStringLiteral("Ctrl+Alt+T") : activeHotkey_;
             store_->save();
             events_->registerToggleHotkey(store_->state.toggleHotkey);
+            if (settings_) settings_->syncFromState();
+        });
+        // 区域截图热键与挂绳热键独立注册，冲突或失败时恢复上一次可用值
+        connect(settings_, &SettingsDialog::captureHotkeyChanged, this, [this](const QString &seq){
+            if (events_->registerCaptureHotkey(seq)) {
+                activeCaptureHotkey_ = seq;
+                return;
+            }
+            QMessageBox::warning(nullptr, tr("快捷键"),
+                tr("快捷键 %1 注册失败，可能已被其它程序占用。").arg(seq));
+            store_->state.captureHotkey = activeCaptureHotkey_.isEmpty()
+                ? QStringLiteral("Ctrl+Alt+S") : activeCaptureHotkey_;
+            store_->save();
+            events_->registerCaptureHotkey(store_->state.captureHotkey);
             if (settings_) settings_->syncFromState();
         });
     }
@@ -443,9 +474,11 @@ void AppController::applyAppearanceMode(int mode)
     const bool visible = settings_ && settings_->isVisible();
     QRect geo;
     int scroll = 0;
+    int page = 0;
     if (settings_) {
         geo = settings_->geometry();
         scroll = settings_->scrollValue();
+        page = settings_->currentPage();
         settings_->deleteLater();
         settings_ = nullptr;
     }
@@ -458,7 +491,8 @@ void AppController::applyAppearanceMode(int mode)
     if (visible) {
         onSettings();                       // 按新模式重建设置窗口并显示
         settings_->setGeometry(geo);        // 回到原位置，而不是重新居中
-        settings_->setScrollValue(scroll);  // 保留滚动位置
+        settings_->setCurrentPage(page);    // 保留当前设置分区
+        settings_->setScrollValue(scroll);  // 保留当前页滚动位置
     }
 }
 
@@ -502,7 +536,7 @@ void AppController::applyTheme(const QString &id)
 void AppController::ensurePanels()
 {
     if (!basket_) {
-        basket_ = new BasketWindow(gallery_);
+        basket_ = new BasketWindow(gallery_, store_);
         connect(basket_, &BasketWindow::openRequested, this, [this](const QStringList &paths){
             if (paths.isEmpty()) return;
             if (!viewer_) viewer_ = new ImageViewer(nullptr);
@@ -539,7 +573,7 @@ void AppController::ensurePanels()
         basket_->winId();          // 预创建原生窗口，消除首次显示的系统开销
     }
     if (!textsWin_) {
-        textsWin_ = new TextsWindow(texts_);
+        textsWin_ = new TextsWindow(texts_, store_);
         connect(textsWin_, &PanelWindow::hidden, this, &AppController::syncShelfHold);
         textsWin_->winId();
     }
@@ -582,10 +616,24 @@ void AppController::syncShelfHold()
 
 void AppController::onCaptureShortcut()
 {
+    if (screenshot_) {
+        screenshot_->raise();
+        screenshot_->activateWindow();
+        return;
+    }
     if (shelf_) shelf_->slideOut();
-    // 调起系统截图工具（截图结果进入剪贴板，开启「剪贴板收集 · 图片」后自动挂绳）
-    const QUrl uri(QStringLiteral("ms-screenclip:"));
-    if (!QDesktopServices::openUrl(uri))
-        QProcess::startDetached(QStringLiteral("explorer.exe"),
-                                { QStringLiteral("ms-screenclip:") });
+    // 等托盘菜单和挂绳收起动画结束后再抓取屏幕，避免把自身界面截进去
+    QTimer::singleShot(220, this, [this]{
+        if (!running_ || screenshot_) return;
+        screenshot_ = new ScreenshotOverlay();
+        connect(screenshot_, &ScreenshotOverlay::captured, this, [this](const QImage &image){
+            const QString path = capture_->acceptCapture(image);
+            if (path.isEmpty())
+                QMessageBox::warning(nullptr, tr("区域截图"), tr("截图保存失败，请检查数据目录是否可写。"));
+        });
+        connect(screenshot_, &QObject::destroyed, this, [this]{ screenshot_ = nullptr; });
+        screenshot_->show();
+        screenshot_->raise();
+        screenshot_->activateWindow();
+    });
 }

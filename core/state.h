@@ -14,6 +14,7 @@ struct TextItem {
     QString id;
     QString content;
     QDateTime createdUtc;
+    bool    favorite = false;  // 是否已收藏
     bool    marked = false;   // 是否被勾选（仅内存态，不持久化）
 };
 
@@ -22,6 +23,7 @@ struct SavedState {
     bool   collectClipboard      = true;
     bool   collectTextClipboard  = true;
     bool   autoHang              = true;
+    bool   searchClearKeepSelection = false; // 清空搜索后：false 回到顶部 / true 保持选中
     bool   autoCheckUpdate       = true;   // 设置界面：自动检查更新
     bool   edgePopup             = true;   // 鼠标移到屏幕顶部自动弹出挂绳
     QString language             = QStringLiteral("system");   // 界面语言：system 跟随系统 / zh_CN / en
@@ -31,8 +33,10 @@ struct SavedState {
     int    appearanceMode         = 0;        // 界面主题：0 跟随系统 / 1 浅色 / 2 深色（重启生效）
     int    cardSize               = 1;     // 卡片尺寸：0 小 / 1 中 / 2 大
     int    shelfOpacity           = 100;   // 挂绳不透明度（20~100%）
-    int    hideDelayMs            = 1200;  // 鼠标离开后自动收起延迟（毫秒）
+    int    hideDelayMs            = 1200;  // 鼠标离开后自动收起延迟（毫秒，0 立即 / -1 从不）
+    int    showDelayMs            = 300;   // 鼠标碰到顶边后多久展开挂绳（毫秒，0 立即）
     QString toggleHotkey          = QStringLiteral("Ctrl+Alt+T");  // 显示/收起挂绳的全局热键
+    QString captureHotkey         = QStringLiteral("Ctrl+Alt+S");  // 区域截图的全局热键
     bool   autoClean              = false;  // 自动清理：超出上限时移除最早的图片 / 文字
     int    imageLimit             = 200;    // 图片上限（挂绳 + 篮子合计）
     int    textLimit              = 500;    // 文字笔记上限
@@ -41,6 +45,7 @@ struct SavedState {
     QString lastUpdateNotification;
     QStringList images;                    // 挂绳的图片路径（最近 50）
     QStringList collection;                // 已收集的全部图片路径
+    QStringList favoriteImages;            // 已收藏的图片路径
     QVector<TextItem> texts;
 };
 

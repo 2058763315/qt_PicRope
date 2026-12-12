@@ -44,6 +44,10 @@ namespace Win32 {
     // ---- 状态检测 ----
     bool foregroundFullscreen(QWindow *overlay);  // 前台窗口是否铺满当前屏
     bool overCaptionButtons(QWindow *overlay);    // 光标是否压在最大化窗口的标题按钮上
+
+    // 光标所在的顶层可见窗口，返回其全局逻辑矩形（排除 overlay 自身、桌面、
+    // 最小化 / cloaked / 鼠标穿透窗口）。找不到返回空矩形。
+    QRect topLevelWindowAt(QWindow *overlay);
 }
 
 // =====================================================================
@@ -63,15 +67,25 @@ public:
     void unregisterToggleHotkey();
     bool toggleAvailable() const { return toggleOk_; }
 
+    // 区域截图热键（可在设置中自定义，默认 Ctrl+Alt+S）
+    bool registerCaptureHotkey(const QString &sequence);
+    void unregisterCaptureHotkey();
+    bool captureAvailable() const { return captureOk_; }
+
     // 最近一次 RegisterHotKey 失败时的 GetLastError（0 表示成功）
     unsigned lastError() const { return lastErr_; }
 
 signals:
     void toggleRequested();
+    void captureRequested();
     void exitRequested();
 
 private:
+    bool registerHotkey(int id, const QString &sequence, bool &ok);
+
     int  toggleId_ = 1;
+    int  captureId_ = 2;
     bool toggleOk_ = false;
+    bool captureOk_ = false;
     unsigned lastErr_ = 0;
 };

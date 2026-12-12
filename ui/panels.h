@@ -25,6 +25,7 @@ class QLabel;
 class QHideEvent;
 class Gallery;
 class TextCollection;
+class StateStore;
 
 // 圆角面板基类：无系统边框、投影、可拖动标题区
 class PanelWindow : public QWidget
@@ -74,7 +75,7 @@ class BasketWindow : public PanelWindow
 {
     Q_OBJECT
 public:
-    explicit BasketWindow(Gallery *gallery, QWidget *parent = nullptr);
+    explicit BasketWindow(Gallery *gallery, StateStore *store, QWidget *parent = nullptr);
 
     void refresh();
 
@@ -89,6 +90,7 @@ signals:
 
 private:
     void setTab(int tab);
+    void toggleFavorites();
     void updateSummary();
     void updateTip();
     void renameItem(QListWidgetItem *item);
@@ -98,6 +100,7 @@ protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
 
     Gallery *gallery_;
+    StateStore *store_;
     QLineEdit *search_ = nullptr;
     QPushButton *pendingTab_ = nullptr;
     QPushButton *allTab_ = nullptr;
@@ -105,9 +108,12 @@ protected:
     QLabel *summary_ = nullptr;
     QLabel *tip_ = nullptr;
     QPushButton *locateBtn_ = nullptr;
+    QPushButton *favoriteBtn_ = nullptr;
     QPushButton *hangBtn_ = nullptr;
     QPushButton *deleteBtn_ = nullptr;
     int tab_ = 0;
+    bool favoritesOnly_ = false;
+    QString lastQuery_;          // 上一次的搜索词，用于识别“清空搜索框”
     bool refreshing_ = false;
 };
 
@@ -116,7 +122,7 @@ class TextsWindow : public PanelWindow
 {
     Q_OBJECT
 public:
-    explicit TextsWindow(TextCollection *texts, QWidget *parent = nullptr);
+    explicit TextsWindow(TextCollection *texts, StateStore *store, QWidget *parent = nullptr);
 
     void refresh();
 
@@ -125,11 +131,14 @@ protected:
 
 private:
     void updatePreview();
+    void toggleFavorites();
+    void showListMenu(const QPoint &pos);
     void copySelected();
     void deleteSelected();
     void flashStatus(const QString &text);
 
     TextCollection *texts_;
+    StateStore *store_;
     QLineEdit *search_ = nullptr;
     QListWidget *list_ = nullptr;
     QPlainTextEdit *preview_ = nullptr;
@@ -137,6 +146,8 @@ private:
     QLabel *hint_ = nullptr;
     QPushButton *copyBtn_ = nullptr;
     QPushButton *deleteBtn_ = nullptr;
+    QPushButton *favoriteBtn_ = nullptr;
+    bool favoritesOnly_ = false;
     QString lastQuery_;          // 上一次的搜索词，用于识别“清空搜索框”
     bool refreshing_ = false;
 };

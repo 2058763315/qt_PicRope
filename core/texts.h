@@ -25,6 +25,7 @@ public:
     TextItem *add(const QString &content);   // 去重后插入头部
     void remove(TextItem *item);
     void removeMany(const QVector<TextItem *> &selected);
+    void setFavorite(const QStringList &ids, bool favorite);
     void clear();
 
 signals:

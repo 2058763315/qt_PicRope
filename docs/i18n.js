@@ -34,7 +34,7 @@
 
     /* ---------- 首页 · 英雄区 ---------- */
     "截图 · 上绳": "shot · hang",
-    "v1.1.7 · 主题与深色模式 · 文字渲染": "v1.1.7 · Themes and dark mode · Text rendering",
+    "v1.1.8 · 内置截图与标注 · 收藏": "v1.1.8 · Built-in capture & annotations · Favorites",
     "截图，本该随手一放。": "Screenshots, right where you left them.",
     "截图自动收集到屏幕顶部的一条绳子上，鼠标移到顶部即展开，离开自行收起。 单击即可复制，双击用内置查看器打开，暂时用不上的丢进图片篮子。":
       "New screenshots collect on a rope at the top of your screen. Move the cursor up and it unfolds; move away and it hides. Click to copy, double-click to open in the viewer, or park the ones you don't need in the basket.",
@@ -173,8 +173,8 @@
     "/ 使用文档": "/ Documentation",
     "使用文档": "Documentation",
     "托盘菜单": "Open it from the tray menu's",
-    "从安装到日常使用，按顺序读一遍大约十分钟。适用于 1.1.7 版本，Windows 10 / 11 64 位。":
-      "From install to daily use, about ten minutes read in order. Written for 1.1.7 on Windows 10 / 11 64-bit.",
+    "从安装到日常使用，按顺序读一遍大约十分钟。适用于 1.1.8 版本，Windows 10 / 11 64 位。":
+      "From install to daily use, about ten minutes read in order. Written for 1.1.8 on Windows 10 / 11 64-bit.",
     "目录": "Contents",
     "快速开始": "Quick start",
     "截图收集": "Capturing screenshots",
@@ -353,6 +353,21 @@
       "The text note limit now defaults to 500; fixed clipped selected labels in Sharp rendering and Settings overflow in English",
     "设置中心重做：左右两栏布局，左侧分区导航点击跳转、滚动高亮，各分区收纳进卡片；新增自动清理（图片篮子与文字笔记上限分开设置，默认 200）；数据区新增存储空间，异步扫描图片、文字笔记、配置与其它占用；导出 / 导入数据备份改为异步，行内提示结果；恢复默认设置移至「其他」分区":
       "Settings rebuilt: two-column layout with a jump list on the left, auto-highlighted as you scroll, and each section in its own card; new auto cleanup with separate image and text limits (200 by default); new storage usage in Data, scanned asynchronously; export / import run asynchronously with inline results; Reset to defaults moved to Other",
+    "内置截图与标注：不再调用 Windows 系统截图，默认快捷键改为 Ctrl+Alt+S（可在「设置 → 快捷键」自定义），支持多显示器截图、选区拖动创建、移动与八方向缩放，并提供尺寸提示与局部放大镜": "Built-in capture and annotations: no longer calls the Windows screenshot tool; the default shortcut is now Ctrl+Alt+S (customizable under Settings → Shortcuts), with multi-monitor capture, draggable region creation, moving and eight-direction resizing, plus size hints and a local magnifier",
+    "标注工具：内置矩形、椭圆、箭头、自由画笔、马赛克与文字，支持多种颜色、三档线宽及撤销 / 重做；微信截图风格悬浮工具栏可另存图片或将截图贴图置顶": "Annotation tools: built-in rectangle, ellipse, arrow, freehand pen, mosaic and text, with multiple colors, three line widths and undo/redo; a WeChat-style floating toolbar lets you save the image or pin it on top",
+    "完成截图后自动写入剪贴板，沿用现有去重、落盘与「新图片自动上绳」；支持 Esc 取消、Enter 完成、Ctrl+S 保存及标注工具快捷键": "Captures are written to the clipboard on completion, reusing the existing deduplication, storage and auto-hang; Esc cancels, Enter finishes, Ctrl+S saves, and annotation tools have their own shortcuts",
+    "图片与文字收藏：图片篮子与文字笔记新增「收藏 / 取消收藏」（支持多选批量），新增「进入收藏 / 退出收藏」模式；收藏项显示黄色星标，状态自动保存并在重启后保留，重命名同步更新、删除同步清理": "Image and text favorites: the basket and text notes gain Favorite/Unfavorite (with multi-select batch actions) and an Enter/Exit favorites mode; favorites show a yellow star, state is saved automatically and kept across restarts, renames sync through and deletions clean up references",
+    "设置新增「搜索清空后」行为：回到顶部（默认）/ 保持选中，同时应用于图片篮子与文字笔记；保持选中时恢复原多选项与当前项并滚动到选中内容": "New After-clearing-search behavior in Settings: Back to top (default) or Keep selection, applied to both the basket and text notes; Keep selection restores the previous multi-selection and current item and scrolls to it",
+    "「收起延迟」新增「立即」与「从不」：立即在鼠标离开后马上收起，从不仅关闭离开后的自动收起（不影响手动收起）；英文界面「立即」简洁显示为 0s": "Auto-hide delay gains Immediate and Never: Immediate collapses as soon as the mouse leaves, while Never only turns off leave-triggered auto-collapse (manual collapse still works); in English, Immediate is shown concisely as 0s",
+    "设置 →「关于」新增「项目链接」，点击右侧按钮用默认浏览器打开图绳项目主页": "Settings → About gains a Project link; click the button on the right to open the PicRope project homepage in your default browser",
+    "设置中心改为独立页面：功能、快捷键、外观、数据、其他、关于通过左侧导航切换，每页独立滚动；切换主题时保留当前页、窗口位置与滚动位置；功能页行高间距统一，「文字渲染」「收起延迟」移入「功能」，快捷键与关于页行高一致": "Settings becomes independent pages: Features, Shortcuts, Appearance, Data, Other and About are switched from the left nav, each scrolling on its own; switching theme keeps the current page, window position and scroll position; the Features page has consistent row heights and spacing, Text rendering and Auto-hide delay move into Features, and the Shortcuts and About pages share the same row height",
+    "外观与数据页排版优化：主题卡片改为三列等宽自适应，色相、饱和度、亮度调节条统一缩短并在中英文下对齐，数据页扫描、导出、导入、打开、清理、清空按钮统一宽度": "Appearance and Data page layout: theme cards become three equal-width responsive columns; the Hue, Saturation and Brightness sliders are uniformly shortened and aligned in both languages; the Data page Scan, Export, Import, Open, Clean and Clear buttons share one width",
+    "收藏体验与英文界面：收藏星标取消额外底色只留黄色星星，文字收藏后保留多选与可视位置不再跳到底部；修正精简英文文案（外观页主题色标签统一为 Color），优化长标签显示，构建脚本自动重新生成并同步翻译": "Favorite UX and English UI: favorite stars drop the extra background and keep just the yellow star; favoriting text notes keeps the multi-selection and visible position instead of jumping to the bottom; trimmed English copy (the theme color label is unified as Color on the Appearance page), long-label display improved, and the build script regenerates and syncs translations automatically",
+    "修复立即收起模式下挂绳无法稳定呼出、文字收藏后选中项跳到底部、首个热键框高度不一致、英文 Saturation / Brightness 标签被遮挡、外观页被主题卡片撑宽、数据页英文按钮不齐，以及仅更新翻译未重新链接时最新翻译未复制到运行目录等问题": "Fixes: the rope not revealing reliably in Immediate mode, the selection jumping to the bottom after favoriting a text note, the first hotkey field having an inconsistent height, English Saturation/Brightness labels being clipped, the Appearance page being widened by theme cards, misaligned English buttons on the Data page, and the latest translations not copying to the runtime directory when only translations changed without a relink",
+    "截图自动识别窗口：调出截图后悬停到窗口上即高亮，点击确认整窗选区，按住拖动可自定义框选区域，两者互不干扰": "Auto window detection in capture: hover over a window to highlight it, click to confirm the whole window as the selection, or press and drag to draw a custom region — both work side by side",
+    "设置新增「显示延迟」：鼠标碰到屏幕顶边后停留多久才展开挂绳，立即 / 0.2 / 0.3 / 0.5 / 0.8 秒，默认 0.3 秒，排在「收起延迟」之前": "New Show delay setting: how long the cursor must rest at the top edge before the rope expands — Immediate / 0.2 / 0.3 / 0.5 / 0.8 s, default 0.3 s, listed before Auto-hide delay",
+    "修复高 DPI 缩放（如 150%）下自动识别窗口高亮框位置与尺寸偏移，以及识别窗口后无法从窗口上方拖出自定义区域的问题": "Fixed the highlight being offset and mis-sized when auto-detecting windows on high-DPI scaling (e.g. 150%), and fixed being unable to drag out a custom region from over a detected window",
+    "新增内置区域截图与标注工具：默认快捷键 Ctrl+Alt+S（可自定义），支持多屏截图、选区拖动创建 / 移动与八方向缩放、尺寸提示与局部放大镜，内置矩形、椭圆、箭头、自由画笔、马赛克与文字标注及撤销 / 重做，微信截图风格悬浮工具栏可另存图片或贴图置顶，完成后写入剪贴板并沿用以去重、落盘与「新图片自动上绳」；新增图片与文字收藏（右键收藏、多选批量、收藏模式与黄色星标，状态重启保留，重命名同步更新、删除同步清理）；设置新增「搜索清空后」行为（回到顶部 / 保持选中）与「收起延迟」的立即 / 从不选项，关于页新增项目链接；设置中心改为独立页面，功能、快捷键、外观、数据、其他、关于通过左侧导航切换、每页独立滚动并在主题切换时保留；统一设置项布局与外观、数据页排版；优化收藏交互与英文界面文案，构建脚本自动同步翻译；修复立即收起模式下挂绳呼出、文字收藏选中跳变、首个热键框高度、英文标签遮挡、外观页宽度、数据页按钮对齐及翻译未复制到运行目录等问题；截图新增自动识别窗口（悬停高亮、点击确认整窗、按住拖动自定义区域）；设置「功能」新增「显示延迟」（鼠标碰到屏幕顶边后停留多久才展开挂绳，立即 / 0.2 / 0.3 / 0.5 / 0.8 秒，默认 0.3 秒，排在「收起延迟」前）；修复高 DPI 缩放（如 150%）下自动识别窗口高亮框位置与尺寸偏移，以及识别窗口后无法从窗口上方拖出自定义区域的问题": "New built-in region capture and annotation tools: default shortcut Ctrl+Alt+S (customizable), multi-monitor capture, draggable region creation/moving and eight-direction resizing, size hints and a local magnifier, built-in rectangle, ellipse, arrow, freehand pen, mosaic and text annotations with undo/redo, a WeChat-style floating toolbar for saving or pinning captures, and clipboard writing on completion that reuses deduplication, storage and auto-hang; new image and text favorites (context-menu favoriting, batch actions, a favorites mode and yellow stars, retained across restarts, with rename sync and deletion cleanup); new After-clearing-search behavior (Back to top / Keep selection) and Immediate/Never options for auto-hide delay, plus a project link on the About page; Settings becomes independent pages switched from the left nav, each scrolling independently and preserved across theme switches, with unified settings layout and Appearance/Data page typography; improved favorite interaction and English copy, with the build script syncing translations automatically; fixes for rope reveal in Immediate mode, text-favorite selection jumps, hotkey field height, English label occlusion, Appearance page width, Data page button alignment and translations not copying to the runtime directory; adds auto window detection in capture (hover to highlight, click to confirm the whole window, drag to draw a custom region); adds Show delay under Settings → Features (how long the cursor rests at the top edge before the rope expands: Immediate / 0.2 / 0.3 / 0.5 / 0.8 s, default 0.3 s, listed before Auto-hide delay); fixes the highlight offset when detecting windows on high-DPI scaling (e.g. 150%) and the inability to drag a custom region from over a detected window",
     "外观新增主题（跟随系统 / 浅色 / 深色）与文字渲染（平滑 / 清晰），切换立即生效，全界面支持深色；界面语言新增「跟随系统」并作为默认；四个下拉改为分段选择；全界面字号增大 2px，图片篮子固定一行 6 张，文字笔记上限默认调整为 500；修复选中项文字裁切、设置页右侧超出等问题":
       "Appearance gains Theme (Follow system / Light / Dark) and Text rendering (Smooth / Sharp), applied instantly with full dark-mode support; Follow system is the new default language; four dropdowns become segmented pickers; all text is 2px larger, the basket keeps 6 per row, and the text note limit defaults to 500; fixed clipped selected labels and Settings overflow in English",
     "图片篮子右键新增复制与编辑（未挂 / 已挂通用）；设置新增导入数据备份，可从导出的 zip 恢复；快捷键栏目列出全部快捷键，提示文字支持中文并居中；移除冗余的区域截图全局快捷键；呼出的面板跟随鼠标所在屏幕":
@@ -413,7 +428,66 @@
       "Built-in viewer; search and rename in the basket; de-duplication by image content",
     "返回": "Back",
     "功能总览": "Feature overview",
-    "下一步": "Next"
+    "下一步": "Next",
+
+    /* ---------- v1.1.8 新增 / 变更内容 ---------- */
+    "内置区域截图与标注，Ctrl + Alt + S 即截即存；截图自动挂到屏幕顶部的一条绳子上，鼠标移到顶部即展开，离开自行收起。 单击即可复制，双击用内置查看器打开，暂时用不上的丢进图片篮子。":
+      "Built-in region capture and annotation — Ctrl + Alt + S to capture and save; screenshots are hung on a rope at the top of the screen that unfolds when you move the mouse there and hides when you leave. Click to copy, double-click to open in the built-in viewer, and drop the ones you don't need into the basket.",
+    "内置截图与标注": "Built-in capture & annotation",
+    "Ctrl + Alt + S 调出区域截图，支持多屏、选区拖动缩放与放大镜；内置矩形、箭头、马赛克、文字等标注，截完直接上绳或贴图置顶。":
+      "Press Ctrl + Alt + S for region capture with multi-monitor support, drag-to-resize selection and a magnifier; annotate with rectangles, arrows, mosaic, text and more, then hang it on the rope or pin it on top.",
+    "图片与文字收藏": "Favorite images & text",
+    "图片篮子与文字笔记均可收藏，多选批量操作，一键进入收藏模式只看已收藏内容；黄色星标一目了然，重启后依然保留。":
+      "Favorites work in both the image basket and text notes — multi-select for batch actions, and one tap enters favorites mode to show only starred items; yellow stars make them obvious at a glance and persist across restarts.",
+    "右键收藏 / 取消收藏，可多选批量；进入收藏模式只看已收藏图片":
+      "Right-click to favorite / unfavorite, with multi-select batch actions; enter favorites mode to see only starred images",
+    "可收藏 / 取消收藏，进入收藏模式快速回看常用内容":
+      "Favorite / unfavorite items and enter favorites mode to quickly revisit frequently used content",
+    "区域截图 / 标注": "Region capture / annotate",
+    "图绳自带区域截图与标注（Ctrl + Alt + S），截完自动收集、按内容去重、排在顶部随时取用，不用再切到系统截图工具；同时仍兼容剪贴板与「屏幕截图」文件夹的图片收集，暂时不用的图片可以收进篮子。":
+      "PicRope has its own region capture and annotation (Ctrl + Alt + S): after capturing, images are collected automatically, de-duplicated by content and lined up at the top for instant use — no need to switch to the system screenshot tool. It still also collects images from the clipboard and the Screenshots folder, and you can stash unused ones in the basket.",
+    "图绳自带区域截图与标注，也负责截图之后的收集与管理，来源有三处：":
+      "PicRope has built-in region capture and annotation, and also handles collection and management after capture, from three sources:",
+    "内置截图": "Built-in capture",
+    "：按": ": press",
+    "调出区域截图（可在「设置 → 快捷键」自定义），支持多屏、选区拖动 / 移动 / 缩放与局部放大镜；工具栏内置矩形、椭圆、箭头、画笔、马赛克与文字标注，可撤销 / 重做；完成后自动写入剪贴板并挂到绳子上，也可另存或贴图置顶":
+      "to invoke region capture (customizable in Settings → Shortcuts), with multi-monitor support, drag / move / resize selection and a local magnifier; the toolbar offers rectangle, ellipse, arrow, brush, mosaic and text annotation, with undo / redo; on finish it writes to the clipboard and hangs on the rope, or you can save a copy or pin it on top",
+    "等系统截图后，图片同样会自动保存并挂上绳子":
+      "and other system screenshots, the image is also saved and hung on the rope automatically",
+    "：系统截图工具存入的图片也会被收集": ": images saved by the system screenshot tool are also collected",
+    "剪贴板收集行为可以在托盘菜单里分别关闭：":
+      "Clipboard collection can be turned off separately from the tray menu:",
+    "打开。窗口左侧是分区导航（功能 / 快捷键 / 外观 / 数据 / 其他 / 关于），点击切换到对应页面，每页独立滚动；切换主题时会保留当前页面、窗口位置与滚动位置。":
+      "to open. The left side has section navigation (Features / Shortcuts / Appearance / Data / Others / About); click to switch pages, each scrolling independently; switching themes keeps the current page, window position and scroll position.",
+    "搜索清空后": "After clearing search",
+    "回到顶部（默认）/ 保持选中，应用于图片篮子与文字笔记；保持选中时清空搜索会恢复多选项与当前项，并滚动到选中内容":
+      "Back to top (default) / Keep selection, applies to the image basket and text notes; when keeping selection, clearing search restores multi-selection and the current item, and scrolls to the selected content",
+    "立即 / 0.3 / 0.8 / 1.2 / 1.5 秒 / 从不，默认 1.2 秒；立即在鼠标离开后马上收起，从不仅关闭自动收起":
+      "Immediate / 0.3 / 0.8 / 1.2 / 1.5 s / Never, default 1.2 s; Immediate hides as soon as the mouse leaves, Never disables auto-hide",
+    "显示延迟": "Show delay",
+    "鼠标碰到屏幕顶边后停留多久才展开挂绳：立即 / 0.2 / 0.3 / 0.5 / 0.8 秒，默认 0.3 秒；立即则鼠标一到顶边马上展开":
+      "How long the cursor must rest at the top edge before the rope expands: Immediate / 0.2 / 0.3 / 0.5 / 0.8 s, default 0.3 s; Immediate expands as soon as the cursor reaches the top edge",
+    "「显示 / 收起挂绳」与「区域截图」的热键都可以自定义：点进输入框，按下新的组合键即可，默认分别为":
+      "Both the \"Show / hide rope\" and \"Region capture\" hotkeys are customizable: click the input box and press a new combo; the defaults are",
+    "与": "and",
+    "主题、挂绳外观、卡片尺寸、不透明度等选项都是平铺的分段选择，单击即切换。":
+      "Theme, rope skin, card size, opacity and other options are flat segmented selectors — click to switch.",
+    "后，启动时会自动查询新版本；发现新版本时可下载并启动安装程序；右侧「项目链接」可用默认浏览器打开图绳项目主页。":
+      "is on, it checks for new versions on launch; when a new version is found you can download and run the installer; the Project link on the right opens the PicRope project home page in your default browser.",
+    "区域截图与标注（默认，可在设置 →「快捷键」中修改）":
+      "Region capture & annotation (default, editable in Settings → Shortcuts)",
+    "系统截图，图片经剪贴板自动收集":
+      "System screenshot; the image is collected automatically via the clipboard",
+    "外观新增主题（跟随系统 / 浅色 / 深色）与文字渲染（平滑 / 清晰），切换立即生效，全界面支持深色；界面语言新增「跟随系统」并作为默认；四个下拉改为分段选择；全界面字号增大 2px，图片篮子固定一行 6 张，文字笔记上限默认调整为 500；新增主题色预设与行内色相、饱和度、亮度自定义，颜色实时应用并保存，按钮、列表选中与悬停、设置侧边栏和托盘菜单配色联动；修复选中项文字裁切、设置页右侧超出、主题色切换后字体或样式变化、英文底部说明遮挡及「待挂 / 已挂」按钮边缘裁切等问题；颜色滑块不再占用页面滚轮，调节行高与其他设置项保持一致；禁用状态的主按钮也随主题色变化；数据区新增清除无关图片、清空图片篮子和清空文字笔记，软件目录内待清理图片移入回收站，外部原图保留，相关窗口与存储统计同步刷新；软件数据目录内的图片改用相对路径保存，备份导入新设备或不同目录后可正确读取，旧版绝对路径备份支持自动迁移；面板关闭叉号居中并保留红色悬停效果；修复中文弹窗标准按钮显示英文，以及多屏下窗口首次在新屏幕打开时落到主屏的问题":
+      "Appearance adds a theme (Follow system / Light / Dark) and text rendering (Smooth / Sharp), applied instantly with full dark-mode support across the interface; interface language adds Follow system as the default; four dropdowns become segmented selectors; overall font size increased by 2px, the image basket is fixed at 6 per row, and the text notes default limit is now 500; adds theme-color presets with inline hue, saturation and lightness customization — colors apply and save in real time, with buttons, list selection and hover, the settings sidebar and tray menu all linked; fixes selected-item text clipping, the settings page overflowing on the right, font or style changes after switching the theme color, English footer text being covered, and clipped edges of the To-hang / Hung buttons; color sliders no longer consume the page scroll wheel and their row height matches other settings; disabled primary buttons also follow the theme color; the Data section adds Clear unrelated images, Clear image basket and Clear text notes — images to be cleaned inside the program folder go to the Recycle Bin while external originals are kept, and related windows and storage stats refresh in sync; images inside the program data folder are now saved with relative paths, so backups imported to a new device or a different folder read correctly, and legacy absolute-path backups migrate automatically; the panel close cross is centered and keeps its red hover effect; fixes Chinese dialog standard buttons showing in English, and windows landing on the primary screen the first time they open on a new monitor in a multi-monitor setup",
+
+    /* ---------- 补齐既有 1 词标签的英文 ---------- */
+    "复制": "Copy",
+    "编辑": "Edit",
+    "新图片自动上绳": "Auto-hang new images",
+    "文字渲染": "Text rendering",
+    "主题": "Theme",
+    "挂绳外观": "Rope skin"
   };
 
   var ATTR = {

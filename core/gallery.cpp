@@ -30,6 +30,38 @@ bool Gallery::containsInCollected(const QString &path) const
     return false;
 }
 
+bool Gallery::isFavorite(const QString &path) const
+{
+    for (const QString &favorite : store_->state.favoriteImages)
+        if (samePath(favorite, path)) return true;
+    return false;
+}
+
+void Gallery::setFavorite(const QStringList &paths, bool favorite)
+{
+    bool changed = false;
+    if (favorite) {
+        for (const QString &path : paths) {
+            const int index = indexOf(collected, path);
+            if (index < 0 || isFavorite(path)) continue;
+            store_->state.favoriteImages.append(collected[index]->path);
+            changed = true;
+        }
+    } else {
+        for (int i = store_->state.favoriteImages.size() - 1; i >= 0; --i) {
+            for (const QString &path : paths) {
+                if (!samePath(store_->state.favoriteImages[i], path)) continue;
+                store_->state.favoriteImages.removeAt(i);
+                changed = true;
+                break;
+            }
+        }
+    }
+    if (!changed) return;
+    saveToStore();
+    notifyChanged();
+}
+
 int Gallery::indexOf(const QVector<ItemPtr> &list, const QString &path) const
 {
     for (int i = 0; i < list.size(); ++i)
@@ -158,6 +190,9 @@ Gallery::ItemPtr Gallery::replace(CaptureItem *item, const QString &newPath)
     if (!item) return ItemPtr();
     for (const ItemPtr &it : collected) {
         if (it.data() == item || samePath(it->path, item->path)) {
+            const QString oldPath = it->path;
+            for (QString &favorite : store_->state.favoriteImages)
+                if (samePath(favorite, oldPath)) favorite = newPath;
             it->path = newPath;
             it->written = QFileInfo(newPath).lastModified();
             saveToStore();
@@ -200,6 +235,10 @@ void Gallery::saveToStore()
     for (const ItemPtr &i : collected) coll.append(i->path);
     store_->state.images = imgs;
     store_->state.collection = coll;
+    QStringList favorites;
+    for (const ItemPtr &item : collected)
+        if (isFavorite(item->path)) favorites.append(item->path);
+    store_->state.favoriteImages = favorites;
     store_->save();
 }
 

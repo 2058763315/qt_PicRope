@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#f3f6fa">
 <link rel="icon" href="./app.ico" type="image/x-icon">
 <link rel="apple-touch-icon" href="./app.ico">
-<link rel="stylesheet" href="style.css?v=1.1.6">
+<link rel="stylesheet" href="style.css?v=1.1.8">
 </head>
 <body>
 
@@ -46,7 +46,7 @@
   <div class="container doc-hero">
     <div class="crumb"><a href="index.html">首页</a> / 使用文档</div>
     <h1>使用文档</h1>
-    <p>从安装到日常使用，按顺序读一遍大约十分钟。适用于 1.1.7 版本，Windows 10 / 11 64 位。</p>
+    <p>从安装到日常使用，按顺序读一遍大约十分钟。适用于 1.1.8 版本，Windows 10 / 11 64 位。</p>
   </div>
 
   <div class="container doc-shell">
@@ -83,8 +83,8 @@
       <table>
         <thead><tr><th>版本</th><th>说明</th></tr></thead>
         <tbody>
-          <tr><td>安装版</td><td>双击 <code>PicRope-1.1.7-Setup.exe</code> 按向导安装，可选开机自启；升级与卸载都会保留 <code>data</code> <span data-i18n="folder">目录</span></td></tr>
-          <tr><td>绿色版</td><td>解压 <code>PicRope-1.1.7-win64.zip</code> 后直接运行 <code>PicRope.exe</code>，不写系统目录</td></tr>
+          <tr><td>安装版</td><td>双击 <code>PicRope-1.1.8-Setup.exe</code> 按向导安装，可选开机自启；升级与卸载都会保留 <code>data</code> <span data-i18n="folder">目录</span></td></tr>
+          <tr><td>绿色版</td><td>解压 <code>PicRope-1.1.8-win64.zip</code> 后直接运行 <code>PicRope.exe</code>，不写系统目录</td></tr>
         </tbody>
       </table>
 
@@ -93,13 +93,14 @@
       </div>
 
       <h2 id="collect">截图收集</h2>
-      <p>图绳不替换系统截图工具，它负责截图之后的部分。目前会从两个来源收集图片：</p>
+      <p>图绳自带区域截图与标注，也负责截图之后的收集与管理，来源有三处：</p>
       <ul>
-        <li><strong>剪贴板</strong>：复制图片、或用 <span class="kbd">Win</span> <span class="kbd">Shift</span> <span class="kbd">S</span> 截图后，图片自动保存并挂上绳子</li>
-        <li><strong>「屏幕截图」文件夹</strong>：系统截图工具存入的图片同样会被收集</li>
+        <li><strong>内置截图</strong>：按 <span class="kbd">Ctrl</span> <span class="kbd">Alt</span> <span class="kbd">S</span> 调出区域截图（可在「设置 → 快捷键」自定义），支持多屏、选区拖动 / 移动 / 缩放与局部放大镜；工具栏内置矩形、椭圆、箭头、画笔、马赛克与文字标注，可撤销 / 重做；完成后自动写入剪贴板并挂到绳子上，也可另存或贴图置顶</li>
+        <li><strong>剪贴板</strong>：复制图片、或用 <span class="kbd">Win</span> <span class="kbd">Shift</span> <span class="kbd">S</span> 等系统截图后，图片同样会自动保存并挂上绳子</li>
+        <li><strong>「屏幕截图」文件夹</strong>：系统截图工具存入的图片也会被收集</li>
       </ul>
       <p>同一张图片经多个来源出现时，图绳按<strong>图片内容</strong>去重，只保留一张，不会重复挂两次。</p>
-      <p>收集行为可以在托盘菜单里分别关闭：<code>剪贴板收集 · 图片</code>、<code>剪贴板收集 · 文字</code>。</p>
+      <p>剪贴板收集行为可以在托盘菜单里分别关闭：<code>剪贴板收集 · 图片</code>、<code>剪贴板收集 · 文字</code>。</p>
 
       <h2 id="rope">顶部绳子</h2>
       <p>绳子贴在屏幕顶部边缘，平时隐藏。鼠标移到上边缘时展开，离开后自动收起，也可以通过托盘菜单的<code>显示/收起</code>或快捷键 <span class="kbd">Ctrl</span> <span class="kbd">Alt</span> <span class="kbd">T</span> 手动切换。</p>
@@ -145,7 +146,7 @@
       </ul>
 
       <h2 id="settings">设置项</h2>
-      <p>托盘菜单<code>设置…</code>打开。窗口左侧是分区导航（功能 / 快捷键 / 外观 / 数据 / 其他 / 关于），点击即可跳到对应分区，滚动时左侧会自动高亮当前所在分区。</p>
+      <p>托盘菜单<code>设置…</code>打开。窗口左侧是分区导航（功能 / 快捷键 / 外观 / 数据 / 其他 / 关于），点击切换到对应页面，每页独立滚动；切换主题时会保留当前页面、窗口位置与滚动位置。</p>
 
       <h3>功能</h3>
       <table>
@@ -160,13 +161,17 @@
           <tr><td>自动清理</td><td>勾选后可分别设置图片与文字笔记的上限，超过上限时自动清理最早收集的内容</td></tr>
           <tr><td>图片篮子上限</td><td>统计所有图片总数（挂绳 + 篮子合计），不是单独的已挂或未挂；默认 200</td></tr>
           <tr><td>文字笔记上限</td><td>文字笔记总数上限，默认 500</td></tr>
+          <tr><td>文字渲染</td><td>平滑 / 清晰，默认平滑；平滑不做笔画对齐，笔画更饱满，清晰让笔画对齐像素、更锐利</td></tr>
+          <tr><td>搜索清空后</td><td>回到顶部（默认）/ 保持选中，应用于图片篮子与文字笔记；保持选中时清空搜索会恢复多选项与当前项，并滚动到选中内容</td></tr>
+          <tr><td>显示延迟</td><td>鼠标碰到屏幕顶边后停留多久才展开挂绳：立即 / 0.2 / 0.3 / 0.5 / 0.8 秒，默认 0.3 秒；立即则鼠标一到顶边马上展开</td></tr>
+          <tr><td>收起延迟</td><td>立即 / 0.3 / 0.8 / 1.2 / 1.5 秒 / 从不，默认 1.2 秒；立即在鼠标离开后马上收起，从不仅关闭自动收起</td></tr>
         </tbody>
       </table>
       <div class="callout">若注册表里的自启项指向旧版本路径，取消勾选再重新勾选一次，即可更新为当前程序的路径。</div>
       <div class="callout">把上限改到低于当前已存数量时会先弹窗确认：选「否」取消修改并恢复原值，选「是」才保存新上限。</div>
 
       <h3>快捷键</h3>
-      <p>「显示 / 收起挂绳」的热键可以自定义：点进输入框，按下新的组合键即可，默认 <span class="kbd">Ctrl</span> <span class="kbd">Alt</span> <span class="kbd">T</span>。</p>
+      <p>「显示 / 收起挂绳」与「区域截图」的热键都可以自定义：点进输入框，按下新的组合键即可，默认分别为 <span class="kbd">Ctrl</span> <span class="kbd">Alt</span> <span class="kbd">T</span> 与 <span class="kbd">Ctrl</span> <span class="kbd">Alt</span> <span class="kbd">S</span>。</p>
       <p>热键必须包含 Ctrl、Alt、Shift 或 Win 之一；修改后立即生效并保存。若与其它程序冲突，会提示并回滚到上一个可用热键。</p>
       <p>栏目中会列出全部快捷键：灰色带锁标记的是系统或查看器内置，鼠标移上去会说明来源，无法在此修改。</p>
 
@@ -176,14 +181,12 @@
         <thead><tr><th>设置</th><th>说明</th></tr></thead>
         <tbody>
           <tr><td>主题</td><td>跟随系统 / 浅色 / 深色，默认跟随系统（读取 Windows 应用模式）；设置、挂绳、图片篮子、文字笔记、托盘菜单与弹窗一并切换</td></tr>
-          <tr><td>文字渲染</td><td>平滑 / 清晰，默认平滑；平滑不做笔画对齐，笔画更饱满，清晰让笔画对齐像素、更锐利</td></tr>
           <tr><td>挂绳外观</td><td>内置五套：经典 · 银灰、棉麻 · 木夹、奶白 · 轻盈、柔彩 · 日常、石墨 · 金属。切换后绳子与卡片风格同步变化</td></tr>
           <tr><td>卡片尺寸</td><td>小 / 中 / 大，改变挂绳上缩略图的大小，切换后立即生效</td></tr>
           <tr><td>挂绳不透明度</td><td>20% ~ 100%，每档 20%；调低后对桌面内容的遮挡更少</td></tr>
-          <tr><td>收起延迟</td><td>鼠标离开顶部后 0.3 / 0.8 / 1.2 / 1.5 秒自动收起，默认 1.2 秒</td></tr>
         </tbody>
       </table>
-      <div class="callout">语言、卡片尺寸、不透明度、收起延迟等选项都是平铺的分段选择，单击即切换。</div>
+      <div class="callout">主题、挂绳外观、卡片尺寸、不透明度等选项都是平铺的分段选择，单击即切换。</div>
 
       <h3>数据</h3>
       <table>
@@ -205,14 +208,14 @@
       </table>
 
       <h3>关于</h3>
-      <p>显示当前版本号，并可手动<code>检查更新</code>。勾选<code>自动检查更新</code>后，启动时会自动查询新版本；发现新版本时可下载并启动安装程序。</p>
+      <p>显示当前版本号，并可手动<code>检查更新</code>。勾选<code>自动检查更新</code>后，启动时会自动查询新版本；发现新版本时可下载并启动安装程序；右侧「项目链接」可用默认浏览器打开图绳项目主页。</p>
 
       <h2 id="shortcuts">快捷键</h2>
       <table>
         <thead><tr><th>快捷键</th><th>作用</th></tr></thead>
         <tbody>
           <tr><td><span class="kbd">Ctrl</span> <span class="kbd">Alt</span> <span class="kbd">T</span></td><td>呼出 / 收起挂绳（默认，可在设置 →「快捷键」中修改）</td></tr>
-          <tr><td><span class="kbd">Win</span> <span class="kbd">Shift</span> <span class="kbd">S</span></td><td>区域截图（Windows 系统默认）</td></tr>
+          <tr><td><span class="kbd">Ctrl</span> <span class="kbd">Alt</span> <span class="kbd">S</span></td><td>区域截图与标注（默认，可在设置 →「快捷键」中修改）</td></tr>
           <tr><td><span class="kbd">←</span> <span class="kbd">→</span></td><td>查看器切换图片</td></tr>
           <tr><td><span class="kbd">0</span></td><td>查看器缩放复位到 100%</td></tr>
           <tr><td><span class="kbd">Esc</span></td><td>关闭查看器</td></tr>
@@ -221,6 +224,7 @@
 
       <h2 id="changelog">更新记录</h2>
       <ul>
+        <li><strong>1.1.8</strong> 新增内置区域截图与标注工具：默认快捷键 Ctrl+Alt+S（可自定义），支持多屏截图、选区拖动创建 / 移动与八方向缩放、尺寸提示与局部放大镜，内置矩形、椭圆、箭头、自由画笔、马赛克与文字标注及撤销 / 重做，微信截图风格悬浮工具栏可另存图片或贴图置顶，完成后写入剪贴板并沿用以去重、落盘与「新图片自动上绳」；新增图片与文字收藏（右键收藏、多选批量、收藏模式与黄色星标，状态重启保留，重命名同步更新、删除同步清理）；设置新增「搜索清空后」行为（回到顶部 / 保持选中）与「收起延迟」的立即 / 从不选项，关于页新增项目链接；设置中心改为独立页面，功能、快捷键、外观、数据、其他、关于通过左侧导航切换、每页独立滚动并在主题切换时保留；统一设置项布局与外观、数据页排版；优化收藏交互与英文界面文案，构建脚本自动同步翻译；修复立即收起模式下挂绳呼出、文字收藏选中跳变、首个热键框高度、英文标签遮挡、外观页宽度、数据页按钮对齐及翻译未复制到运行目录等问题；截图新增自动识别窗口（悬停高亮、点击确认整窗、按住拖动自定义区域）；设置「功能」新增「显示延迟」（鼠标碰到屏幕顶边后停留多久才展开挂绳，立即 / 0.2 / 0.3 / 0.5 / 0.8 秒，默认 0.3 秒，排在「收起延迟」前）；修复高 DPI 缩放（如 150%）下自动识别窗口高亮框位置与尺寸偏移，以及识别窗口后无法从窗口上方拖出自定义区域的问题</li>
         <li><strong>1.1.7</strong> 外观新增主题（跟随系统 / 浅色 / 深色）与文字渲染（平滑 / 清晰），切换立即生效，全界面支持深色；界面语言新增「跟随系统」并作为默认；四个下拉改为分段选择；全界面字号增大 2px，图片篮子固定一行 6 张，文字笔记上限默认调整为 500；新增主题色预设与行内色相、饱和度、亮度自定义，颜色实时应用并保存，按钮、列表选中与悬停、设置侧边栏和托盘菜单配色联动；修复选中项文字裁切、设置页右侧超出、主题色切换后字体或样式变化、英文底部说明遮挡及「待挂 / 已挂」按钮边缘裁切等问题；颜色滑块不再占用页面滚轮，调节行高与其他设置项保持一致；禁用状态的主按钮也随主题色变化；数据区新增清除无关图片、清空图片篮子和清空文字笔记，软件目录内待清理图片移入回收站，外部原图保留，相关窗口与存储统计同步刷新；软件数据目录内的图片改用相对路径保存，备份导入新设备或不同目录后可正确读取，旧版绝对路径备份支持自动迁移；面板关闭叉号居中并保留红色悬停效果；修复中文弹窗标准按钮显示英文，以及多屏下窗口首次在新屏幕打开时落到主屏的问题</li>
         <li><strong>1.1.6</strong> 设置中心重做：左右两栏布局，左侧分区导航点击跳转、滚动高亮，各分区收纳进卡片；新增自动清理（图片篮子与文字笔记上限分开设置，默认 200）；数据区新增存储空间，异步扫描图片、文字笔记、配置与其它占用；导出 / 导入数据备份改为异步，行内提示结果；恢复默认设置移至「其他」分区</li>
         <li><strong>1.1.5</strong> 图片篮子右键新增复制与编辑（未挂 / 已挂通用）；设置新增导入数据备份，可从导出的 zip 恢复；快捷键栏目列出全部快捷键，提示文字支持中文并居中；移除冗余的区域截图全局快捷键；呼出的面板跟随鼠标所在屏幕</li>
@@ -256,7 +260,7 @@
   </div>
 </footer>
 
-<script src="site.js?v=1.1.6d"></script>
-<script src="i18n.js?v=1.1.7b"></script>
+<script src="site.js?v=1.1.8"></script>
+<script src="i18n.js?v=1.1.8b"></script>
 </body>
 </html>

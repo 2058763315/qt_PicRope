@@ -47,7 +47,7 @@ English | [简体中文](README.md)
 | **Data management** | Export / import a data backup (Zip with settings, images and text notes; both run asynchronously, with inline progress and result for export), storage usage report (click to expand the breakdown, scanned asynchronously for images / text notes / config and other / total), open the data folder |
 | **Launch at startup** | A switch in Settings that writes the current user's registry Run key; the auto-start option ticked in the installer wizard is reflected here as well |
 | **In-app update** | Silently checks the latest GitHub release after startup; when a new version is found it asks, then automatically downloads the installer and launches it (auto check can be disabled in Settings) |
-| **Region capture** | Launches the system screenshot tool (`ms-screenclip:`, default shortcut `Win + Shift + S`); the tray "More → Region capture…" item also triggers it |
+| **Region capture** | Built-in multi-monitor region capture and annotation tools; default shortcut `Ctrl + Alt + S`, customizable in Settings; also available from tray "More → Region capture…" |
 | **Tray control** | Show/hide, Image basket…, Text notes…, auto pop-up rope, clipboard image/text collection switches, auto-hang new images, Settings, More (region capture / open collection folder / clear the rope keeping files), Exit |
 | **Multi-monitor** | Monitor selection (follow mouse or fixed), panels shown on the monitor under the cursor, auto-collapse at the top, click-through |
 
@@ -179,7 +179,7 @@ make          # MinGW: mingw32-make; MSVC: nmake / jom
 | Operation | How |
 | --- | --- |
 | Show / hide the rope | Default `Ctrl+Alt+T` (changeable in Settings → Shortcuts), or click the tray icon |
-| Region capture | `Win + Shift + S` (default shortcut of the system screenshot tool, not editable in the app; the tray "More → Region capture…" item also triggers it); the result goes to the clipboard |
+| Region capture | `Ctrl + Alt + S` (default, customizable in the app; also available from tray "More → Region capture…"), with selection adjustment, annotations, undo/redo, saving, and screen pinning; completed captures go to the clipboard and are collected according to settings |
 | Open an image | Double-click a card to use the built-in viewer (← / → in the same folder, wheel zoom, `0` to reset, Esc to close) |
 | Copy / edit | Click to copy; long-press or right-click → "Edit" (system default image editor) |
 | Image basket | Fixed 6 per row; search by name, right-click rename, open folder, copy to clipboard, open with the system editor, hang/take off the rope, double-click preview, rubber-band or Ctrl/Shift multi-select, delete |
