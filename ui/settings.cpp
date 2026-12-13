@@ -43,6 +43,7 @@
 #include <QSignalBlocker>
 #include <QSlider>
 #include <QSpinBox>
+#include <QIntValidator>
 #include <QStyleFactory>
 #include <QStackedWidget>
 #include <QStringList>
@@ -53,6 +54,7 @@
 
 #include "state.h"
 #include "themes.h"
+#include "translate.h"
 #include "updater.h"
 
 namespace {
@@ -558,6 +560,7 @@ SettingsDialog::SettingsDialog(StateStore *store, QWidget *parent)
         pages_->addWidget(scroll);
     };
     addPage(&SettingsDialog::buildFeatures);
+    addPage(&SettingsDialog::buildTextTools);
     addPage(&SettingsDialog::buildShortcuts);
     addPage(&SettingsDialog::buildAppearance);
     addPage(&SettingsDialog::buildData);
@@ -694,13 +697,19 @@ void SettingsDialog::syncFromState()
         cleanCheck_->setChecked(store_->state.autoClean);
         if (limitBox_) limitBox_->setVisible(store_->state.autoClean);
     }
-    if (imageLimitSpin_) {
-        const QSignalBlocker b(imageLimitSpin_);
-        imageLimitSpin_->setValue(store_->state.imageLimit);
+    if (imageLimitEdit_) imageLimitEdit_->setText(QString::number(store_->state.imageLimit));
+    if (textLimitEdit_) textLimitEdit_->setText(QString::number(store_->state.textLimit));
+
+    syncSegmented(ocrLangGroup_, store_->state.ocrLanguage);
+    syncSegmented(translateGroup_, store_->state.translateProvider);
+    updateTranslateFieldsEnabled();
+    if (translateAppIdEdit_) {
+        const QSignalBlocker b(translateAppIdEdit_);
+        translateAppIdEdit_->setText(store_->state.translateAppId);
     }
-    if (textLimitSpin_) {
-        const QSignalBlocker b(textLimitSpin_);
-        textLimitSpin_->setValue(store_->state.textLimit);
+    if (translateKeyEdit_) {
+        const QSignalBlocker b(translateKeyEdit_);
+        translateKeyEdit_->setText(store_->state.translateKey);
     }
 }
 
@@ -718,7 +727,7 @@ QWidget *SettingsDialog::buildNav()
     navGroup_ = new QButtonGroup(this);
     navGroup_->setExclusive(true);
 
-    const QStringList items = {tr("功能"), tr("快捷键"), tr("外观"),
+    const QStringList items = {tr("功能"), tr("文字工具"), tr("快捷键"), tr("外观"),
                                tr("数据"), tr("其他"), tr("关于")};
     for (int i = 0; i < items.size(); ++i) {
         auto *btn = new QPushButton(items.at(i), nav);
@@ -972,47 +981,28 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
     limitLayout->setContentsMargins(16, 0, 0, 0);
     limitLayout->setSpacing(10);
 
-    auto makeLimitRow = [this, limitLayout, &rows](const QString &text, int value) -> QSpinBox * {
+    auto makeLimitRow = [this, limitLayout, &rows](const QString &text, int value) -> QLineEdit * {
         auto *row = new QHBoxLayout;
         row->setContentsMargins(0, 0, 0, 0);
         auto *lab = new QLabel(text, this);
         lab->setObjectName(QStringLiteral("rowLabel"));
         row->addWidget(lab);
         row->addStretch(1);
-        auto *spin = new QSpinBox(this);
-        if (UiMode::isDark()) {
-            // 深色：SpinBox 的文本区是内部 QLineEdit，外壳 QSS 管不到它，
-            // 用 Fusion + QPalette 同时设定文本区底色、文字与上下箭头颜色
-            spin->setStyle(QStyleFactory::create(QStringLiteral("Fusion")));
-            QPalette pal = spin->palette();
-            const QColor bg(QStringLiteral("#2C323F"));
-            const QColor fg(QStringLiteral("#C9D2E2"));
-            pal.setColor(QPalette::Base, bg);
-            pal.setColor(QPalette::Text, fg);
-            pal.setColor(QPalette::Button, bg);
-            pal.setColor(QPalette::ButtonText, fg);
-            pal.setColor(QPalette::Window, bg);
-            pal.setColor(QPalette::WindowText, fg);
-            pal.setColor(QPalette::Highlight, Accent::base());
-            pal.setColor(QPalette::HighlightedText, QColor(QStringLiteral("#FFFFFF")));
-            spin->setPalette(pal);
-        }
-        spin->setRange(1, 99999);
-        spin->setSingleStep(10);
-        spin->setValue(value);
-        spin->setFixedWidth(80);              // 缩短宽度
-        spin->setButtonSymbols(QAbstractSpinBox::NoButtons);   // 取消上下箭头
-        spin->setAlignment(Qt::AlignCenter);  // 数字居中
-        spin->installEventFilter(this);   // 屏蔽滚轮改值，避免滚动设置页时误改
-        row->addWidget(spin);
+        // 数值框：宽度收窄、数字居中
+        auto *edit = new QLineEdit(QString::number(value), this);
+        edit->setValidator(new QIntValidator(1, 99999, edit));
+        edit->setFixedWidth(80);
+        edit->setAlignment(Qt::AlignCenter);
+        edit->installEventFilter(this);
+        row->addWidget(edit);
         auto *container = new QWidget(this);
         container->setLayout(row);
         limitLayout->addWidget(container);
         rows.append(container);
-        return spin;
+        return edit;
     };
-    imageLimitSpin_ = makeLimitRow(tr("图片篮子上限"), store_->state.imageLimit);
-    textLimitSpin_ = makeLimitRow(tr("文字笔记上限"), store_->state.textLimit);
+    imageLimitEdit_ = makeLimitRow(tr("图片篮子上限"), store_->state.imageLimit);
+    textLimitEdit_ = makeLimitRow(tr("文字笔记上限"), store_->state.textLimit);
     // 以平铺选择的自然高度为准，与外观页一致；勾选框和二级设置也使用相同行高
     standardRowHeight_ = searchRow->sizeHint().height();
     for (QWidget *row : rows) row->setFixedHeight(standardRowHeight_);
@@ -1025,17 +1015,23 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
         if (limitBox_) limitBox_->setVisible(on);
         refreshStorageDetail();   // 自动清理勾选状态决定明细里是否显示上限
     });
-    connect(imageLimitSpin_, &QSpinBox::editingFinished, this, [this]{ applyLimitChange(true); });
-    connect(textLimitSpin_, &QSpinBox::editingFinished, this, [this]{ applyLimitChange(false); });
+    connect(imageLimitEdit_, &QLineEdit::editingFinished, this, [this]{ applyLimitChange(true); });
+    connect(textLimitEdit_, &QLineEdit::editingFinished, this, [this]{ applyLimitChange(false); });
 }
 
 void SettingsDialog::applyLimitChange(bool images)
 {
     if (limitPrompting_) return;   // 弹窗获得焦点会再次触发 editingFinished，避免重复弹窗
-    QSpinBox *spin = images ? imageLimitSpin_ : textLimitSpin_;
-    if (!spin) return;
-    const int value = spin->value();
+    QLineEdit *edit = images ? imageLimitEdit_ : textLimitEdit_;
+    if (!edit) return;
     int &limit = images ? store_->state.imageLimit : store_->state.textLimit;
+
+    bool ok = false;
+    const int value = edit->text().trimmed().toInt(&ok);
+    if (!ok || value < 1 || value > 99999) {
+        edit->setText(QString::number(limit));   // 非法输入恢复原值
+        return;
+    }
     if (limit == value) return;
 
     const int current = images ? store_->state.collection.size()
@@ -1054,8 +1050,7 @@ void SettingsDialog::applyLimitChange(bool images)
         const int ret = box.exec();
         limitPrompting_ = false;
         if (ret != QMessageBox::Yes) {
-            const QSignalBlocker blocker(spin);
-            spin->setValue(limit);   // 取消修改，恢复原上限
+            edit->setText(QString::number(limit));   // 取消修改，恢复原上限
             return;
         }
     }
@@ -1066,18 +1061,13 @@ void SettingsDialog::applyLimitChange(bool images)
 
 bool SettingsDialog::eventFilter(QObject *watched, QEvent *event)
 {
-    // 上限数值框：忽略滚轮，避免在设置页滚动时误改数值
-    if ((watched == imageLimitSpin_ || watched == textLimitSpin_)
-        && event->type() == QEvent::Wheel) {
-        return true;
-    }
-    // 上限数值框：回车提交后失焦，不再停留在编辑状态
-    if ((watched == imageLimitSpin_ || watched == textLimitSpin_)
+    // 上限输入框：回车提交后失焦，不再停留在编辑状态
+    if ((watched == imageLimitEdit_ || watched == textLimitEdit_)
         && event->type() == QEvent::KeyPress) {
         const int key = static_cast<QKeyEvent *>(event)->key();
         if (key == Qt::Key_Return || key == Qt::Key_Enter) {
-            auto *spin = qobject_cast<QSpinBox *>(watched);
-            QTimer::singleShot(0, spin, [spin]{ spin->clearFocus(); });
+            auto *edit = qobject_cast<QLineEdit *>(watched);
+            QTimer::singleShot(0, edit, [edit]{ if (edit) edit->clearFocus(); });
         }
     }
     // 存储空间标题行：点击展开 / 收起明细；未扫描时点击先扫描
@@ -1181,6 +1171,158 @@ void SettingsDialog::applyHotkeyPlaceholder(QKeySequenceEdit *edit)
     const bool showHint = line->text().isEmpty() && edit->hasFocus();
     hint->setVisible(showHint);
     if (showHint) hint->raise();
+}
+
+void SettingsDialog::buildTextTools(QVBoxLayout *root)
+{
+    // ---- 文字识别 ----
+    auto *title = makeSectionTitle(tr("文字工具"), this);
+    root->addWidget(title);
+    root = addSectionCard(root);
+
+    {
+        auto *row = new QHBoxLayout;
+        row->setContentsMargins(0, 0, 0, 0);
+        auto *lab = new QLabel(tr("识别语言"), this);
+        lab->setObjectName(QStringLiteral("rowLabel"));
+        lab->setToolTip(tr("截图里的文字以中文为主时选「中文」，纯英文时选「英文」"));
+        row->addWidget(lab);
+        row->addStretch(1);
+        ocrLangGroup_ = makeSegmented(row, this,
+            {{tr("自动"), 0}, {tr("中文"), 1}, {tr("英文"), 2}},
+            store_->state.ocrLanguage);
+        root->addLayout(row);
+        connect(ocrLangGroup_, &QButtonGroup::idClicked, this, [this](int id){
+            const int mode = ocrLangGroup_->button(id)->property("segData").toInt();
+            if (store_->state.ocrLanguage == mode) return;
+            store_->state.ocrLanguage = mode;
+            store_->save();
+        });
+    }
+
+    // 翻译服务：目前仅接入百度翻译，「其他」为占位项
+    {
+        auto *row = new QHBoxLayout;
+        row->setContentsMargins(0, 0, 0, 0);
+        auto *lab = new QLabel(tr("翻译服务"), this);
+        lab->setObjectName(QStringLiteral("rowLabel"));
+        row->addWidget(lab);
+        row->addStretch(1);
+        translateGroup_ = makeSegmented(row, this,
+            {{tr("百度翻译"), QStringLiteral("baidu")},
+             {tr("其他"), QStringLiteral("other")}},
+            store_->state.translateProvider);
+        root->addLayout(row);
+        connect(translateGroup_, &QButtonGroup::idClicked, this, [this](int id){
+            const QString provider =
+                translateGroup_->button(id)->property("segData").toString();
+            if (store_->state.translateProvider == provider) return;
+            store_->state.translateProvider = provider;
+            store_->save();
+            updateTranslateFieldsEnabled();
+        });
+    }
+
+    // appid 与密钥属于「翻译服务」的二级设置，整体往里收
+    auto *detailBox = new QWidget(this);
+    auto *detailLayout = new QVBoxLayout(detailBox);
+    detailLayout->setContentsMargins(16, 0, 0, 0);
+    detailLayout->setSpacing(10);
+
+    auto makeFieldRow = [this, detailLayout](const QString &name, const QString &value,
+                                             const QString &placeholder) -> QLineEdit * {
+        auto *row = new QHBoxLayout;
+        row->setContentsMargins(0, 0, 0, 0);
+        auto *lab = new QLabel(name, this);
+        lab->setObjectName(QStringLiteral("rowLabel"));
+        row->addWidget(lab);
+        row->addStretch(1);
+        auto *edit = new QLineEdit(value, this);
+        edit->setPlaceholderText(placeholder);
+        edit->setMinimumWidth(260);
+        row->addWidget(edit);
+        detailLayout->addLayout(row);
+        return edit;
+    };
+
+    translateAppIdEdit_ = makeFieldRow(tr("appid"), store_->state.translateAppId,
+                                       tr("百度翻译开放平台的 APP ID"));
+    translateKeyEdit_ = makeFieldRow(tr("密钥"), store_->state.translateKey,
+                                     tr("百度翻译的密钥"));
+
+    // 用当前填写的 appid / 密钥直接发一次短翻译，把服务端结论原样显示出来
+    auto *testRow = new QHBoxLayout;
+    testRow->setContentsMargins(0, 0, 0, 0);
+    testRow->addStretch(1);
+    auto *testBtn = new QPushButton(tr("测试翻译"), this);
+    testBtn->setCursor(Qt::PointingHandCursor);
+    testBtn->setMinimumHeight(30);
+    testRow->addWidget(testBtn);
+    detailLayout->addLayout(testRow);
+
+    auto *hint = new QLabel(tr("在 fanyi-api.baidu.com 申请 appid 与密钥；"
+                               "密钥只保存在本机 data/state.json。"),
+                            this);
+    hint->setWordWrap(true);
+    hint->setStyleSheet(QStringLiteral("QLabel{font-size:12px;color:%1;}")
+        .arg(UiMode::pick(QStringLiteral("#6B7788"), QStringLiteral("#9AA5B8"))));
+    detailLayout->addWidget(hint);
+
+    root->addWidget(detailBox);
+
+    updateTranslateFieldsEnabled();
+
+    // 输入即写入内存状态，失焦时落盘，避免每次按键都写文件
+    if (translateAppIdEdit_) {
+        connect(translateAppIdEdit_, &QLineEdit::textChanged, this, [this](const QString &text){
+            store_->state.translateAppId = text.trimmed();
+        });
+        connect(translateAppIdEdit_, &QLineEdit::editingFinished, this, [this]{
+            store_->save();
+        });
+    }
+    if (translateKeyEdit_) {
+        connect(translateKeyEdit_, &QLineEdit::textChanged, this, [this](const QString &text){
+            store_->state.translateKey = text.trimmed();
+        });
+        connect(translateKeyEdit_, &QLineEdit::editingFinished, this, [this]{
+            store_->save();
+        });
+    }
+
+    connect(testBtn, &QPushButton::clicked, this, [this, testBtn]{
+        // 以输入框当前内容为准（可能还没失焦落盘）
+        if (translateAppIdEdit_) store_->state.translateAppId = translateAppIdEdit_->text().trimmed();
+        if (translateKeyEdit_) store_->state.translateKey = translateKeyEdit_->text().trimmed();
+        store_->save();
+
+        auto *tester = new Translator(store_, this);
+        testBtn->setEnabled(false);
+        testBtn->setText(tr("测试中…"));
+        auto restore = [testBtn]{
+            testBtn->setEnabled(true);
+            testBtn->setText(tr("测试翻译"));
+        };
+        connect(tester, &Translator::finished, this, [this, tester, restore](const QString &){
+            restore();
+            QMessageBox::information(this, tr("翻译测试"), tr("连接正常，翻译可用。"));
+            tester->deleteLater();
+        });
+        connect(tester, &Translator::failed, this, [this, tester, restore](const QString &message){
+            restore();
+            QMessageBox::warning(this, tr("翻译测试"), message);
+            tester->deleteLater();
+        });
+        tester->translate(QStringLiteral("hello"), QStringLiteral("zh"));
+    });
+}
+
+void SettingsDialog::updateTranslateFieldsEnabled()
+{
+    // 「其他」为占位项，选中时禁用百度专有的 appid 与密钥
+    const bool baidu = store_->state.translateProvider == QLatin1String("baidu");
+    if (translateAppIdEdit_) translateAppIdEdit_->setEnabled(baidu);
+    if (translateKeyEdit_) translateKeyEdit_->setEnabled(baidu);
 }
 
 void SettingsDialog::buildShortcuts(QVBoxLayout *root)

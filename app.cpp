@@ -625,7 +625,7 @@ void AppController::onCaptureShortcut()
     // 等托盘菜单和挂绳收起动画结束后再抓取屏幕，避免把自身界面截进去
     QTimer::singleShot(220, this, [this]{
         if (!running_ || screenshot_) return;
-        screenshot_ = new ScreenshotOverlay();
+        screenshot_ = new ScreenshotOverlay(store_);
         connect(screenshot_, &ScreenshotOverlay::captured, this, [this](const QImage &image){
             const QString path = capture_->acceptCapture(image);
             if (path.isEmpty())

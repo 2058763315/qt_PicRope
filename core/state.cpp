@@ -100,6 +100,10 @@ QJsonObject toJson(const SavedState &s)
     o["ShowDelayMs"] = s.showDelayMs;
     o["ToggleHotkey"] = s.toggleHotkey;
     o["CaptureHotkey"] = s.captureHotkey;
+    o["OcrLanguage"] = s.ocrLanguage;
+    o["TranslateProvider"] = s.translateProvider;
+    o["TranslateAppId"] = s.translateAppId;
+    o["TranslateKey"] = s.translateKey;
     o["AutoClean"] = s.autoClean;
     o["ImageLimit"] = s.imageLimit;
     o["TextLimit"] = s.textLimit;
@@ -149,6 +153,14 @@ bool fromJson(const QJsonObject &o, SavedState &s)
     s.captureHotkey = o["CaptureHotkey"].toString(QStringLiteral("Ctrl+Alt+S"));
     if (s.captureHotkey.trimmed().isEmpty())
         s.captureHotkey = QStringLiteral("Ctrl+Alt+S");
+    s.ocrLanguage = qBound(0, o["OcrLanguage"].toInt(0), 2);
+    s.translateProvider = o["TranslateProvider"].toString(QStringLiteral("baidu"));
+    if (s.translateProvider != QLatin1String("baidu")
+        && s.translateProvider != QLatin1String("other")) {
+        s.translateProvider = QStringLiteral("baidu");
+    }
+    s.translateAppId = o["TranslateAppId"].toString();
+    s.translateKey = o["TranslateKey"].toString();
     s.autoClean = o["AutoClean"].toBool(false);
     s.imageLimit = qBound(1, o["ImageLimit"].toInt(200), 99999);
     s.textLimit = qBound(1, o["TextLimit"].toInt(500), 99999);

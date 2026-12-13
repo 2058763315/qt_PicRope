@@ -20,11 +20,13 @@ SOURCES += \
     app.cpp \
     system/win32.cpp \
     system/clipboard.cpp \
+    system/ocr.cpp \
     core/state.cpp \
     core/image.cpp \
     core/gallery.cpp \
     core/texts.cpp \
     core/capture.cpp \
+    core/translate.cpp \
     core/updater.cpp \
     ui/themes.cpp \
     ui/card.cpp \
@@ -32,6 +34,7 @@ SOURCES += \
     ui/panels.cpp \
     ui/settings.cpp \
     ui/screenshot.cpp \
+    ui/texttools.cpp \
     ui/viewer.cpp \
     ui/tray.cpp
 
@@ -39,11 +42,13 @@ HEADERS += \
     app.h \
     system/win32.h \
     system/clipboard.h \
+    system/ocr.h \
     core/state.h \
     core/image.h \
     core/gallery.h \
     core/texts.h \
     core/capture.h \
+    core/translate.h \
     core/updater.h \
     ui/themes.h \
     ui/card.h \
@@ -51,6 +56,7 @@ HEADERS += \
     ui/panels.h \
     ui/settings.h \
     ui/screenshot.h \
+    ui/texttools.h \
     ui/viewer.h \
     ui/tray.h
 

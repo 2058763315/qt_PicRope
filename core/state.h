@@ -37,6 +37,10 @@ struct SavedState {
     int    showDelayMs            = 300;   // 鼠标碰到顶边后多久展开挂绳（毫秒，0 立即）
     QString toggleHotkey          = QStringLiteral("Ctrl+Alt+T");  // 显示/收起挂绳的全局热键
     QString captureHotkey         = QStringLiteral("Ctrl+Alt+S");  // 区域截图的全局热键
+    int    ocrLanguage            = 0;        // 文字识别语言：0 自动（跟随系统）/ 1 中文 / 2 英文
+    QString translateProvider     = QStringLiteral("baidu");  // 翻译服务：baidu 百度 / other 其他（占位）
+    QString translateAppId;                   // 百度翻译开放平台 appid
+    QString translateKey;                     // 百度翻译密钥
     bool   autoClean              = false;  // 自动清理：超出上限时移除最早的图片 / 文字
     int    imageLimit             = 200;    // 图片上限（挂绳 + 篮子合计）
     int    textLimit              = 500;    // 文字笔记上限

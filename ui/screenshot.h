@@ -18,18 +18,22 @@ class QButtonGroup;
 class QCloseEvent;
 class QEvent;
 class QKeyEvent;
+class QLabel;
 class QLineEdit;
 class QMouseEvent;
 class QPainter;
 class QPaintEvent;
 class QResizeEvent;
 class QShowEvent;
+class QTimer;
+class StateStore;
+class TextToolsWindow;
 
 class ScreenshotOverlay : public QWidget
 {
     Q_OBJECT
 public:
-    explicit ScreenshotOverlay(QWidget *parent = nullptr);
+    explicit ScreenshotOverlay(StateStore *store, QWidget *parent = nullptr);
 
 signals:
     void captured(const QImage &image);
@@ -115,11 +119,26 @@ private:
     void updateMovingText(const QPointF &pos);
 
     QImage renderedImage() const;
+    QImage selectionImage(bool withAnnotations) const;   // 选区画面，可选择是否包含标注
+    QImage grabRegion(const QRect &globalLogical) const; // 抓取屏幕指定区域（全局逻辑坐标）
     void drawAnnotation(QPainter &painter, const Annotation &annotation) const;
     void drawMagnifier(QPainter &painter) const;
     void finishCapture();
     void saveCapture();
     void pinCapture();
+
+    // 长截图：锁定选区后隐藏蒙层，按固定间隔抓帧并自动拼接
+    void startLongShot();
+    void appendLongShotFrame();
+    void finishLongShot();
+    void cancelLongShot();
+    void buildLongShotBar();
+    void updateLongShotPreview();      // 右侧实时预览已拼接的长图
+
+    // 文字识别：识别当前选区文字并打开结果窗口
+    void startOcr();
+    // 识别并翻译：结果窗口左右展示原文与译文
+    void startOcrAndTranslate();
 
     QImage desktop_;               // 虚拟桌面物理像素画布，DPR 固定为 1
     QRect virtualGeometry_;        // 所有屏幕逻辑几何的并集（全局坐标）
@@ -158,4 +177,16 @@ private:
     QPoint mousePosition_;
     bool mouseInside_ = false;
     bool capturedEmitted_ = false;
+
+    StateStore *store_ = nullptr;
+    QTimer *longShotTimer_ = nullptr;
+    QWidget *longShotBar_ = nullptr;
+    QWidget *longShotFrame_ = nullptr;   // 选区取景框（画在选区外侧，不遮挡抓帧）
+    QWidget *longShotPreview_ = nullptr; // 右侧实时预览框
+    QLabel *longShotStatus_ = nullptr;
+    QImage longShotImage_;        // 已拼接的长图（物理像素）
+    QImage longShotLast_;         // 上一帧，用于计算滚动量
+    QRect longShotGlobal_;        // 长截图选区（全局逻辑坐标）
+    bool longShotActive_ = false;
+    TextToolsWindow *textTools_ = nullptr;
 };

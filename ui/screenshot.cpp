@@ -1,6 +1,8 @@
 #include "screenshot.h"
 
 #include "themes.h"
+#include "state.h"
+#include "texttools.h"
 #include "win32.h"
 
 #include <QAbstractButton>
@@ -21,6 +23,7 @@
 #include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QKeySequence>
+#include <QLabel>
 #include <QLineEdit>
 #include <QLineF>
 #include <QMenu>
@@ -30,11 +33,13 @@
 #include <QPainterPath>
 #include <QPixmap>
 #include <QPolygonF>
+#include <QPushButton>
 #include <QResizeEvent>
 #include <QScreen>
 #include <QShowEvent>
 #include <QStandardPaths>
 #include <QStringList>
+#include <QTimer>
 #include <QtMath>
 
 namespace {
@@ -100,8 +105,92 @@ protected:
     }
 };
 
+// 长截图期间的取景框：边框画在选区外侧 2px 内，选区内部完全透明，
+// 这样既能看见正在截取的范围，又不会被抓屏拍进画面。
+class LongShotFrameWindow : public QWidget
+{
+public:
+    explicit LongShotFrameWindow(const QRect &globalRect, QWidget *parent = nullptr)
+        : QWidget(parent)
+    {
+        static constexpr int kBorder = 2;
+        setWindowFlags(Qt::Tool | Qt::FramelessWindowHint
+                       | Qt::WindowStaysOnTopHint
+                       | Qt::WindowTransparentForInput);
+        setAttribute(Qt::WA_TranslucentBackground);
+        setAttribute(Qt::WA_ShowWithoutActivating);
+        setAttribute(Qt::WA_TransparentForMouseEvents);
+        setGeometry(globalRect.adjusted(-kBorder, -kBorder, kBorder, kBorder));
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        static constexpr int kBorder = 2;
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing, false);
+        QPen pen(Accent::strong());
+        pen.setWidth(kBorder);
+        p.setPen(pen);
+        p.setBrush(Qt::NoBrush);
+        p.drawRect(QRectF(rect()).adjusted(kBorder / 2.0, kBorder / 2.0,
+                                           -kBorder / 2.0, -kBorder / 2.0));
+    }
+};
+
+// 长截图期间右侧的实时预览：显示已拼接的长图整体（等比缩放适配）
+class LongShotPreviewWindow : public QWidget
+{
+public:
+    explicit LongShotPreviewWindow(QWidget *parent = nullptr) : QWidget(parent)
+    {
+        setWindowFlags(Qt::Tool | Qt::FramelessWindowHint
+                       | Qt::WindowStaysOnTopHint | Qt::WindowTransparentForInput);
+        setAttribute(Qt::WA_TranslucentBackground);
+        setAttribute(Qt::WA_ShowWithoutActivating);
+        setAttribute(Qt::WA_TransparentForMouseEvents);
+        resize(kPad * 2 + kMaxWidth, kPad * 2 + 60);
+    }
+
+    void setPreview(const QImage &image)
+    {
+        image_ = image;
+        if (image_.isNull()) return;
+        const QSize target = image_.size().scaled(QSize(kMaxWidth, kMaxHeight),
+                                                  Qt::KeepAspectRatio);
+        resize(target.width() + kPad * 2, target.height() + kPad * 2);
+        update();
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        const QRectF body = QRectF(rect()).adjusted(1, 1, -1, -1);
+        p.setPen(QPen(QColor("#C9D3E2"), 1));
+        p.setBrush(QColor(252, 253, 255, 245));
+        p.drawRoundedRect(body, 8, 8);
+        if (image_.isNull()) return;
+
+        const QRectF area = body.adjusted(kPad, kPad, -kPad, -kPad);
+        if (area.width() < 2 || area.height() < 2) return;
+        const QImage scaled = image_.scaled(area.size().toSize(), Qt::KeepAspectRatio,
+                                           Qt::FastTransformation);
+        p.drawImage(QPointF(area.center().x() - scaled.width() / 2.0,
+                            area.center().y() - scaled.height() / 2.0), scaled);
+    }
+
+private:
+    static constexpr int kMaxWidth = 150;
+    static constexpr int kMaxHeight = 420;
+    static constexpr int kPad = 6;
+    QImage image_;
+};
+
 enum class ShotIcon {
     Select, Rectangle, Ellipse, Arrow, Pen, Mosaic, Text,
+    LongShot, Ocr, Translate,
     Undo, Redo, Save, Pin, Cancel, Done
 };
 
@@ -118,14 +207,14 @@ void drawShotIcon(QPainter &p, ShotIcon icon, const QRectF &rect, const QColor &
     switch (icon) {
     case ShotIcon::Select: {
         QPolygonF cursor;
-        cursor << QPointF(c.x() - 7, c.y() - 9)
-               << QPointF(c.x() + 6, c.y() + 1)
-               << QPointF(c.x() + 0.5, c.y() + 2)
-               << QPointF(c.x() + 4, c.y() + 8)
-               << QPointF(c.x() + 0.5, c.y() + 9.5)
-               << QPointF(c.x() - 3, c.y() + 3.5)
-               << QPointF(c.x() - 7, c.y() + 7)
-               << QPointF(c.x() - 7, c.y() - 9);
+        cursor << QPointF(c.x() - 6, c.y() - 8)
+               << QPointF(c.x() + 5, c.y() + 0.5)
+               << QPointF(c.x() + 0.5, c.y() + 1.5)
+               << QPointF(c.x() + 3.5, c.y() + 6.5)
+               << QPointF(c.x() + 0.5, c.y() + 8)
+               << QPointF(c.x() - 2.5, c.y() + 3)
+               << QPointF(c.x() - 6, c.y() + 6)
+               << QPointF(c.x() - 6, c.y() - 8);
         // 纯填充、不描边：默认 1.75px 笔触会在填充外再勾一圈，让光标显得发粗
         p.setPen(Qt::NoPen);
         p.setBrush(color);
@@ -133,10 +222,10 @@ void drawShotIcon(QPainter &p, ShotIcon icon, const QRectF &rect, const QColor &
         break;
     }
     case ShotIcon::Rectangle:
-        p.drawRect(QRectF(c.x() - 7.5, c.y() - 6, 15, 12));
+        p.drawRect(QRectF(c.x() - 7, c.y() - 5.5, 14, 11));
         break;
     case ShotIcon::Ellipse:
-        p.drawEllipse(QRectF(c.x() - 8, c.y() - 6, 16, 12));
+        p.drawEllipse(QRectF(c.x() - 7, c.y() - 5.5, 14, 11));
         break;
     case ShotIcon::Arrow:
         p.drawLine(QPointF(c.x() - 7, c.y() + 7), QPointF(c.x() + 7, c.y() - 7));
@@ -145,36 +234,39 @@ void drawShotIcon(QPainter &p, ShotIcon icon, const QRectF &rect, const QColor &
         break;
     case ShotIcon::Pen: {
         QPainterPath path;
-        path.moveTo(c.x() - 8, c.y() + 4);
-        path.cubicTo(c.x() - 5, c.y() - 7, c.x() - 1, c.y() + 7,
-                     c.x() + 2, c.y() - 3);
-        path.cubicTo(c.x() + 4, c.y() - 9, c.x() + 6, c.y() + 2,
-                     c.x() + 8, c.y() - 5);
+        path.moveTo(c.x() - 7, c.y() + 3.5);
+        path.cubicTo(c.x() - 4.4, c.y() - 6.1, c.x() - 0.9, c.y() + 6.1,
+                     c.x() + 1.8, c.y() - 2.6);
+        path.cubicTo(c.x() + 3.5, c.y() - 7.5, c.x() + 5.3, c.y() + 1.8,
+                     c.x() + 7, c.y() - 4.4);
         p.setPen(QPen(color, 2.1, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
         p.drawPath(path);
         break;
     }
-    case ShotIcon::Mosaic:
+    case ShotIcon::Mosaic: {
+        const qreal cell = 4.6;
+        const qreal origin = -6.9;
         for (int y = 0; y < 3; ++y) {
             for (int x = 0; x < 3; ++x) {
-                QColor cell = color;
-                cell.setAlpha((x + y) % 2 ? 110 : 220);
+                QColor shade = color;
+                shade.setAlpha((x + y) % 2 ? 110 : 220);
                 p.setPen(Qt::NoPen);
-                p.setBrush(cell);
-                p.fillRect(QRectF(c.x() - 8 + x * 5.4, c.y() - 8 + y * 5.4,
-                                  5.4, 5.4), cell);
+                p.setBrush(shade);
+                p.fillRect(QRectF(c.x() + origin + x * cell, c.y() + origin + y * cell,
+                                  cell, cell), shade);
             }
         }
         p.setPen(QPen(color, 1.2));
         p.setBrush(Qt::NoBrush);
-        p.drawRect(QRectF(c.x() - 8, c.y() - 8, 16.2, 16.2));
+        p.drawRect(QRectF(c.x() - 7, c.y() - 7, 14, 14));
         break;
+    }
     case ShotIcon::Text: {
         QFont f = p.font();
-        f.setPixelSize(18);
+        f.setPixelSize(16);
         f.setBold(true);
         p.setFont(f);
-        p.drawText(QRectF(c.x() - 9, c.y() - 10, 18, 20), Qt::AlignCenter,
+        p.drawText(QRectF(c.x() - 7, c.y() - 8, 14, 16), Qt::AlignCenter,
                    QStringLiteral("T"));
         break;
     }
@@ -189,17 +281,17 @@ void drawShotIcon(QPainter &p, ShotIcon icon, const QRectF &rect, const QColor &
         // 上边长度 : 下边长度 = 2 : 3；上边起点向左伸入箭头背部 1.5，
         // 填补 RoundCap 圆头间的空隙以消缝。redo 由外层镜像得到。
         QPainterPath path;
-        const qreal topY = c.y() - 4;
-        const qreal botY = c.y() + 8;
-        const qreal backX = c.x() - 6;              // 箭头背部中心 = 上边起点
-        const qreal topLen = 10.0;                  // 上边长度
-        const qreal bottomLen = topLen * 3.0 / 2.0; // 下边长度（上:下 = 2:3）
+        const qreal topY = c.y() - 5;
+        const qreal botY = c.y() + 5;
+        const qreal backX = c.x() - 4.5;            // 箭头背部中心 = 上边起点
+        const qreal topLen = 6.5;                   // 上边长度
+        const qreal bottomLen = 8.5;                // 下边长度（比上边略长）
         const qreal R = (botY - topY) / 2;          // 半圆半径
         const qreal midY = (topY + botY) / 2;
         const qreal midX = backX + topLen;          // 半圆圆心 x = 上/下边右端
         const qreal k = 0.5522847498 * R;           // 三次贝塞尔近似半圆弧常数
         const qreal bottomLeft = midX - bottomLen;  // 下边左端
-        const qreal wing = 5.5;                     // 箭头翼长
+        const qreal wing = 3.2;                     // 箭头翼长
         const qreal u = wing / qSqrt(2.0);          // 45° 的水平/竖直投影
         const QPointF tip(backX - u, topY);
         // 箭头两翼（夹角 90°：东北 45° / 东南 45°）
@@ -217,33 +309,103 @@ void drawShotIcon(QPainter &p, ShotIcon icon, const QRectF &rect, const QColor &
         break;
     }
     case ShotIcon::Save:
-        p.drawLine(QPointF(c.x(), c.y() - 9), QPointF(c.x(), c.y() + 3));
-        p.drawLine(QPointF(c.x() - 4, c.y() - 1), QPointF(c.x(), c.y() + 3));
-        p.drawLine(QPointF(c.x() + 4, c.y() - 1), QPointF(c.x(), c.y() + 3));
-        p.drawRoundedRect(QRectF(c.x() - 8, c.y() + 4, 16, 6), 1.5, 1.5);
+        p.drawLine(QPointF(c.x(), c.y() - 7), QPointF(c.x(), c.y() + 2));
+        p.drawLine(QPointF(c.x() - 3.5, c.y() - 1), QPointF(c.x(), c.y() + 2));
+        p.drawLine(QPointF(c.x() + 3.5, c.y() - 1), QPointF(c.x(), c.y() + 2));
+        p.drawRoundedRect(QRectF(c.x() - 7, c.y() + 3.5, 14, 5), 1.4, 1.4);
         break;
+    case ShotIcon::LongShot: {
+        // 竖向取景框：上下边实线、左右边虚线，中间上下双向箭头
+        const qreal left = c.x() - 6;
+        const qreal right = c.x() + 6;
+        const qreal top = c.y() - 8;
+        const qreal bottom = c.y() + 8;
+        const qreal radius = 2.2;
+
+        QPainterPath frame;
+        frame.moveTo(left, top + radius);
+        frame.quadTo(left, top, left + radius, top);
+        frame.lineTo(right - radius, top);
+        frame.quadTo(right, top, right, top + radius);
+        frame.moveTo(right, bottom - radius);
+        frame.quadTo(right, bottom, right - radius, bottom);
+        frame.lineTo(left + radius, bottom);
+        frame.quadTo(left, bottom, left, bottom - radius);
+        p.drawPath(frame);
+
+        // 左右两边画成虚线
+        const qreal dashTop = top + radius + 1.3;
+        const qreal dashBottom = bottom - radius - 1.3;
+        const qreal span = (dashBottom - dashTop) / 3.0;
+        for (int i = 0; i < 3; ++i) {
+            const qreal y1 = dashTop + i * span;
+            const qreal y2 = y1 + span * 0.6;
+            p.drawLine(QPointF(left, y1), QPointF(left, y2));
+            p.drawLine(QPointF(right, y1), QPointF(right, y2));
+        }
+
+        // 中间上下双向箭头
+        p.drawLine(QPointF(c.x(), c.y() - 4), QPointF(c.x(), c.y() + 4));
+        p.drawLine(QPointF(c.x() - 2.4, c.y() - 1.8), QPointF(c.x(), c.y() - 4));
+        p.drawLine(QPointF(c.x() + 2.4, c.y() - 1.8), QPointF(c.x(), c.y() - 4));
+        p.drawLine(QPointF(c.x() - 2.4, c.y() + 1.8), QPointF(c.x(), c.y() + 4));
+        p.drawLine(QPointF(c.x() + 2.4, c.y() + 1.8), QPointF(c.x(), c.y() + 4));
+        break;
+    }
+    case ShotIcon::Ocr: {
+        // 取景框四角 + 两行文字
+        const qreal halfW = 6.0;
+        const qreal halfH = 7.0;
+        const qreal arm = 3.0;
+        // 左上
+        p.drawLine(QPointF(c.x() - halfW, c.y() - halfH), QPointF(c.x() - halfW + arm, c.y() - halfH));
+        p.drawLine(QPointF(c.x() - halfW, c.y() - halfH), QPointF(c.x() - halfW, c.y() - halfH + arm));
+        // 右上
+        p.drawLine(QPointF(c.x() + halfW, c.y() - halfH), QPointF(c.x() + halfW - arm, c.y() - halfH));
+        p.drawLine(QPointF(c.x() + halfW, c.y() - halfH), QPointF(c.x() + halfW, c.y() - halfH + arm));
+        // 左下
+        p.drawLine(QPointF(c.x() - halfW, c.y() + halfH), QPointF(c.x() - halfW + arm, c.y() + halfH));
+        p.drawLine(QPointF(c.x() - halfW, c.y() + halfH), QPointF(c.x() - halfW, c.y() + halfH - arm));
+        // 右下
+        p.drawLine(QPointF(c.x() + halfW, c.y() + halfH), QPointF(c.x() + halfW - arm, c.y() + halfH));
+        p.drawLine(QPointF(c.x() + halfW, c.y() + halfH), QPointF(c.x() + halfW, c.y() + halfH - arm));
+        // 文字行
+        p.drawLine(QPointF(c.x() - 3, c.y() - 1), QPointF(c.x() + 3, c.y() - 1));
+        p.drawLine(QPointF(c.x() - 3, c.y() + 2), QPointF(c.x() + 1.5, c.y() + 2));
+        break;
+    }
+    case ShotIcon::Translate: {
+        // 左侧字母 A + 右侧三行文字，表示语言互译
+        p.drawLine(QPointF(c.x() - 6, c.y() + 5), QPointF(c.x() - 3.5, c.y() - 5));
+        p.drawLine(QPointF(c.x() - 3.5, c.y() - 5), QPointF(c.x() - 1, c.y() + 5));
+        p.drawLine(QPointF(c.x() - 5.2, c.y() + 1.2), QPointF(c.x() - 1.8, c.y() + 1.2));
+        p.drawLine(QPointF(c.x() + 2, c.y() - 4.5), QPointF(c.x() + 6, c.y() - 4.5));
+        p.drawLine(QPointF(c.x() + 2, c.y()), QPointF(c.x() + 6, c.y()));
+        p.drawLine(QPointF(c.x() + 3.5, c.y() + 4.5), QPointF(c.x() + 6, c.y() + 4.5));
+        break;
+    }
     case ShotIcon::Pin: {
         p.save();
         p.translate(c);
         p.rotate(-35);
         QPolygonF head;
-        head << QPointF(-6, -7) << QPointF(6, -7) << QPointF(4, -1)
-             << QPointF(1.5, 1) << QPointF(-1.5, 1) << QPointF(-4, -1);
+        head << QPointF(-5.5, -6.5) << QPointF(5.5, -6.5) << QPointF(3.6, -1)
+             << QPointF(1.4, 1) << QPointF(-1.4, 1) << QPointF(-3.6, -1);
         p.drawPolygon(head);
-        p.drawLine(QPointF(0, 1), QPointF(0, 9));
-        p.drawLine(QPointF(-3, 9), QPointF(3, 9));
+        p.drawLine(QPointF(0, 1), QPointF(0, 8));
+        p.drawLine(QPointF(-2.6, 8), QPointF(2.6, 8));
         p.restore();
         break;
     }
     case ShotIcon::Cancel:
-        p.drawLine(QPointF(c.x() - 6, c.y() - 6), QPointF(c.x() + 6, c.y() + 6));
-        p.drawLine(QPointF(c.x() + 6, c.y() - 6), QPointF(c.x() - 6, c.y() + 6));
+        p.drawLine(QPointF(c.x() - 7, c.y() - 7), QPointF(c.x() + 7, c.y() + 7));
+        p.drawLine(QPointF(c.x() + 7, c.y() - 7), QPointF(c.x() - 7, c.y() + 7));
         break;
     case ShotIcon::Done: {
         QPainterPath check;
-        check.moveTo(c.x() - 7, c.y());
-        check.lineTo(c.x() - 2, c.y() + 5);
-        check.lineTo(c.x() + 8, c.y() - 6);
+        check.moveTo(c.x() - 6.5, c.y());
+        check.lineTo(c.x() - 1.5, c.y() + 4.5);
+        check.lineTo(c.x() + 7, c.y() - 5.5);
         p.setPen(QPen(color, 2.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
         p.drawPath(check);
         break;
@@ -485,9 +647,10 @@ private:
 
 } // namespace
 
-ScreenshotOverlay::ScreenshotOverlay(QWidget *parent)
+ScreenshotOverlay::ScreenshotOverlay(StateStore *store, QWidget *parent)
     : QWidget(parent)
 {
+    store_ = store;
     setWindowFlags(Qt::Window | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint);
     setAttribute(Qt::WA_DeleteOnClose);
     setAttribute(Qt::WA_OpaquePaintEvent);
@@ -590,6 +753,14 @@ void ScreenshotOverlay::buildToolbars()
     addTool(Tool::Text, ShotIcon::Text, tr("点击输入文字 (T)"));
     addSeparator(mainLayout, toolbar_);
 
+    QAbstractButton *longShotButton = addButton(mainLayout, toolbar_, ShotIcon::LongShot,
+        tr("长截图：滚动窗口自动拼接"), ShotButtonRole::Normal);
+    QAbstractButton *ocrButton = addButton(mainLayout, toolbar_, ShotIcon::Ocr,
+        tr("文字识别：识别选区内文字"), ShotButtonRole::Normal);
+    QAbstractButton *translateButton = addButton(mainLayout, toolbar_, ShotIcon::Translate,
+        tr("翻译：识别并翻译选区文字"), ShotButtonRole::Normal);
+    addSeparator(mainLayout, toolbar_);
+
     undoButton_ = addButton(mainLayout, toolbar_, ShotIcon::Undo,
                             tr("撤销 (Ctrl+Z)"), ShotButtonRole::Normal);
     redoButton_ = addButton(mainLayout, toolbar_, ShotIcon::Redo,
@@ -610,6 +781,10 @@ void ScreenshotOverlay::buildToolbars()
     });
     connect(undoButton_, &QAbstractButton::clicked, this, &ScreenshotOverlay::undo);
     connect(redoButton_, &QAbstractButton::clicked, this, &ScreenshotOverlay::redo);
+    connect(longShotButton, &QAbstractButton::clicked, this, &ScreenshotOverlay::startLongShot);
+    connect(ocrButton, &QAbstractButton::clicked, this, &ScreenshotOverlay::startOcr);
+    connect(translateButton, &QAbstractButton::clicked, this,
+            &ScreenshotOverlay::startOcrAndTranslate);
     connect(saveButton, &QAbstractButton::clicked, this, &ScreenshotOverlay::saveCapture);
     connect(pinButton, &QAbstractButton::clicked, this, &ScreenshotOverlay::pinCapture);
     connect(cancelButton, &QAbstractButton::clicked, this, &QWidget::close);
@@ -1132,6 +1307,11 @@ void ScreenshotOverlay::editTextAnnotation(int index)
 
 QImage ScreenshotOverlay::renderedImage() const
 {
+    return selectionImage(true);
+}
+
+QImage ScreenshotOverlay::selectionImage(bool withAnnotations) const
+{
     if (!hasSelection() || desktop_.isNull()) return QImage();
     const QRect outputSelection = selection_.intersected(
         QRect(0, 0, virtualGeometry_.width(), virtualGeometry_.height()));
@@ -1155,7 +1335,10 @@ QImage ScreenshotOverlay::renderedImage() const
                        desktop_.height() / pixelScale_), desktop_);
     p.save();
     p.setClipRect(QRectF(outputSelection), Qt::IntersectClip);
-    for (const Annotation &annotation : annotations_) drawAnnotation(p, annotation);
+    if (withAnnotations) {
+        for (const Annotation &annotation : annotations_)
+            drawAnnotation(p, annotation);
+    }
     p.restore();
     return result;
 }
@@ -1701,6 +1884,13 @@ bool ScreenshotOverlay::eventFilter(QObject *watched, QEvent *event)
             return false;
         }
     }
+    // 长截图期间蒙层已隐藏，Esc 交给控制条处理
+    if (longShotBar_ && watched == longShotBar_ && event->type() == QEvent::KeyPress) {
+        if (static_cast<QKeyEvent *>(event)->key() == Qt::Key_Escape) {
+            cancelLongShot();
+            return true;
+        }
+    }
     return QWidget::eventFilter(watched, event);
 }
 
@@ -1764,4 +1954,548 @@ void ScreenshotOverlay::pinCapture()
     pin->raise();
     pin->activateWindow();
     close();
+}
+
+// ---------------------------------------------------------------------
+//  长截图与文字识别
+// ---------------------------------------------------------------------
+
+namespace {
+
+constexpr int kLongShotMaxHeight = 20000;   // 拼接高度上限，避免内存失控
+
+// 每行平均灰度：行投影特征，对水平方向的抗锯齿与轻微缩放不敏感
+QVector<double> rowMeansOf(const QImage &gray)
+{
+    const int width = gray.width();
+    const int height = gray.height();
+    QVector<double> means(height, 0.0);
+    const int colStep = qMax(1, width / 64);
+    int samples = 0;
+    for (int x = 0; x < width; x += colStep) ++samples;
+    if (samples <= 0) return means;
+    for (int y = 0; y < height; ++y) {
+        const uchar *row = gray.constScanLine(y);
+        double sum = 0.0;
+        for (int x = 0; x < width; x += colStep) sum += row[x];
+        means[y] = sum / samples;
+    }
+    return means;
+}
+
+// 模板放在 frame 第 y0 行时与原图的平均绝对差
+double templateDiffAt(const QImage &grayFrame, const QImage &grayTemplate, int y0)
+{
+    const int height = grayTemplate.height();
+    const int width = grayTemplate.width();
+    if (y0 < 0 || y0 + height > grayFrame.height()) return 1e9;
+
+    const int rowStep = qMax(1, height / 80);
+    const int colStep = qMax(1, width / 48);
+    double sum = 0.0;
+    int count = 0;
+    for (int i = 0; i < height; i += rowStep) {
+        const uchar *rowTemplate = grayTemplate.constScanLine(i);
+        const uchar *rowFrame = grayFrame.constScanLine(y0 + i);
+        for (int x = 0; x < width; x += colStep) {
+            sum += qAbs(int(rowTemplate[x]) - int(rowFrame[x]));
+            ++count;
+        }
+    }
+    return count > 0 ? sum / count : 1e9;
+}
+
+// 行投影代价：整体亮度起伏是否吻合（0 最好）
+double meanProfileCost(const QVector<double> &tplMeans,
+                       const QVector<double> &frameMeans, int y0)
+{
+    const int count = tplMeans.size();
+    if (count <= 0 || y0 < 0 || y0 + count > frameMeans.size()) return 1.0;
+    double sum = 0.0;
+    for (int i = 0; i < count; ++i) sum += qAbs(tplMeans[i] - frameMeans[y0 + i]);
+    return qMin(1.0, (sum / count) / 255.0);
+}
+
+// 行间梯度代价：只比较相邻行的亮度变化，抗整体明暗的微小漂移
+double gradientProfileCost(const QVector<double> &tplMeans,
+                           const QVector<double> &frameMeans, int y0)
+{
+    const int count = tplMeans.size();
+    if (count < 2 || y0 < 0 || y0 + count > frameMeans.size()) return 1.0;
+    double sum = 0.0;
+    for (int i = 0; i + 1 < count; ++i) {
+        const double tplStep = tplMeans[i + 1] - tplMeans[i];
+        const double frameStep = frameMeans[y0 + i + 1] - frameMeans[y0 + i];
+        sum += qAbs(tplStep - frameStep);
+    }
+    return qMin(1.0, (sum / (count - 1)) / 48.0);
+}
+
+// 多指标融合：像素差 + 行投影 + 行梯度加权，单一指标失手时其它指标兜底
+double fusedMatchCost(const QImage &grayFrame, const QImage &grayTemplate,
+                      const QVector<double> &tplMeans,
+                      const QVector<double> &frameMeans, int y0)
+{
+    const double sad = templateDiffAt(grayFrame, grayTemplate, y0);
+    if (sad > 1e8) return 1e9;   // 越界
+    const double profile = meanProfileCost(tplMeans, frameMeans, y0);
+    const double gradient = gradientProfileCost(tplMeans, frameMeans, y0);
+    return 0.45 * (sad / 255.0) + 0.35 * profile + 0.20 * gradient;
+}
+
+// 在 frame 中查找模板（已拼接图的底部条带）的起始行；找不到返回 -1。
+// 以已拼接长图为绝对锚点：只追加模板之后的新内容，避免误差累积。
+int findTemplateY(const QImage &grayTemplate, const QImage &grayFrame)
+{
+    if (grayTemplate.isNull() || grayFrame.isNull()) return -1;
+    if (grayTemplate.width() != grayFrame.width()) return -1;
+    if (grayTemplate.height() < 40 || grayFrame.height() < grayTemplate.height()) return -1;
+
+    // 模板过于平坦（纯色 / 空白）时无法可靠定位，宁愿这一帧不拼
+    const QVector<double> tplMeans = rowMeansOf(grayTemplate);
+    if (tplMeans.size() < 2) return -1;
+    double mean = 0.0;
+    for (double value : tplMeans) mean += value;
+    mean /= tplMeans.size();
+    double variance = 0.0;
+    for (double value : tplMeans) variance += (value - mean) * (value - mean);
+    variance /= tplMeans.size();
+    if (variance < 3.0) return -1;
+
+    const int width = grayTemplate.width();
+    // 模板本身不高时不能缩放得太狠：缩放后行数太少会丢失区分度，导致误配
+    int sampleWidth = qMin(160, width);
+    const int minSmallRows = 40;
+    if (grayTemplate.height() > 0) {
+        const int needed = qCeil(qreal(minSmallRows) * width / grayTemplate.height());
+        if (needed > sampleWidth) sampleWidth = qMin(width, needed);
+    }
+    const qreal scale = qreal(sampleWidth) / width;
+    const int smallTH = qMax(1, qRound(grayTemplate.height() * scale));
+    const int smallFH = qMax(1, qRound(grayFrame.height() * scale));
+    const QImage smallTemplate = grayTemplate.scaled(sampleWidth, smallTH, Qt::IgnoreAspectRatio,
+                                                     Qt::SmoothTransformation);
+    const QImage smallFrame = grayFrame.scaled(sampleWidth, smallFH, Qt::IgnoreAspectRatio,
+                                               Qt::SmoothTransformation);
+    if (smallTH > smallFH) return -1;
+
+    const int maxY = smallFH - smallTH;
+    const int stepX = qMax(1, sampleWidth / 40);
+    const int rowStep = qMax(1, smallTH / 60);
+
+    // 粗搜：缩放图上逐位置求像素差，同时保留全部代价用于置信度判断
+    QVector<double> coarseCosts(maxY + 1, 1e9);
+    double bestCoarse = 1e9;
+    int bestSmallY = -1;
+    for (int y0 = maxY; y0 >= 0; --y0) {
+        double sum = 0.0;
+        int count = 0;
+        for (int i = 0; i < smallTH; i += rowStep) {
+            const uchar *rowTemplate = smallTemplate.constScanLine(i);
+            const uchar *rowFrame = smallFrame.constScanLine(y0 + i);
+            for (int x = 0; x < sampleWidth; x += stepX) {
+                sum += qAbs(int(rowTemplate[x]) - int(rowFrame[x]));
+                ++count;
+            }
+        }
+        if (count == 0) continue;
+        const double cost = sum / count;
+        coarseCosts[y0] = cost;
+        if (cost < bestCoarse - 0.2) {
+            bestCoarse = cost;
+            bestSmallY = y0;
+        }
+    }
+    if (bestSmallY < 0 || bestCoarse > 16.0) return -1;
+
+    // 置信度：最优位置必须明显优于其它位置，否则说明画面重复、判断不可靠
+    double secondCoarse = 1e9;
+    for (int y0 = 0; y0 <= maxY; ++y0) {
+        if (qAbs(y0 - bestSmallY) <= 2) continue;
+        if (coarseCosts[y0] < secondCoarse) secondCoarse = coarseCosts[y0];
+    }
+    if (secondCoarse < 1e9) {
+        const double peakRatio = secondCoarse / qMax(0.5, bestCoarse);
+        if (peakRatio < 1.25) return -1;
+    }
+
+    const qreal scaleY = qreal(smallFH) / grayFrame.height();
+    const int guess = qRound(bestSmallY / (scaleY > 0 ? scaleY : 1.0));
+    const int radius = qMax(4, qRound(2.0 / (scaleY > 0 ? scaleY : 1.0)));
+    const QVector<double> frameMeans = rowMeansOf(grayFrame);
+
+    int bestY = -1;
+    double bestExact = 1e9;
+    const int upper = grayFrame.height() - grayTemplate.height();
+    for (int y0 = qMax(0, guess - radius); y0 <= qMin(upper, guess + radius); ++y0) {
+        const double cost = fusedMatchCost(grayFrame, grayTemplate, tplMeans, frameMeans, y0);
+        // 并列时保留更靠下的位置：重叠更多、追加更少，绝不重复拼接
+        if (cost <= bestExact) {
+            bestExact = cost;
+            bestY = y0;
+        }
+    }
+    if (bestY < 0 || bestExact > 0.24) return -1;
+    return bestY;
+}
+
+// 轻量变化检测：只比较缩放后的灰度图，画面没动时直接跳过昂贵匹配
+bool framesDiffer(const QImage &a, const QImage &b)
+{
+    if (a.isNull() || b.isNull() || a.size() != b.size()) return true;
+    const int width = qMax(1, a.width() / 8);
+    const int height = qMax(1, a.height() / 8);
+    const QImage smallA = a.scaled(width, height, Qt::IgnoreAspectRatio, Qt::FastTransformation)
+                              .convertToFormat(QImage::Format_Grayscale8);
+    const QImage smallB = b.scaled(width, height, Qt::IgnoreAspectRatio, Qt::FastTransformation)
+                              .convertToFormat(QImage::Format_Grayscale8);
+    if (smallA.isNull() || smallB.isNull()) return true;
+
+    double sum = 0.0;
+    int count = 0;
+    for (int y = 0; y < height; ++y) {
+        const uchar *rowA = smallA.constScanLine(y);
+        const uchar *rowB = smallB.constScanLine(y);
+        for (int x = 0; x < width; ++x) {
+            sum += qAbs(int(rowA[x]) - int(rowB[x]));
+            ++count;
+        }
+    }
+    return count > 0 && (sum / count) > 0.8;
+}
+
+} // namespace
+
+QImage ScreenshotOverlay::grabRegion(const QRect &globalLogical) const
+{
+    if (globalLogical.isEmpty()) return QImage();
+    QImage result(qMax(1, qRound(globalLogical.width() * pixelScale_)),
+                  qMax(1, qRound(globalLogical.height() * pixelScale_)),
+                  QImage::Format_ARGB32_Premultiplied);
+    result.fill(Qt::black);
+
+    QPainter painter(&result);
+    painter.setRenderHint(QPainter::SmoothPixmapTransform);
+    for (QScreen *screen : QGuiApplication::screens()) {
+        if (!screen) continue;
+        const QRect geometry = screen->geometry();
+        const QRect inter = geometry.intersected(globalLogical);
+        if (inter.isEmpty()) continue;
+        const QPixmap pixmap = screen->grabWindow(0);
+        if (pixmap.isNull()) continue;
+        const QImage image = pixmap.toImage();
+        const qreal ratio = image.devicePixelRatio() > 0 ? image.devicePixelRatio() : 1.0;
+        const QRectF target((inter.left() - globalLogical.left()) * pixelScale_,
+                            (inter.top() - globalLogical.top()) * pixelScale_,
+                            inter.width() * pixelScale_,
+                            inter.height() * pixelScale_);
+        const QRectF source((inter.left() - geometry.left()) * ratio,
+                            (inter.top() - geometry.top()) * ratio,
+                            inter.width() * ratio,
+                            inter.height() * ratio);
+        painter.drawImage(target, image, source);
+    }
+    return result;
+}
+
+void ScreenshotOverlay::buildLongShotBar()
+{
+    if (longShotBar_) return;
+
+    longShotBar_ = new QWidget(nullptr,
+        Qt::Tool | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint);
+    longShotBar_->setAttribute(Qt::WA_StyledBackground, true);
+    longShotBar_->setStyleSheet(QStringLiteral(
+        "QWidget{background:#FCFDFF;border:1px solid #D8DEE8;border-radius:9px;}"
+        "QLabel{font-size:13px;color:#33405A;border:none;}"
+        "QPushButton{background:#FFFFFF;border:1px solid #DCE2EC;border-radius:7px;"
+        "padding:4px 14px;color:#33405A;font-size:13px;}"
+        "QPushButton:hover{border-color:#BFC9DA;}"));
+    longShotBar_->setFocusPolicy(Qt::StrongFocus);
+    longShotBar_->installEventFilter(this);
+
+    auto *layout = new QHBoxLayout(longShotBar_);
+    layout->setContentsMargins(14, 8, 12, 8);
+    layout->setSpacing(10);
+
+    longShotStatus_ = new QLabel(tr("滚动截图中：请用滚轮上下滚动窗口"), longShotBar_);
+    layout->addWidget(longShotStatus_);
+
+    auto *doneBtn = new QPushButton(tr("完成"), longShotBar_);
+    doneBtn->setCursor(Qt::PointingHandCursor);
+    auto *cancelBtn = new QPushButton(tr("取消"), longShotBar_);
+    cancelBtn->setCursor(Qt::PointingHandCursor);
+    layout->addWidget(doneBtn);
+    layout->addWidget(cancelBtn);
+
+    connect(doneBtn, &QPushButton::clicked, this, &ScreenshotOverlay::finishLongShot);
+    connect(cancelBtn, &QPushButton::clicked, this, &ScreenshotOverlay::cancelLongShot);
+
+    longShotBar_->adjustSize();
+    const QSize barSize = longShotBar_->sizeHint();
+
+    QScreen *screen = QGuiApplication::screenAt(longShotGlobal_.center());
+    if (!screen) screen = QGuiApplication::primaryScreen();
+    const QRect avail = screen ? screen->availableGeometry() : QRect(0, 0, 1280, 800);
+
+    int x = longShotGlobal_.center().x() - barSize.width() / 2;
+    x = qBound(avail.left() + 8, x, qMax(avail.left() + 8, avail.right() - barSize.width() - 8));
+    int y = longShotGlobal_.bottom() + 14;
+    if (y + barSize.height() > avail.bottom())
+        y = longShotGlobal_.top() - barSize.height() - 14;
+    y = qBound(avail.top() + 8, y,
+               qMax(avail.top() + 8, avail.bottom() - barSize.height() - 8));
+    longShotBar_->move(x, y);
+}
+
+void ScreenshotOverlay::updateLongShotPreview()
+{
+    if (!longShotPreview_) return;
+    auto *preview = static_cast<LongShotPreviewWindow *>(longShotPreview_);
+    preview->setPreview(longShotImage_);
+
+    const QSize size = preview->size();
+    QScreen *screen = QGuiApplication::screenAt(longShotGlobal_.center());
+    if (!screen) screen = QGuiApplication::primaryScreen();
+    const QRect avail = screen ? screen->availableGeometry() : QRect(0, 0, 1280, 800);
+
+    // 优先放在选区右侧，空间不足时放左侧
+    int x = longShotGlobal_.right() + 16;
+    if (x + size.width() > avail.right() - 8)
+        x = longShotGlobal_.left() - size.width() - 16;
+    x = qBound(avail.left() + 8, x,
+               qMax(avail.left() + 8, avail.right() - size.width() - 8));
+
+    int y = longShotGlobal_.top();
+    y = qBound(avail.top() + 8, y,
+               qMax(avail.top() + 8, avail.bottom() - size.height() - 8));
+
+    const QRect previewRect(x, y, size.width(), size.height());
+    if (previewRect.intersects(longShotGlobal_)) {
+        // 选区几乎占满屏幕时无处安放：隐藏，避免被拍进长图
+        preview->hide();
+        return;
+    }
+    preview->move(x, y);
+    preview->show();
+    preview->raise();
+}
+
+void ScreenshotOverlay::startLongShot()
+{
+    if (longShotActive_ || !hasSelection()) return;
+    commitTextEditor();
+
+    longShotGlobal_ = selection_.translated(virtualGeometry_.topLeft());
+    // 首帧取打开截图时抓到的原始画面（不含蒙层与标注）
+    longShotImage_ = selectionImage(false);
+    if (longShotImage_.isNull()) return;
+    longShotLast_ = longShotImage_;
+
+    longShotActive_ = true;
+    hide();                    // 隐藏蒙层，后续抓帧才能拿到真实画面
+
+    // 蒙层隐藏后单独显示取景框，让用户仍能看见正在截取的范围
+    longShotFrame_ = new LongShotFrameWindow(longShotGlobal_);
+    longShotFrame_->show();
+    longShotFrame_->raise();
+
+    buildLongShotBar();
+    longShotBar_->show();
+    longShotBar_->raise();
+    longShotBar_->activateWindow();
+    longShotBar_->setFocus();
+
+    // 右侧实时预览：显示已拼接的长图整体
+    longShotPreview_ = new LongShotPreviewWindow();
+    updateLongShotPreview();
+    longShotBar_->raise();
+
+    longShotTimer_ = new QTimer(this);
+    connect(longShotTimer_, &QTimer::timeout, this, &ScreenshotOverlay::appendLongShotFrame);
+    longShotTimer_->start(80);
+}
+
+void ScreenshotOverlay::appendLongShotFrame()
+{
+    if (!longShotActive_) return;
+
+    // 控制条若与选区重叠会被拍进画面，抓帧前临时隐藏
+    bool hidBar = false;
+    if (longShotBar_ && longShotBar_->isVisible()
+        && longShotBar_->frameGeometry().intersects(longShotGlobal_)) {
+        longShotBar_->hide();
+        hidBar = true;
+    }
+    const QImage frame = grabRegion(longShotGlobal_);
+    if (hidBar) longShotBar_->show();
+    if (frame.isNull() || longShotImage_.isNull()) return;
+    if (frame.width() != longShotImage_.width()) return;   // 缩放变化，放弃该帧
+
+    // 画面未变化（用户还没滚动）时直接跳过，不做昂贵匹配
+    if (!longShotLast_.isNull() && longShotLast_.size() == frame.size()
+        && !framesDiffer(longShotLast_, frame)) {
+        return;
+    }
+
+    // 以已拼接图为绝对锚点定位。滚动越快，单帧位移越大，越需要更小的模板
+    // 来覆盖更大的位移：依次尝试 45% / 30% / 20% 高度的底部条带。
+    // 全部失败就放弃这一帧——宁可缺一小段，也绝不错位。
+    const QImage grayFrame = frame.convertToFormat(QImage::Format_Grayscale8);
+    int matchedY = -1;
+    int templateHeight = 0;
+    for (int percent : {45, 30, 20}) {
+        const int height = qMin(longShotImage_.height(),
+                                qRound(frame.height() * percent / 100.0));
+        if (height < 60) continue;
+        const QImage grayTemplate =
+            longShotImage_.copy(0, longShotImage_.height() - height,
+                                longShotImage_.width(), height)
+                .convertToFormat(QImage::Format_Grayscale8);
+        const int y0 = findTemplateY(grayTemplate, grayFrame);
+        if (y0 >= 0) {
+            // 模板顶到帧顶：真实滚动量可能超出该模板的可测上限，
+            // 结果会被钳制成「帧高 - 模板高」，换更小的模板继续尝试
+            if (y0 <= 2 && percent > 20) continue;
+            matchedY = y0;
+            templateHeight = height;
+            break;
+        }
+    }
+
+    longShotLast_ = frame;
+    if (matchedY < 0) return;
+
+    const int newTop = matchedY + templateHeight;
+    if (newTop >= frame.height()) return;   // 画面没有新内容
+    int addRows = frame.height() - newTop;
+
+    addRows = qMin(addRows, frame.height());
+    if (longShotImage_.height() + addRows > kLongShotMaxHeight) {
+        finishLongShot();
+        return;
+    }
+
+    QImage merged(longShotImage_.width(),
+                  longShotImage_.height() + addRows,
+                  QImage::Format_ARGB32_Premultiplied);
+    merged.fill(Qt::black);
+    QPainter painter(&merged);
+    painter.drawImage(0, 0, longShotImage_);
+    painter.drawImage(0, longShotImage_.height(), frame,
+                      0, frame.height() - addRows, merged.width(), addRows);
+    painter.end();
+    longShotImage_ = merged;
+    updateLongShotPreview();
+
+    if (longShotStatus_) {
+        longShotStatus_->setText(tr("已拼接 %1 像素，滚动到底后点「完成」")
+                                     .arg(longShotImage_.height()));
+    }
+}
+
+void ScreenshotOverlay::finishLongShot()
+{
+    if (!longShotActive_) return;
+    longShotActive_ = false;
+
+    if (longShotTimer_) {
+        longShotTimer_->stop();
+        longShotTimer_->deleteLater();
+        longShotTimer_ = nullptr;
+    }
+    if (longShotBar_) {
+        longShotBar_->removeEventFilter(this);
+        longShotBar_->hide();
+        longShotBar_->deleteLater();
+        longShotBar_ = nullptr;
+    }
+    if (longShotFrame_) {
+        longShotFrame_->hide();
+        longShotFrame_->deleteLater();
+        longShotFrame_ = nullptr;
+    }
+    if (longShotPreview_) {
+        longShotPreview_->hide();
+        longShotPreview_->deleteLater();
+        longShotPreview_ = nullptr;
+    }
+    longShotStatus_ = nullptr;
+    longShotLast_ = QImage();
+
+    const QImage result = longShotImage_;
+    longShotImage_ = QImage();
+    if (!result.isNull() && !capturedEmitted_) {
+        capturedEmitted_ = true;
+        emit captured(result);
+    }
+    close();
+}
+
+void ScreenshotOverlay::cancelLongShot()
+{
+    if (!longShotActive_) return;
+    longShotActive_ = false;
+
+    if (longShotTimer_) {
+        longShotTimer_->stop();
+        longShotTimer_->deleteLater();
+        longShotTimer_ = nullptr;
+    }
+    if (longShotBar_) {
+        longShotBar_->removeEventFilter(this);
+        longShotBar_->hide();
+        longShotBar_->deleteLater();
+        longShotBar_ = nullptr;
+    }
+    if (longShotFrame_) {
+        longShotFrame_->hide();
+        longShotFrame_->deleteLater();
+        longShotFrame_ = nullptr;
+    }
+    if (longShotPreview_) {
+        longShotPreview_->hide();
+        longShotPreview_->deleteLater();
+        longShotPreview_ = nullptr;
+    }
+    longShotStatus_ = nullptr;
+    longShotImage_ = QImage();
+    longShotLast_ = QImage();
+    close();
+}
+
+void ScreenshotOverlay::startOcrAndTranslate()
+{
+    if (!hasSelection()) return;
+    commitTextEditor();
+
+    // 与识别一致：用不含标注的原图，避免箭头、马赛克干扰
+    const QImage image = selectionImage(false);
+    if (image.isNull()) return;
+
+    if (!textTools_) {
+        textTools_ = new TextToolsWindow(store_);
+        textTools_->setAttribute(Qt::WA_DeleteOnClose);
+        connect(textTools_, &QObject::destroyed, this, [this]{ textTools_ = nullptr; });
+    }
+    textTools_->beginOcrAndTranslate(image, store_ ? store_->state.ocrLanguage : 0);
+    textTools_->showNear(selection_.translated(virtualGeometry_.topLeft()));
+}
+
+void ScreenshotOverlay::startOcr()
+{
+    if (!hasSelection()) return;
+    commitTextEditor();
+
+    // 用不含标注的原图识别，避免箭头、马赛克干扰识别结果
+    const QImage image = selectionImage(false);
+    if (image.isNull()) return;
+
+    if (!textTools_) {
+        textTools_ = new TextToolsWindow(store_);
+        textTools_->setAttribute(Qt::WA_DeleteOnClose);
+        connect(textTools_, &QObject::destroyed, this, [this]{ textTools_ = nullptr; });
+    }
+    textTools_->beginOcr(image, store_ ? store_->state.ocrLanguage : 0);
+    textTools_->showNear(selection_.translated(virtualGeometry_.topLeft()));
 }

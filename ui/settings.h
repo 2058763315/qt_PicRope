@@ -70,6 +70,7 @@ private:
     QVBoxLayout *addSectionCard(QVBoxLayout *root);   // 设置分区：带底色圆角容器，内部统一行距
     QWidget *buildNav();                              // 左侧分区导航
     void buildShortcuts(QVBoxLayout *root);
+    void buildTextTools(QVBoxLayout *root);   // 文字识别与翻译
     void applyHotkeyPlaceholder(QKeySequenceEdit *edit); // 为指定编辑器显示独立的居中等待提示
     void applyLimitChange(bool images);   // 保存上限；低于当前数量时询问是否立即清理
     void buildAppearance(QVBoxLayout *root);
@@ -109,8 +110,8 @@ private:
     QCheckBox *hangCheck_ = nullptr;     // 新图片自动上绳
     QCheckBox *cleanCheck_ = nullptr;    // 自动清理
     QWidget *limitBox_ = nullptr;        // 上限设置容器（勾选自动清理后显示）
-    QSpinBox *imageLimitSpin_ = nullptr; // 图片上限（挂绳 + 篮子合计）
-    QSpinBox *textLimitSpin_ = nullptr;  // 文字笔记上限
+    QLineEdit *imageLimitEdit_ = nullptr; // 图片上限（挂绳 + 篮子合计）
+    QLineEdit *textLimitEdit_ = nullptr;  // 文字笔记上限
     bool limitPrompting_ = false;        // 上限确认弹窗进行中，防止重复弹出
     QButtonGroup *sizeGroup_ = nullptr;    // 卡片尺寸（分段选择）
     QButtonGroup *opacityGroup_ = nullptr; // 挂绳不透明度
@@ -123,6 +124,11 @@ private:
     QKeySequenceEdit *captureHotkeyEdit_ = nullptr; // 区域截图热键
     QLineEdit *captureHotkeyLine_ = nullptr;        // 截图热键编辑器内部的输入框
     QLabel *captureHotkeyHint_ = nullptr;           // 截图热键独立的等待提示层
+    QButtonGroup *ocrLangGroup_ = nullptr;          // 文字识别语言
+    QButtonGroup *translateGroup_ = nullptr;        // 翻译服务：百度 / 其他
+    QLineEdit *translateAppIdEdit_ = nullptr;
+    QLineEdit *translateKeyEdit_ = nullptr;
+    void updateTranslateFieldsEnabled();            // 「其他」时禁用 appid 与密钥
     QPushButton *checkBtn_ = nullptr;
     QProgressBar *progress_ = nullptr;
     QLabel *percent_ = nullptr;
