@@ -250,6 +250,54 @@ QRect topLevelWindowAt(QWindow *overlay)
                  qRound((r.bottom - r.top) / scale));
 }
 
+// ---- 全局逻辑矩形 → 该屏的物理像素矩形（录屏采集） ----
+QRect toPhysical(const QRect &globalLogical, const QString &screenName)
+{
+    QScreen *target = nullptr;
+    const auto list = QGuiApplication::screens();
+    for (QScreen *s : list) {
+        if (s->name().compare(screenName, Qt::CaseInsensitive) == 0) { target = s; break; }
+    }
+    if (!target) target = QGuiApplication::screenAt(globalLogical.center());
+    if (!target) target = QGuiApplication::primaryScreen();
+    if (!target) return globalLogical;
+
+    struct Ctx { QString name; RECT rect; bool found; } ctx{ target->name(), {}, false };
+    EnumDisplayMonitors(nullptr, nullptr, [](HMONITOR monitor, HDC, LPRECT, LPARAM lp) -> BOOL {
+        auto *ctx = reinterpret_cast<Ctx *>(lp);
+        MONITORINFOEXW info{};
+        info.cbSize = sizeof(info);
+        if (!GetMonitorInfoW(monitor, reinterpret_cast<MONITORINFO *>(&info))) return TRUE;
+        if (QString::fromWCharArray(info.szDevice).compare(ctx->name, Qt::CaseInsensitive) == 0) {
+            ctx->rect = info.rcMonitor;
+            ctx->found = true;
+            return FALSE;
+        }
+        return TRUE;
+    }, reinterpret_cast<LPARAM>(&ctx));
+
+    const QRect logical = target->geometry();
+    if (!ctx.found) {
+        const double scale = target->devicePixelRatio();
+        return QRect(qRound(globalLogical.x() * scale), qRound(globalLogical.y() * scale),
+                     qRound(globalLogical.width() * scale),
+                     qRound(globalLogical.height() * scale));
+    }
+
+    const int physicalWidth = int(ctx.rect.right - ctx.rect.left);
+    const int physicalHeight = int(ctx.rect.bottom - ctx.rect.top);
+    const double sx = logical.width() > 0
+        ? double(physicalWidth) / logical.width() : target->devicePixelRatio();
+    const double sy = logical.height() > 0
+        ? double(physicalHeight) / logical.height() : target->devicePixelRatio();
+    const QRect physical(
+        QPoint(ctx.rect.left + qRound((globalLogical.left() - logical.left()) * sx),
+               ctx.rect.top + qRound((globalLogical.top() - logical.top()) * sy)),
+        QSize(qRound(globalLogical.width() * sx), qRound(globalLogical.height() * sy)));
+    return physical.intersected(
+        QRect(ctx.rect.left, ctx.rect.top, physicalWidth, physicalHeight));
+}
+
 } // namespace Win32
 
 // =====================================================================
@@ -264,6 +312,7 @@ SystemEvents::~SystemEvents()
 {
     unregisterToggleHotkey();
     unregisterCaptureHotkey();
+    unregisterRecordHotkey();
     qApp->removeNativeEventFilter(this);
 }
 
@@ -276,6 +325,7 @@ bool SystemEvents::nativeEventFilter(const QByteArray &eventType, void *message,
         const int id = static_cast<int>(msg->wParam);
         if (id == toggleId_) { emit toggleRequested(); return true; }
         if (id == captureId_) { emit captureRequested(); return true; }
+        if (id == recordId_) { emit recordRequested(); return true; }
     }
     return false;
 }
@@ -300,6 +350,17 @@ bool SystemEvents::registerCaptureHotkey(const QString &sequence)
 void SystemEvents::unregisterCaptureHotkey()
 {
     if (captureOk_) { UnregisterHotKey(nullptr, captureId_); captureOk_ = false; }
+}
+
+bool SystemEvents::registerRecordHotkey(const QString &sequence)
+{
+    unregisterRecordHotkey();
+    return registerHotkey(recordId_, sequence, recordOk_);
+}
+
+void SystemEvents::unregisterRecordHotkey()
+{
+    if (recordOk_) { UnregisterHotKey(nullptr, recordId_); recordOk_ = false; }
 }
 
 bool SystemEvents::registerHotkey(int id, const QString &sequence, bool &ok)

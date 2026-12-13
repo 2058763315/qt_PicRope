@@ -5,7 +5,7 @@ CONFIG += c++17
 # 应用名与产物
 TARGET = PicRope
 TEMPLATE = app
-VERSION = 1.1.8
+VERSION = 1.1.9
 
 DEFINES += QT_DEPRECATED_WARNINGS
 
@@ -21,12 +21,15 @@ SOURCES += \
     system/win32.cpp \
     system/clipboard.cpp \
     system/ocr.cpp \
+    system/screencapture.cpp \
+    system/audiocapture.cpp \
     core/state.cpp \
     core/image.cpp \
     core/gallery.cpp \
     core/texts.cpp \
     core/capture.cpp \
     core/translate.cpp \
+    core/recorder.cpp \
     core/updater.cpp \
     ui/themes.cpp \
     ui/card.cpp \
@@ -34,6 +37,7 @@ SOURCES += \
     ui/panels.cpp \
     ui/settings.cpp \
     ui/screenshot.cpp \
+    ui/record.cpp \
     ui/texttools.cpp \
     ui/viewer.cpp \
     ui/tray.cpp
@@ -43,12 +47,16 @@ HEADERS += \
     system/win32.h \
     system/clipboard.h \
     system/ocr.h \
+    system/comptr.h \
+    system/screencapture.h \
+    system/audiocapture.h \
     core/state.h \
     core/image.h \
     core/gallery.h \
     core/texts.h \
     core/capture.h \
     core/translate.h \
+    core/recorder.h \
     core/updater.h \
     ui/themes.h \
     ui/card.h \
@@ -56,6 +64,7 @@ HEADERS += \
     ui/panels.h \
     ui/settings.h \
     ui/screenshot.h \
+    ui/record.h \
     ui/texttools.h \
     ui/viewer.h \
     ui/tray.h
@@ -65,8 +74,9 @@ RESOURCES += resources.qrc
 # Windows：把 app.ico 编入 exe（资源管理器/快捷方式/安装包显示的图标）
 win32: RC_ICONS = app.ico
 
-# Windows 平台额外链接
-win32: LIBS += -luser32 -lgdi32 -lshell32 -lshcore -ldwmapi -lole32
+# Windows 平台额外链接（录屏：DXGI 桌面复制 + Media Foundation 编码）
+win32: LIBS += -luser32 -lgdi32 -lshell32 -lshcore -ldwmapi -lole32 \
+               -ld3d11 -ldxgi -lmfplat -lmfreadwrite -lmfuuid
 
 # 翻译文件
 TRANSLATIONS += translations/PicRope_en.ts

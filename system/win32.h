@@ -48,6 +48,10 @@ namespace Win32 {
     // 光标所在的顶层可见窗口，返回其全局逻辑矩形（排除 overlay 自身、桌面、
     // 最小化 / cloaked / 鼠标穿透窗口）。找不到返回空矩形。
     QRect topLevelWindowAt(QWindow *overlay);
+
+    // 全局逻辑矩形 → 虚拟桌面物理像素矩形（录屏采集用）。
+    // screenName 为该区域所在屏幕；按该屏的物理/逻辑比例换算，避免高 DPI 偏移。
+    QRect toPhysical(const QRect &globalLogical, const QString &screenName);
 }
 
 // =====================================================================
@@ -72,12 +76,18 @@ public:
     void unregisterCaptureHotkey();
     bool captureAvailable() const { return captureOk_; }
 
+    // 录屏热键（可在设置中自定义，默认 Ctrl+Alt+R）
+    bool registerRecordHotkey(const QString &sequence);
+    void unregisterRecordHotkey();
+    bool recordAvailable() const { return recordOk_; }
+
     // 最近一次 RegisterHotKey 失败时的 GetLastError（0 表示成功）
     unsigned lastError() const { return lastErr_; }
 
 signals:
     void toggleRequested();
     void captureRequested();
+    void recordRequested();
     void exitRequested();
 
 private:
@@ -85,7 +95,9 @@ private:
 
     int  toggleId_ = 1;
     int  captureId_ = 2;
+    int  recordId_ = 3;
     bool toggleOk_ = false;
     bool captureOk_ = false;
+    bool recordOk_ = false;
     unsigned lastErr_ = 0;
 };

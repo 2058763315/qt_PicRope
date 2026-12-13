@@ -20,6 +20,7 @@ struct TextItem {
 
 // 全部可持久化状态
 struct SavedState {
+    bool   shelfEnabled          = true;   // 挂绳悬挂图片：关闭后只不挂图，挂绳本身仍可唤醒
     bool   collectClipboard      = true;
     bool   collectTextClipboard  = true;
     bool   autoHang              = true;
@@ -37,6 +38,14 @@ struct SavedState {
     int    showDelayMs            = 300;   // 鼠标碰到顶边后多久展开挂绳（毫秒，0 立即）
     QString toggleHotkey          = QStringLiteral("Ctrl+Alt+T");  // 显示/收起挂绳的全局热键
     QString captureHotkey         = QStringLiteral("Ctrl+Alt+S");  // 区域截图的全局热键
+    QString recordHotkey          = QStringLiteral("Ctrl+Alt+R");  // 录屏的全局热键
+    int     recordFps             = 30;       // 录屏帧率上限：15 / 24 / 30 / 60
+    int     recordQuality         = 1;        // 录屏画质：0 标准 / 1 高清 / 2 超清
+    bool    recordCursor          = true;     // 录屏时绘制鼠标指针
+    bool    recordSystemAudio     = true;     // 录制系统声音（扬声器回环）
+    bool    recordMicEnabled      = true;     // 是否录制麦克风（设备由 recordMicDeviceId 指定）
+    QString recordMicDeviceId;                // 麦克风设备 ID（空 = 自动用系统默认）
+    QString recordFolder;                     // 录像保存目录（空 = data/Recordings）
     int    ocrLanguage            = 0;        // 文字识别语言：0 自动（跟随系统）/ 1 中文 / 2 英文
     QString translateProvider     = QStringLiteral("baidu");  // 翻译服务：baidu 百度 / other 其他（占位）
     QString translateAppId;                   // 百度翻译开放平台 appid

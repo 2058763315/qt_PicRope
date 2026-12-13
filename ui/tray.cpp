@@ -64,6 +64,7 @@ void TrayController::buildMenu()
 
     menu_->addAction(tr("图片篮子…"), this, &TrayController::basketRequested);
     menu_->addAction(tr("文字笔记…"), this, &TrayController::textsRequested);
+    actRecord_ = menu_->addAction(tr("开始录屏…"), this, &TrayController::recordRequested);
     menu_->addSeparator();
     // 勾选 = 已开启“鼠标移到屏幕顶部自动弹出挂绳”，与设置界面同一份状态并持久化
     actEdge_ = menu_->addAction(tr("自动弹出挂绳"));
@@ -100,6 +101,19 @@ void TrayController::buildMenu()
     refresh();
 }
 
+void TrayController::setRecording(bool recording)
+{
+    recording_ = recording;
+    if (!actRecord_) return;
+    actRecord_->setText(recording_ ? tr("停止录屏") : tr("开始录屏…"));
+}
+
+void TrayController::notify(const QString &title, const QString &message)
+{
+    if (!icon_) return;
+    icon_->showMessage(title, message, QSystemTrayIcon::Information, 4000);
+}
+
 void TrayController::refreshUiMode()
 {
     if (!menu_) return;
@@ -117,4 +131,7 @@ void TrayController::refresh()
     actText_->setChecked(store_->state.collectTextClipboard);
     actHang_->setChecked(store_->state.autoHang);
     actEdge_->setChecked(store_->state.edgePopup);   // 勾选 = 已开启自动弹出
+
+    // 挂绳不挂图时，「新图片自动上绳」不可用；挂绳本身的显示/收起与顶部弹出不受影响
+    if (actHang_) actHang_->setEnabled(store_->state.shelfEnabled);
 }

@@ -47,6 +47,7 @@ signals:
     void appearanceModeChanged(int mode);      // 界面明暗主题变更（已保存，立即应用）
     void themeSelected(const QString &id);
     void edgePopupChanged(bool enabled);   // 鼠标到屏幕顶部自动弹出挂绳
+    void shelfEnabledChanged(bool on);     // 挂绳悬挂图片总开关
     void collectClipboardChanged(bool on); // 剪贴板收集 · 图片
     void collectTextClipboardChanged(bool on); // 剪贴板收集 · 文字
     void autoHangChanged(bool on);         // 新图片自动上绳
@@ -56,6 +57,7 @@ signals:
     void showDelayChanged(int ms);         // 鼠标碰顶边后的显示延迟
     void toggleHotkeyChanged(const QString &seq);  // 显示/收起挂绳的全局热键
     void captureHotkeyChanged(const QString &seq); // 区域截图的全局热键
+    void recordHotkeyChanged(const QString &seq);  // 录屏的全局热键
     void cleanupRequested();                       // 自动清理：用户确认立即按上限裁剪
     void clearImagesRequested();                   // 清空挂绳与图片篮子的全部图片
     void clearTextsRequested();                    // 清空全部文字笔记
@@ -67,12 +69,16 @@ protected:
 
 private:
     void buildFeatures(QVBoxLayout *root);
+    void buildRecord(QVBoxLayout *root);      // 录屏：帧率 / 画质 / 指针 / 保存位置
+    void refreshRecordPathLabel();            // 按当前宽度对录像路径做中间省略
+    void rebuildMicDevices();                 // 枚举麦克风并在二级设置里列出（单选）
     QVBoxLayout *addSectionCard(QVBoxLayout *root);   // 设置分区：带底色圆角容器，内部统一行距
     QWidget *buildNav();                              // 左侧分区导航
     void buildShortcuts(QVBoxLayout *root);
     void buildTextTools(QVBoxLayout *root);   // 文字识别与翻译
     void applyHotkeyPlaceholder(QKeySequenceEdit *edit); // 为指定编辑器显示独立的居中等待提示
     void applyLimitChange(bool images);   // 保存上限；低于当前数量时询问是否立即清理
+    void updateShelfDependentRows();      // 挂绳关闭时禁用依赖项（顶部弹出 / 自动上绳）
     void buildAppearance(QVBoxLayout *root);
     void applyAccentColor(const QColor &color);    // 主题色：保存、同步行内面板并通知全局刷新
     void updateAccentFromSliders();                // 行内滑块实时调整主题色
@@ -103,6 +109,7 @@ private:
     QButtonGroup *navGroup_ = nullptr;       // 左侧分区导航按钮
     int standardRowHeight_ = 0;              // 各设置页共用的自然平铺选项行高
     QButtonGroup *themeGroup_ = nullptr;
+    QCheckBox *shelfCheck_ = nullptr;    // 挂绳悬挂图片（总开关）
     QCheckBox *edgeCheck_ = nullptr;
     QCheckBox *startCheck_ = nullptr;
     QCheckBox *clipCheck_ = nullptr;     // 剪贴板收集 · 图片
@@ -124,6 +131,14 @@ private:
     QKeySequenceEdit *captureHotkeyEdit_ = nullptr; // 区域截图热键
     QLineEdit *captureHotkeyLine_ = nullptr;        // 截图热键编辑器内部的输入框
     QLabel *captureHotkeyHint_ = nullptr;           // 截图热键独立的等待提示层
+    QKeySequenceEdit *recordHotkeyEdit_ = nullptr;  // 录屏热键
+    QLineEdit *recordHotkeyLine_ = nullptr;         // 录屏热键编辑器内部的输入框
+    QLabel *recordHotkeyHint_ = nullptr;            // 录屏热键独立的等待提示层
+    QLabel *recordPathLabel_ = nullptr;             // 录像保存目录（二级设置行）
+    QString recordPathFull_;                        // 未省略的完整路径
+    QWidget *micDeviceBox_ = nullptr;               // 麦克风设备列表（二级设置）
+    QVBoxLayout *micDeviceLayout_ = nullptr;
+    QButtonGroup *micDeviceGroup_ = nullptr;
     QButtonGroup *ocrLangGroup_ = nullptr;          // 文字识别语言
     QButtonGroup *translateGroup_ = nullptr;        // 翻译服务：百度 / 其他
     QLineEdit *translateAppIdEdit_ = nullptr;

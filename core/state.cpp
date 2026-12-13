@@ -83,6 +83,7 @@ TextItem textFromJson(const QJsonObject &o)
 QJsonObject toJson(const SavedState &s)
 {
     QJsonObject o;
+    o["ShelfEnabled"] = s.shelfEnabled;
     o["CollectClipboard"] = s.collectClipboard;
     o["CollectTextClipboard"] = s.collectTextClipboard;
     o["AutoHang"] = s.autoHang;
@@ -100,6 +101,14 @@ QJsonObject toJson(const SavedState &s)
     o["ShowDelayMs"] = s.showDelayMs;
     o["ToggleHotkey"] = s.toggleHotkey;
     o["CaptureHotkey"] = s.captureHotkey;
+    o["RecordHotkey"] = s.recordHotkey;
+    o["RecordFps"] = s.recordFps;
+    o["RecordQuality"] = s.recordQuality;
+    o["RecordCursor"] = s.recordCursor;
+    o["RecordSystemAudio"] = s.recordSystemAudio;
+    o["RecordMicEnabled"] = s.recordMicEnabled;
+    o["RecordMicDeviceId"] = s.recordMicDeviceId;
+    o["RecordFolder"] = s.recordFolder;
     o["OcrLanguage"] = s.ocrLanguage;
     o["TranslateProvider"] = s.translateProvider;
     o["TranslateAppId"] = s.translateAppId;
@@ -131,6 +140,7 @@ QJsonObject toJson(const SavedState &s)
 
 bool fromJson(const QJsonObject &o, SavedState &s)
 {
+    s.shelfEnabled = o["ShelfEnabled"].toBool(true);
     s.collectClipboard = o["CollectClipboard"].toBool();
     s.collectTextClipboard = o["CollectTextClipboard"].toBool();
     s.autoHang = o["AutoHang"].toBool(true);
@@ -153,6 +163,25 @@ bool fromJson(const QJsonObject &o, SavedState &s)
     s.captureHotkey = o["CaptureHotkey"].toString(QStringLiteral("Ctrl+Alt+S"));
     if (s.captureHotkey.trimmed().isEmpty())
         s.captureHotkey = QStringLiteral("Ctrl+Alt+S");
+    s.recordHotkey = o["RecordHotkey"].toString(QStringLiteral("Ctrl+Alt+R"));
+    if (s.recordHotkey.trimmed().isEmpty())
+        s.recordHotkey = QStringLiteral("Ctrl+Alt+R");
+    s.recordFps = 30;
+    {
+        const int fps = o["RecordFps"].toInt(30);
+        if (fps == 15 || fps == 24 || fps == 60) s.recordFps = fps;
+    }
+    s.recordQuality = qBound(0, o["RecordQuality"].toInt(1), 2);
+    s.recordCursor = o["RecordCursor"].toBool(true);
+    s.recordSystemAudio = o["RecordSystemAudio"].toBool(true);
+    s.recordMicEnabled = o["RecordMicEnabled"].toBool(true);
+    s.recordMicDeviceId = o["RecordMicDeviceId"].toString();
+    // 旧版本只有「是否录麦克风」开关：开启时按系统默认设备迁移
+    if (s.recordMicDeviceId.isEmpty() && o["RecordMicrophone"].toBool(false)) {
+        s.recordMicEnabled = true;
+        s.recordMicDeviceId = QStringLiteral("default");
+    }
+    s.recordFolder = o["RecordFolder"].toString();
     s.ocrLanguage = qBound(0, o["OcrLanguage"].toInt(0), 2);
     s.translateProvider = o["TranslateProvider"].toString(QStringLiteral("baidu"));
     if (s.translateProvider != QLatin1String("baidu")

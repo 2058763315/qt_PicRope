@@ -250,24 +250,76 @@ section{padding:88px 0;scroll-margin-top:var(--nav-h)}
 }
 html.dark .eyebrow{color:var(--c-brand-3)}
 
-/* ============ 功能卡片 ============ */
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+/* ============ 功能卡片（Bento 布局） ============ */
+.grid{display:grid;grid-template-columns:repeat(6,1fr);gap:16px;counter-reset:card}
 .card{
-  position:relative;padding:24px;border-radius:var(--radius);
-  background:var(--c-surface);border:1px solid var(--c-border);
-  box-shadow:var(--shadow-1);transition:transform .25s ease,border-color .25s,box-shadow .25s;
+  grid-column:span 2;position:relative;padding:26px 24px 24px;border-radius:16px;
+  background:linear-gradient(180deg,var(--c-surface) 55%,color-mix(in srgb,var(--c-surface) 88%,var(--c-bg-alt)));
+  border:1px solid var(--c-border);box-shadow:var(--shadow-1);overflow:hidden;
+  transition:transform .25s ease,border-color .25s,box-shadow .25s;
+}
+.card-lg{grid-column:span 3;display:flex;flex-direction:column}
+.card::before{
+  counter-increment:card;content:counter(card,decimal-leading-zero);
+  position:absolute;top:18px;right:20px;font-family:var(--font-mono);
+  font-size:11.5px;letter-spacing:.1em;color:var(--c-text-3);opacity:.6;
+}
+.card::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(360px 160px at 84% -30%,var(--c-brand-soft),transparent 72%);
+  opacity:0;transition:opacity .3s ease;
 }
 .card:hover{transform:translateY(-3px);border-color:color-mix(in srgb,var(--c-brand-3) 45%,var(--c-border));box-shadow:var(--shadow-2)}
+.card:hover::after{opacity:1}
+.card .icon,.card h3,.card p,.card-visual{position:relative;z-index:1}
 .card .icon{
-  width:40px;height:40px;border-radius:10px;display:grid;place-items:center;
-  background:var(--c-brand-soft);color:var(--c-brand-2);margin-bottom:14px;
+  width:42px;height:42px;border-radius:12px;display:grid;place-items:center;
+  background:var(--c-brand-soft);border:1px solid color-mix(in srgb,var(--c-brand-3) 22%,var(--c-border));
+  color:var(--c-brand-2);margin-bottom:16px;transition:border-color .25s,color .25s;
 }
 html.dark .card .icon{color:var(--c-brand-3)}
+.card:hover .icon{border-color:var(--c-brand-3);color:var(--c-brand-1)}
+html.dark .card:hover .icon{color:var(--c-brand-3)}
 .card .icon svg{width:21px;height:21px}
-.card h3{margin:0 0 6px;font-size:16.5px;font-weight:700}
-.card p{margin:0;font-size:14.5px;color:var(--c-text-2);line-height:1.7}
-@media (max-width:900px){.grid{grid-template-columns:repeat(2,1fr)}}
-@media (max-width:620px){.grid{grid-template-columns:1fr}}
+.card h3{margin:0 0 7px;font-size:17px;font-weight:700;letter-spacing:-.01em}
+.card-lg h3{font-size:18.5px}
+.card p{margin:0;font-size:14.5px;color:var(--c-text-2);line-height:1.72}
+.card-visual{margin-top:auto;padding-top:20px}
+
+/* 卡片内的录屏控制条缩略 */
+.mini-rec{
+  display:inline-flex;align-items:center;gap:8px;padding:7px 11px;border-radius:10px;
+  background:#161c26;color:#fff;font-size:12px;
+  border:1px solid rgba(255,255,255,.1);
+  box-shadow:0 14px 26px -18px rgba(0,0,0,.8);
+}
+.mini-rec .rec-sep{height:14px}
+.mini-rec .rec-time{font-size:12px}
+
+/* 卡片内的音频波形 */
+.mini-audio{display:flex;align-items:center;gap:12px;color:var(--c-brand-3)}
+.mini-audio .rec-ico{width:18px;height:18px;flex:0 0 auto;color:var(--c-brand-2)}
+html.dark .mini-audio .rec-ico{color:var(--c-brand-3)}
+.mini-wave{flex:1;display:flex;align-items:center;gap:3px;height:30px}
+.mini-wave i{flex:1;height:8px;border-radius:3px;background:currentColor;opacity:.6;animation:wavePulse 2.6s ease-in-out infinite}
+.mini-wave i:nth-child(3n){height:18px;opacity:.9}
+.mini-wave i:nth-child(4n){height:12px}
+.mini-wave i:nth-child(5n){height:24px;opacity:.75}
+.mini-wave i:nth-child(2n){animation-delay:.4s}
+.mini-wave i:nth-child(3n){animation-delay:.8s}
+.mini-wave i:nth-child(5n){animation-delay:1.2s}
+@keyframes wavePulse{0%,100%{transform:scaleY(.7)}50%{transform:scaleY(1.15)}}
+@media (prefers-reduced-motion:reduce){.mini-wave i{animation:none}}
+
+@media (max-width:1000px){
+  .grid{grid-template-columns:repeat(4,1fr)}
+  .card,.card-lg{grid-column:span 2}
+}
+@media (max-width:760px){
+  .grid{grid-template-columns:repeat(2,1fr)}
+  .card,.card-lg{grid-column:span 1}
+}
+@media (max-width:560px){.grid{grid-template-columns:1fr}}
 
 /* ============ 双栏展示 ============ */
 .showcase{display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:center}
@@ -498,3 +550,32 @@ html.dark .doc-side a.active{color:var(--c-brand-3)}
   .doc-side a{padding:5px 12px;border:1px solid var(--c-border);border-radius:999px}
   .doc-side .side-foot{display:none}
 }
+
+/* ============ 录屏演示 ============ */
+.rec-stage{
+  position:relative;padding:20px 16px 78px;border-radius:14px;
+  border:1px solid var(--c-border);background:var(--c-bg-alt);
+}
+.rec-screen{
+  position:relative;display:flex;flex-direction:column;gap:10px;
+  height:188px;padding:20px 18px;border-radius:10px;
+  border:2px solid var(--c-brand-3);background:var(--c-surface);overflow:hidden;
+}
+.rec-line{display:block;height:9px;width:58%;border-radius:5px;background:var(--c-border)}
+.rec-line.short{width:34%}
+.rec-block{display:block;margin-top:6px;width:46%;height:64px;border-radius:8px;border:1px solid var(--c-border);background:var(--c-bg)}
+.rec-bar{
+  position:absolute;left:50%;bottom:16px;transform:translateX(-50%);
+  display:flex;align-items:center;gap:9px;padding:8px 12px 8px 13px;border-radius:11px;
+  background:#161c26;color:#fff;font-size:12.5px;white-space:nowrap;
+  box-shadow:0 18px 34px -16px rgba(0,0,0,.6);
+}
+.rec-dot{width:8px;height:8px;border-radius:50%;background:#ff5a5f}
+.rec-time{font-variant-numeric:tabular-nums;color:rgba(255,255,255,.92);letter-spacing:.02em}
+.rec-ico{display:inline-flex;width:17px;height:17px;color:rgba(255,255,255,.85)}
+.rec-ico svg,.rec-btn svg{width:100%;height:100%;display:block}
+.rec-sep{width:1px;height:16px;background:rgba(255,255,255,.18)}
+.rec-btn{display:inline-flex;align-items:center;justify-content:center;width:24px;height:22px;border-radius:6px;background:rgba(255,255,255,.14)}
+.rec-btn.primary{background:#e5484d}
+.rec-btn svg{width:12px;height:12px}
+@media (max-width:520px){.rec-bar{font-size:11px;gap:6px;padding:6px 9px}.rec-screen{height:150px}}

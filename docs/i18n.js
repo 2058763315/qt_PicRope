@@ -34,7 +34,7 @@
 
     /* ---------- 首页 · 英雄区 ---------- */
     "截图 · 上绳": "shot · hang",
-    "v1.1.8 · 内置截图与标注 · 收藏": "v1.1.8 · Built-in capture & annotations · Favorites",
+    "v1.1.9 · 内置录屏 · 系统声音与麦克风": "v1.1.9 · Built-in recording · System audio & microphone",
     "截图，本该随手一放。": "Screenshots, right where you left them.",
     "截图自动收集到屏幕顶部的一条绳子上，鼠标移到顶部即展开，离开自行收起。 单击即可复制，双击用内置查看器打开，暂时用不上的丢进图片篮子。":
       "New screenshots collect on a rope at the top of your screen. Move the cursor up and it unfolds; move away and it hides. Click to copy, double-click to open in the viewer, or park the ones you don't need in the basket.",
@@ -137,8 +137,6 @@
       "New data backup (packs the data folder into a zip), open data folder and reset to defaults",
     "设置界面支持上下滚动，窗口高度不再为内容让路":
       "The Settings window now scrolls instead of growing taller with its content",
-    "呼出 / 收起挂绳（默认，可在设置 →「快捷键」中修改）":
-      "Show / hide rope (default; change it under Settings → Shortcuts)",
     "设置新增剪贴板收集、新图片自动上绳、卡片尺寸、挂绳不透明度、收起延迟、自定义挂绳热键，以及数据备份 / 打开目录 / 恢复默认设置；设置界面支持上下滚动":
       "New Settings: clipboard capture, auto-hang, card size, rope opacity, auto-hide delay, customizable hotkey, data backup / open folder / reset. The Settings window now scrolls.",
     "设置新增「功能」栏目：顶部自动弹出、界面语言、开机自启":
@@ -173,8 +171,8 @@
     "/ 使用文档": "/ Documentation",
     "使用文档": "Documentation",
     "托盘菜单": "Open it from the tray menu's",
-    "从安装到日常使用，按顺序读一遍大约十分钟。适用于 1.1.8 版本，Windows 10 / 11 64 位。":
-      "From install to daily use, about ten minutes read in order. Written for 1.1.8 on Windows 10 / 11 64-bit.",
+    "从安装到日常使用，按顺序读一遍大约十分钟。适用于 1.1.9 版本，Windows 10 / 11 64 位。":
+      "From install to daily use, about ten minutes read in order. Written for 1.1.9 on Windows 10 / 11 64-bit.",
     "目录": "Contents",
     "快速开始": "Quick start",
     "截图收集": "Capturing screenshots",
@@ -434,6 +432,145 @@
     "功能总览": "Feature overview",
     "下一步": "Next",
 
+    /* ---------- v1.1.9 官网宣传更新 ---------- */
+    "截图与标注": "Capture and annotations",
+    "截图_0001": "Shot_0001",
+    "报表.png": "Report.png",
+    "录屏": "Recording",
+    "截图 · 录屏 · 识字": "Capture · Record · OCR",
+    "截图、录屏、识字，一个工具收好。": "Capture, record, recognize — all in one tool.",
+    "内置区域截图与标注、长截图、文字识别与翻译，再加上软件内录屏与系统声音录制：Ctrl + Alt + S 截图、Ctrl + Alt + R 录屏，截完自动挂到屏幕顶部的一条绳子上，鼠标移到顶部即展开，离开自行收起，单击复制、双击用内置查看器打开。":
+      "Built-in region capture and annotation, long screenshots, text recognition and translation, plus in-app screen recording with system audio: Ctrl+Alt+S to capture and Ctrl+Alt+R to record. Captures hang on a rope at the top of the screen, expand when the pointer reaches the edge and hide when it leaves — click to copy, double-click to open in the built-in viewer.",
+    "从截图到录屏，一个工具就够": "From screenshots to screen recording, one tool is enough",
+    "截取、标注、长截图、文字识别与翻译，再到带系统声音和麦克风的屏幕录制，都在同一条绳子旁边。":
+      "Capture, annotate, long screenshots, text recognition and translation, plus screen recording with system audio and microphone — all next to the same rope.",
+    "内置录屏": "Built-in screen recording",
+    "Ctrl + Alt + R 选择窗口、自定义区域或全屏开始录制；画面取自系统合成器并优先显卡硬件编码，只编码画面变化的帧，录制时不卡。":
+      "Press Ctrl+Alt+R to record a window, a custom region or the full screen; frames come from the system compositor with GPU hardware encoding and only changed frames are encoded, so recording stays smooth.",
+    "系统声音与麦克风": "System audio and microphone",
+    "直接录制电脑正在播放的声音（扬声器回环），也可同时混入麦克风，写进同一条音轨；不需要额外驱动或虚拟声卡。":
+      "Records what the computer is playing (speaker loopback) and can mix in the microphone on the same track — no extra drivers or virtual cables needed.",
+    "长截图": "Long screenshots",
+    "确认选区后滚动窗口即可自动拼接，选区外有取景框、右侧实时预览；以已拼接长图为锚点，快速滚动也不会错位。":
+      "After confirming a selection, scroll the window to stitch automatically, with a frame around the region and a live preview on the right; anchored on the stitched image, fast scrolling stays aligned.",
+    "文字识别与翻译": "Text recognition and translation",
+    "识别选区文字并可直接翻译，结果窗口左右对照原文与译文；识别使用 Windows 自带引擎，完全离线，无需安装语言包。":
+      "Recognizes the selection and translates it, showing the original and the translation side by side; recognition uses the engine built into Windows, fully offline with no language packs.",
+    "暂时不用的图片收进篮子，按文件名搜索、拖框多选、右键复制 / 编辑 / 重命名；双击用内置查看器打开，方向键翻页、滚轮缩放。":
+      "Move images you do not need right now into the basket, search by file name, marquee-select, and copy / edit / rename from the context menu; double-click to open in the built-in viewer with arrow-key paging and wheel zoom.",
+    "收藏与主题": "Favorites and themes",
+    "图片与文字都能收藏，支持多选批量与收藏模式；五套挂绳主题、明暗模式与自定义主题色，界面和卡片一起切换。":
+      "Favorite images and notes with batch selection and a favorites mode; five rope themes, light/dark modes and a custom accent color style the interface and cards together.",
+    "录屏，也不用再装别的软件": "Recording without another app",
+    "选好窗口或区域就能开录，悬浮控制条随时暂停、停止；画面和声音直接写成 MP4，录完就能发。":
+      "Pick a window or region and start recording; the floating bar pauses and stops whenever you like, and video plus audio are written straight to MP4, ready to share.",
+    "窗口、自定义区域、全屏三种方式，选区可拖动与八方向缩放":
+      "Record a window, a custom region or the full screen, with dragging and eight-direction resizing",
+    "画面来自系统合成器，显卡硬件编码，只编码变化的帧":
+      "Frames come from the system compositor with GPU hardware encoding, and only changed frames are encoded",
+    "系统声音与麦克风可单独开关，混合成一条音轨":
+      "System audio and microphone toggle independently and are mixed into one track",
+    "控制条与录制边框不会被录进画面":
+      "The control bar and recording frame are never captured",
+    "支持暂停 / 继续，长时间录制音画依旧同步":
+      "Pause and resume freely; audio stays in sync even in long recordings",
+    "开始 / 停止录屏": "Start / stop recording",
+    "录屏会占用很多性能吗？": "Does recording use a lot of performance?",
+    "不会像部分录屏软件那样明显变卡。画面直接取自 Windows 合成器，使用显卡硬件编码 H.264，且只编码画面真正变化的帧、帧率只作为上限；编码器跟不上时会自动丢帧，而不是把系统拖慢。":
+      "It does not stutter like some recorders. Frames come straight from the Windows compositor, H.264 is encoded on the GPU when available, only frames that actually change are encoded, and the frame rate is just a cap; if the encoder falls behind, frames are dropped instead of slowing the system down.",
+    "能录电脑里的声音和麦克风吗？": "Can it record computer audio and the microphone?",
+    "可以。系统声音通过扬声器回环录制，麦克风可单独开关，两者会混成一条音轨写进 MP4；没有麦克风或音频设备不可用时，视频仍会正常保存。":
+      "Yes. System audio is captured through speaker loopback and the microphone can be toggled separately; both are mixed into one track inside the MP4. If no microphone or audio device is available, the video is still saved normally.",
+    /* ---------- v1.1.9 新增 / 变更内容 ---------- */
+    "内置录屏：默认快捷键 Ctrl+Alt+R（可在「设置 → 快捷键」自定义），录制中再按一次即停止；调出后可直接选择窗口、拖拽自定义区域或全屏录制，支持选区拖动与八方向缩放": "Built-in screen recording: default shortcut Ctrl+Alt+R (customizable under Settings → Shortcuts); press it again while recording to stop. Pick a window, drag a custom region, or record the full screen, with moving and eight-direction resizing",
+    "录制控制条：显示计时并提供暂停 / 继续与停止，可自由拖动；控制条与录制边框不会被录进画面": "A floating control bar with elapsed time, pause/resume and stop that can be dragged anywhere; neither the bar nor the recording frame is captured into the video",
+    "录制性能：画面取自 DXGI 桌面复制，编码使用 Media Foundation H.264 并优先显卡硬件编码；只编码画面变化的帧，帧率只作为上限，录制时系统依然流畅": "Recording performance: frames come from DXGI Desktop Duplication and are encoded with Media Foundation H.264, preferring GPU hardware encoding; only changed frames are encoded and the frame rate is just a cap, so the system stays smooth",
+    "音轨：支持录制系统声音（扬声器回环，自动跟随默认播放设备）与麦克风，混合成一条 AAC 音轨；静音或断流自动补齐，长时间录制音画也不会漂移": "Audio: records system audio (speaker loopback, following the default playback device) and the microphone into one AAC track; silence is filled automatically so audio stays in sync over long recordings",
+    "麦克风：设置中可「检测设备」并列出声卡设备（单选），仅一个设备时默认选中、多个时选系统默认、没有则不选；选区工具栏新增扬声器与麦克风图标开关，关闭时图标变暗划线": "Microphone: Settings can detect and list capture devices (single choice) — the only device is selected by default, several devices default to the system one, and none means nothing is selected; the selection toolbar gains speaker and microphone toggles that dim with a slash when off",
+    "挂绳悬挂图片开关：新增「设置 → 功能」第一条，关闭后只不挂图片、不显示空状态提示，挂绳仍可正常唤出；图片篮子的「挂上 / 取下绳子」同步禁用": "Hang images on the rope: a new first item under Settings → Features; when off, no images hang and the empty-state hint is hidden, while the rope itself still appears normally; Hang on rope / Remove from rope in the basket are disabled accordingly",
+    "快捷键补全：新增可自定义的「录屏」热键，并列出截图工具的全部内置快捷键（工具切换、撤销、恢复、另存为、完成、取消、正方形选区），不可修改的同样上锁": "Complete shortcuts: a new editable Recording hotkey, plus every built-in capture shortcut (tool switch, undo, redo, save as, finish, cancel, square selection), with locks on the ones that cannot be changed",
+    "设置优化：录屏页保存位置改为二级设置、麦克风设备列表与其它开关行统一；各分区内容宽度一致，短页面不再出现多余滚动条竖线，英文空状态提示不再被裁切": "Settings polish: the recording save location is now a second-level row and microphone devices use the standard switch rows; every section keeps the same content width, short pages no longer show a stray scrollbar line, and the English empty-state hint is no longer clipped",
+    "新增软件内录屏：默认快捷键 Ctrl+Alt+R（可自定义），录制中再按一次停止；调出后可自动识别窗口、拖拽自定义区域或全屏录制，支持选区拖动与八方向缩放；录制时显示可拖动的悬浮控制条（计时、暂停 / 继续、停止），控制条与录制边框不会被录进画面；画面取自 DXGI 桌面复制、编码使用 Media Foundation H.264 并优先显卡硬件编码，只编码画面变化的帧、帧率作为上限，录制时系统不卡；新增系统声音（扬声器回环，自动跟随默认播放设备）与麦克风录制，混合成一条 AAC 音轨，静音自动补齐、长时间录制音画不漂移，音频设备不可用时视频照常保存；设置「录屏」新增帧率、画质、录制鼠标指针、系统声音、麦克风设备（检测设备、单选，单设备默认选中、多设备选系统默认）与保存位置（二级设置，可打开 / 更改）；选区工具栏新增扬声器与麦克风图标开关；设置「功能」新增「挂绳悬挂图片」开关（关闭后只不挂图、不显示空状态提示，挂绳仍可唤出，篮子挂上 / 取下绳子同步禁用）；快捷键页新增可自定义的「录屏」热键，并列出截图工具内置快捷键（工具切换、撤销、恢复、另存为、完成、取消、正方形选区）并上锁；优化录屏边框与选区跟随主题色、各设置页内容宽度一致、短页面不再出现多余滚动条竖线、空状态提示按文案自适应宽度；修复英文「保存位置」溢出、短页面滚动条竖线与英文空状态提示被裁切的问题": "Built-in screen recording with the default shortcut Ctrl+Alt+R (customizable); press it again while recording to stop. Pick a window, a dragged region or the full screen, with moving and eight-direction resizing; a draggable floating bar shows elapsed time with pause/resume and stop, and neither the bar nor the recording frame is captured. Frames come from DXGI Desktop Duplication and are encoded with Media Foundation H.264, preferring GPU hardware encoding; only changed frames are encoded and the frame rate is a cap, so the system stays smooth. Adds system audio (speaker loopback, following the default playback device) and microphone recording mixed into one AAC track, with automatic silence filling so long recordings stay in sync, and video is still saved when an audio device is unavailable. Settings → Recording adds frame rate, quality, mouse cursor, system audio, microphone devices (Detect devices, single choice; the only device selected by default, several devices default to the system one) and save location (second-level row with Open/Change). The selection toolbar gains speaker and microphone toggles. Settings → Features adds Hang images on the rope (when off, no images hang and the empty hint is hidden while the rope still appears, and basket hang/remove actions are disabled). The Shortcuts page adds an editable Recording hotkey and lists every built-in capture shortcut (tool switch, undo, redo, save as, finish, cancel, square selection) with locks. Polish: the recording frame and selection follow the theme color, every Settings page keeps the same content width, short pages no longer show a stray scrollbar line, and the empty-state hint sizes itself from the text. Fixes: Save to overflowing in English, the stray scrollbar line on short pages, and the English empty-state hint being clipped",
+    /* ---------- 文档页 · 录屏章节 ---------- */
+    "按": "Press",
+    "调出录屏（默认热键，可在「设置 → 快捷键」自定义），录制中再按一次即停止。调出后先在屏幕上出现一条选区工具条：":
+      "to open the recorder (default hotkey, customizable in Settings → Shortcuts); press it again while recording to stop. A selection toolbar appears first:",
+    "窗口": "Window",
+    "：鼠标移到目标窗口上会出现高亮框，单击即整窗录制":
+      ": hover over a window to highlight it, then click to record that window",
+    "自定义区域": "Custom region",
+    "：按住拖动框出范围，之后可以拖动移动、拖边角八方向缩放":
+      ": drag to outline the area, then move it by dragging or resize it from any edge or corner",
+    "全屏": "Full screen",
+    "：点工具条上的": ": click",
+    "全屏录制": "Record full screen",
+    "按钮，或按": "on the toolbar, or press",
+    "开始": "to start",
+    "工具条上还有扬声器与麦克风两个图标，用来开关本次录制的声音：关闭时图标变暗并划线，没有检测到麦克风时麦克风图标置灰。按":
+      "The toolbar also has speaker and microphone icons that toggle the audio for this recording: when off they dim with a slash, and the microphone icon is greyed out when none is detected. Press",
+    "取消。": "to cancel.",
+    "开始后屏幕上会出现悬浮控制条，显示计时，可随时暂停 / 继续或停止，也能拖到任意位置；控制条与录制边框不会被录进画面。":
+      "Once recording starts a floating bar appears with elapsed time plus pause/resume and stop, and you can drag it anywhere; neither the bar nor the recording frame is captured.",
+    "画面与文件": "Video and files",
+    "画面取自系统合成器（DXGI 桌面复制），编码使用 Media Foundation 的 H.264，优先显卡硬件编码":
+      "Frames come from the system compositor (DXGI Desktop Duplication) and are encoded as H.264 through Media Foundation, preferring GPU hardware encoding",
+    "只编码画面真正变化的帧，帧率只作为上限；编码跟不上时自动丢帧，不会把系统拖慢":
+      "Only frames that actually change are encoded and the frame rate is just a cap; if the encoder falls behind, frames are dropped instead of slowing the system.",
+    "输出为 MP4，默认保存在数据目录下的": "Saved as MP4 in the data folder's",
+    "Recordings": "Recordings",
+    "文件夹，可在「设置 → 录屏」更改": "folder by default; change it under Settings → Recording",
+    "声音": "Audio",
+    "系统声音与麦克风会混成同一条 AAC 音轨写进 MP4：":
+      "System audio and the microphone are mixed into one AAC track inside the MP4:",
+    "系统声音": "System audio",
+    "：通过默认扬声器回环录制，不需要额外驱动或虚拟声卡，切换播放设备后自动跟随":
+      ": captured through the default speaker loopback with no extra drivers or virtual cables, and it follows playback-device changes",
+    "麦克风": "Microphone",
+    "：在「设置 → 录屏」点": ": under Settings → Recording, click",
+    "检测设备": "Detect devices",
+    "列出可用麦克风并单选，只有一个设备时默认选中，多个时选系统默认，没有则不选":
+      "to list the available microphones and pick one; the only device is selected by default, several devices default to the system one, and none means nothing is selected",
+    "静音或设备断流时自动补齐静音，长时间录制音画也不会漂移；音频设备不可用时视频照常保存":
+      "Silence is filled in automatically when muted or the device drops out, so long recordings stay in sync; the video is still saved when an audio device is unavailable",
+    "帧率": "Frame rate",
+    "15 / 24 / 30 / 60，默认 30；只编码画面变化的帧，帧率越低占用越小，卡顿时优先降低帧率":
+      "15 / 24 / 30 / 60, default 30; only changed frames are encoded, so a lower rate costs less — drop the frame rate first if recording stutters",
+    "画质": "Quality",
+    "标准 / 高清 / 超清，决定码率与文件大小；录制代码演示选「高清」即可":
+      "Standard / HD / Ultra HD; it sets the bitrate and file size — HD is plenty for coding demos",
+    "录制鼠标指针": "Record mouse cursor",
+    "桌面复制本身不含光标，勾选后由软件叠加到画面中":
+      "Desktop Duplication has no cursor of its own; PicRope draws it into the frame when this is ticked",
+    "录制电脑正在播放的声音（扬声器回环），默认开启":
+      "Records what the computer is playing through speaker loopback, on by default",
+    "点「检测设备」刷新可用麦克风并单选，与系统声音混合成同一条音轨":
+      "Click Detect devices to refresh and pick a microphone; it is mixed with system audio into one track",
+    "保存位置": "Save location",
+    "默认保存在数据目录下的": "Saved by default in",
+    "，路径单独一行显示，右侧「打开」「更改」按钮可直接操作":
+      "; the path sits on its own line, with Open and Change buttons on the right",
+    "麦克风开关在录制时用选区工具条上的图标控制，设置里只决定用哪一支麦克风。":
+      "The microphone is switched on and off with the icon on the recording toolbar; this setting only chooses which microphone to use.",
+    "开始 / 停止录屏（默认，可在设置 →「快捷键」中修改）":
+      "Start / stop recording (default, editable in Settings → Shortcuts)",
+
+    /* ---------- 文档页 · 快捷键全表 ---------- */
+    "前三项可在「设置 → 快捷键」中修改，点进输入框按下新的组合键即可；其余是截图工具与内置查看器自带的快捷键，只作展示，不能修改。":
+      "The first three can be changed under Settings → Shortcuts — click the input box and press a new combo. The rest are built into the capture tool and the viewer; they are listed for reference only.",
+    "截图 · 工具切换：选择 / 矩形 / 椭圆 / 箭头 / 画笔 / 马赛克 / 文字（内置，不可修改）":
+      "Capture · switch tool: Select / Rectangle / Ellipse / Arrow / Brush / Mosaic / Text (built in, not editable)",
+    "截图 · 撤销（内置，不可修改）": "Capture · undo (built in, not editable)",
+    "截图 · 恢复（内置，不可修改）": "Capture · redo (built in, not editable)",
+    "截图 · 另存为（内置，不可修改）": "Capture · save as (built in, not editable)",
+    "截图 · 完成（内置，不可修改）": "Capture · finish (built in, not editable)",
+    "截图 · 取消（内置，不可修改）": "Capture · cancel (built in, not editable)",
+    "截图 · 正方形选区（内置，不可修改）": "Capture · square selection (built in, not editable)",
+    "图片查看器 · 切换图片（内置，不可修改）": "Image viewer · switch image (built in, not editable)",
+    "图片查看器 · 缩放复位到 100%（内置，不可修改）": "Image viewer · reset zoom to 100% (built in, not editable)",
+    "图片查看器 · 关闭（内置，不可修改）": "Image viewer · close (built in, not editable)",
+    "双击": "Double-click",
+    "右键": "Right-click",
+
     /* ---------- v1.1.8 新增 / 变更内容 ---------- */
     "内置区域截图与标注，Ctrl + Alt + S 即截即存；截图自动挂到屏幕顶部的一条绳子上，鼠标移到顶部即展开，离开自行收起。 单击即可复制，双击用内置查看器打开，暂时用不上的丢进图片篮子。":
       "Built-in region capture and annotation — Ctrl + Alt + S to capture and save; screenshots are hung on a rope at the top of the screen that unfolds when you move the mouse there and hides when you leave. Click to copy, double-click to open in the built-in viewer, and drop the ones you don't need into the basket.",
@@ -461,8 +598,8 @@
     "：系统截图工具存入的图片也会被收集": ": images saved by the system screenshot tool are also collected",
     "剪贴板收集行为可以在托盘菜单里分别关闭：":
       "Clipboard collection can be turned off separately from the tray menu:",
-    "打开。窗口左侧是分区导航（功能 / 快捷键 / 外观 / 数据 / 其他 / 关于），点击切换到对应页面，每页独立滚动；切换主题时会保留当前页面、窗口位置与滚动位置。":
-      "to open. The left side has section navigation (Features / Shortcuts / Appearance / Data / Others / About); click to switch pages, each scrolling independently; switching themes keeps the current page, window position and scroll position.",
+    "打开。窗口左侧是分区导航（功能 / 录屏 / 文字工具 / 快捷键 / 外观 / 数据 / 其他 / 关于），点击切换到对应页面，每页独立滚动；切换主题时会保留当前页面、窗口位置与滚动位置。":
+      "to open. The left side has section navigation (Features / Recording / Text tools / Shortcuts / Appearance / Data / Others / About); click to switch pages, each scrolling independently; switching themes keeps the current page, window position and scroll position.",
     "搜索清空后": "After clearing search",
     "回到顶部（默认）/ 保持选中，应用于图片篮子与文字笔记；保持选中时清空搜索会恢复多选项与当前项，并滚动到选中内容":
       "Back to top (default) / Keep selection, applies to the image basket and text notes; when keeping selection, clearing search restores multi-selection and the current item, and scrolls to the selected content",
@@ -471,13 +608,15 @@
     "显示延迟": "Show delay",
     "鼠标碰到屏幕顶边后停留多久才展开挂绳：立即 / 0.2 / 0.3 / 0.5 / 0.8 秒，默认 0.3 秒；立即则鼠标一到顶边马上展开":
       "How long the cursor must rest at the top edge before the rope expands: Immediate / 0.2 / 0.3 / 0.5 / 0.8 s, default 0.3 s; Immediate expands as soon as the cursor reaches the top edge",
-    "「显示 / 收起挂绳」与「区域截图」的热键都可以自定义：点进输入框，按下新的组合键即可，默认分别为":
-      "Both the \"Show / hide rope\" and \"Region capture\" hotkeys are customizable: click the input box and press a new combo; the defaults are",
+    "「显示 / 收起挂绳」「区域截图」与「录屏」的热键都可以自定义：点进输入框，按下新的组合键即可，默认分别为":
+      "The Show / hide rope, Region capture and Recording hotkeys are all customizable: click the input box and press a new combo; the defaults are",
     "与": "and",
     "主题、挂绳外观、卡片尺寸、不透明度等选项都是平铺的分段选择，单击即切换。":
       "Theme, rope skin, card size, opacity and other options are flat segmented selectors — click to switch.",
     "后，启动时会自动查询新版本；发现新版本时可下载并启动安装程序；右侧「项目链接」可用默认浏览器打开图绳项目主页。":
       "is on, it checks for new versions on launch; when a new version is found you can download and run the installer; the Project link on the right opens the PicRope project home page in your default browser.",
+    "显示 / 收起挂绳（默认，可在设置 →「快捷键」中修改）":
+      "Show / hide rope (default; change it under Settings → Shortcuts)",
     "区域截图与标注（默认，可在设置 →「快捷键」中修改）":
       "Region capture & annotation (default, editable in Settings → Shortcuts)",
     "系统截图，图片经剪贴板自动收集":
@@ -506,6 +645,7 @@
   };
 
   var TITLES = {
+    "图绳 PicRope · 截图、录屏、识字，一个工具收好": "PicRope · Capture, record and recognize in one tool",
     "图绳 PicRope · 截图随手一放，要用时再取": "PicRope · Screenshots, right where you left them",
     "使用文档 · 图绳 PicRope": "Documentation · PicRope",
     "图绳 PicRope · 使用文档": "PicRope · Documentation"

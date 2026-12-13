@@ -664,7 +664,9 @@ void BasketWindow::updateSummary()
         summary_->setText(tr("共 0 张"));
     else
         summary_->setText(tr("共 %1 张").arg(total));
-    if (hangBtn_) hangBtn_->setEnabled(selected > 0);
+    // 挂绳不挂图时，篮子的「挂上绳子 / 取下绳子」不可用
+    if (hangBtn_)
+        hangBtn_->setEnabled(selected > 0 && store_->state.shelfEnabled);
     if (deleteBtn_) deleteBtn_->setEnabled(selected > 0);
 }
 

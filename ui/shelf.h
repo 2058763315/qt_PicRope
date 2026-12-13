@@ -47,6 +47,7 @@ public:
 
     QRect toolDockRect() const;         // 三个工具按钮在屏幕上的矩形
     void setHoldOpen(bool hold);        // 面板打开期间保持展开，不自动收起
+    void setHangImagesEnabled(bool on); // 是否在挂绳上悬挂图片（挂绳本身仍可正常唤醒）
     void setEdgePopupEnabled(bool on);  // 鼠标移到屏幕顶部是否自动展开
     void setCardSize(int level);        // 卡片尺寸：0 小 / 1 中 / 2 大
     void setOpacityPercent(int pct);    // 挂绳不透明度（80~100）
@@ -110,6 +111,7 @@ private:
     bool dragActive_ = false;        // 卡片正在拖出，暂停自动收起
     bool holdOpen_ = false;          // 面板打开期间强制保持展开
     bool edgePopup_ = true;          // 允许鼠标到顶部自动展开（托盘可临时关闭）
+    bool hangImages_ = true;         // 是否在挂绳上悬挂图片
     qint64 edgeSince_ = -1;
     qint64 awaySince_ = -1;
     qint64 peekUntil_ = -1;

@@ -5,6 +5,7 @@
 // =====================================================================
 
 #include <QObject>
+#include <QRect>
 #include <QVector>
 #include <QStringList>
 
@@ -23,6 +24,10 @@ class ImageViewer;
 class PanelWindow;
 class CaptureItem;
 class ScreenshotOverlay;
+class Recorder;
+class RecordOverlay;
+class RecordBar;
+class RecordFrame;
 
 class AppController : public QObject
 {
@@ -34,6 +39,7 @@ public:
     bool start();
     void stop();
     void applyTextRendering();   // 按 state.textRendering 应用字体 hinting / 抗锯齿（立即生效）
+    void applyHangImages(bool on);        // 挂绳是否悬挂图片（挂绳本身仍可唤醒）
     void applyAppearanceMode(int mode);   // 明暗主题切换：立即刷新，不重启进程
 
 private:
@@ -56,6 +62,9 @@ private:
     void showPanelBesideDock(PanelWindow *panel);
     void syncShelfHold();
     void onCaptureShortcut();
+    void onRecordShortcut();                       // 录屏热键 / 托盘菜单：录制中再按一次即停止
+    void startRecording(const QRect &globalLogical, const QString &screenName);
+    void cleanupRecording();                       // 关闭控制条与边框，回收录制线程
     void enforceLimits();          // 自动清理：图片上限按挂绳 + 篮子合计，文字按条目数
 
     StateStore *store_;
@@ -72,7 +81,13 @@ private:
     ImageViewer *viewer_ = nullptr;
     QString activeHotkey_;      // 当前已成功注册的显示/收起热键（注册失败时用于回滚）
     QString activeCaptureHotkey_; // 当前已成功注册的区域截图热键
+    QString activeRecordHotkey_;  // 当前已成功注册的录屏热键
     ScreenshotOverlay *screenshot_ = nullptr;
+    Recorder *recorder_ = nullptr;
+    RecordOverlay *recordOverlay_ = nullptr;
+    RecordBar *recordBar_ = nullptr;
+    RecordFrame *recordFrame_ = nullptr;
+    QRect recordRegion_;        // 正在录制/刚录制的区域（全局逻辑坐标）
     bool running_ = false;
     bool trimming_ = false;     // 自动清理进行中，避免 changed 信号递归
 };

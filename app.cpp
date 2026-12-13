@@ -11,6 +11,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QFileDialog>
+#include <QDateTime>
 #include <QDir>
 #include <QProcess>
 #include <QMessageBox>
@@ -21,8 +22,10 @@
 #include "gallery.h"
 #include "texts.h"
 #include "capture.h"
+#include "recorder.h"
 #include "shelf.h"
 #include "panels.h"
+#include "record.h"
 #include "settings.h"
 #include "screenshot.h"
 #include "viewer.h"
@@ -64,7 +67,8 @@ bool AppController::start()
     if (!store_->state.displayDevice.isEmpty())
         shelfGeom = Win32::screenByName(store_->state.displayDevice).bounds;
     shelf_->setScreenGeom(shelfGeom);
-    shelf_->setEdgePopupEnabled(store_->state.edgePopup);   // 沿用上次的顶部自动弹出设置
+    shelf_->setHangImagesEnabled(store_->state.shelfEnabled);   // 关闭时不挂图，挂绳本身仍可唤醒
+    shelf_->setEdgePopupEnabled(store_->state.edgePopup);       // 沿用上次的顶部自动弹出设置
     shelf_->slideIn(3500);
 
     // 启动后空闲时预热面板（图片篮子 / 文字笔记），首次打开不再卡顿
@@ -132,6 +136,13 @@ bool AppController::start()
                              .arg(events_->lastError()));
         else
             activeCaptureHotkey_ = store_->state.captureHotkey;
+        if (!events_->registerRecordHotkey(store_->state.recordHotkey))
+            store_->logError(QStringLiteral("%1 录屏热键注册失败（错误码 %2），"
+                                            "可能已被其它程序占用")
+                             .arg(store_->state.recordHotkey)
+                             .arg(events_->lastError()));
+        else
+            activeRecordHotkey_ = store_->state.recordHotkey;
     });
 
     running_ = true;
@@ -145,6 +156,13 @@ void AppController::stop()
     if (shelf_) shelf_->forceHidden();
     events_->unregisterToggleHotkey();
     events_->unregisterCaptureHotkey();
+    events_->unregisterRecordHotkey();
+    if (recorder_) {
+        recorder_->requestStop();
+        recorder_->wait(5000);
+    }
+    cleanupRecording();
+    if (recordOverlay_) { recordOverlay_->close(); recordOverlay_ = nullptr; }
     if (screenshot_) { screenshot_->close(); screenshot_ = nullptr; }
     if (basket_) { basket_->hide(); basket_->deleteLater(); basket_ = nullptr; }
     if (textsWin_) { textsWin_->hide(); textsWin_->deleteLater(); textsWin_ = nullptr; }
@@ -169,7 +187,7 @@ void AppController::connectAll()
     connect(gallery_, &Gallery::changed, this, &AppController::enforceLimits);
     connect(texts_, &TextCollection::changed, this, &AppController::enforceLimits);
     connect(capture_, &CapturePipeline::arrived, this, [this](const QString &, bool){
-        if (shelf_) shelf_->slideIn(2200);
+        if (shelf_ && store_->state.shelfEnabled) shelf_->slideIn(2200);
     });
 
     // 卡片动作
@@ -194,6 +212,8 @@ void AppController::connectAll()
     });
     connect(events_, &SystemEvents::captureRequested,
             this, &AppController::onCaptureShortcut);
+    connect(events_, &SystemEvents::recordRequested,
+            this, &AppController::onRecordShortcut);
 
     // 托盘
     connect(tray_, &TrayController::toggleRequested, this, [this]{
@@ -223,6 +243,7 @@ void AppController::connectAll()
     });
     connect(tray_, &TrayController::settingsRequested, this, &AppController::onSettings);
     connect(tray_, &TrayController::captureRequested, this, &AppController::onCaptureShortcut);
+    connect(tray_, &TrayController::recordRequested, this, &AppController::onRecordShortcut);
     connect(tray_, &TrayController::openFolderRequested, this, [this]{
         QDir().mkpath(store_->inbox);
         QDesktopServices::openUrl(QUrl::fromLocalFile(store_->inbox));
@@ -388,6 +409,20 @@ void AppController::onSettings()
             texts_->clear();
         });
         // 设置界面的顶部自动弹出与托盘菜单同一份状态，改动后同步两边
+        connect(settings_, &SettingsDialog::shelfEnabledChanged, this, [this](bool on){
+            store_->state.shelfEnabled = on;
+            if (!on) {
+                // 关闭挂绳：连带关闭自动上绳，并取下挂绳上的全部图片（图片篮子记录保留）
+                store_->state.autoHang = false;
+                if (capture_) capture_->setAutoHang(false);
+                if (gallery_) gallery_->clear();
+            }
+            store_->save();
+            applyHangImages(on);
+            if (basket_) basket_->refresh();   // 同步篮子「挂上/取下绳子」的可用状态
+            if (tray_) tray_->refresh();
+            if (settings_) settings_->syncFromState();
+        });
         connect(settings_, &SettingsDialog::edgePopupChanged, this, [this](bool enabled){
             if (shelf_) shelf_->setEdgePopupEnabled(enabled);
             store_->state.edgePopup = enabled;
@@ -460,6 +495,20 @@ void AppController::onSettings()
             events_->registerCaptureHotkey(store_->state.captureHotkey);
             if (settings_) settings_->syncFromState();
         });
+        // 录屏热键：与截图热键同一套注册 / 回滚逻辑
+        connect(settings_, &SettingsDialog::recordHotkeyChanged, this, [this](const QString &seq){
+            if (events_->registerRecordHotkey(seq)) {
+                activeRecordHotkey_ = seq;
+                return;
+            }
+            QMessageBox::warning(nullptr, tr("快捷键"),
+                tr("快捷键 %1 注册失败，可能已被其它程序占用。").arg(seq));
+            store_->state.recordHotkey = activeRecordHotkey_.isEmpty()
+                ? QStringLiteral("Ctrl+Alt+R") : activeRecordHotkey_;
+            store_->save();
+            events_->registerRecordHotkey(store_->state.recordHotkey);
+            if (settings_) settings_->syncFromState();
+        });
     }
     settings_->showCentered();
 }
@@ -497,6 +546,11 @@ void AppController::applyAppearanceMode(int mode)
 }
 
 // 文字渲染：2 平滑（默认，无 hinting + 灰度抗锯齿）/ 1 清晰（全 hinting，笔画对齐像素）
+void AppController::applyHangImages(bool on)
+{
+    if (shelf_) shelf_->setHangImagesEnabled(on);
+}
+
 void AppController::applyTextRendering()
 {
     const int mode = store_->state.textRendering;
@@ -636,4 +690,136 @@ void AppController::onCaptureShortcut()
         screenshot_->raise();
         screenshot_->activateWindow();
     });
+}
+
+// =====================================================================
+//  录屏
+// =====================================================================
+void AppController::onRecordShortcut()
+{
+    // 录制中再按一次 = 停止；选区界面开着 = 置顶
+    if (recorder_) {
+        recorder_->requestStop();
+        return;
+    }
+    if (recordOverlay_) {
+        recordOverlay_->raise();
+        recordOverlay_->activateWindow();
+        return;
+    }
+    if (shelf_) shelf_->slideOut();
+    // 等挂绳收起动画结束再抓桌面，避免把自身界面画进选区预览
+    QTimer::singleShot(220, this, [this]{
+        if (!running_ || recorder_ || recordOverlay_) return;
+        recordOverlay_ = new RecordOverlay(store_);
+        connect(recordOverlay_, &RecordOverlay::confirmed,
+                this, &AppController::startRecording);
+        connect(recordOverlay_, &QObject::destroyed, this, [this]{ recordOverlay_ = nullptr; });
+        recordOverlay_->show();
+        recordOverlay_->raise();
+        recordOverlay_->activateWindow();
+    });
+}
+
+void AppController::startRecording(const QRect &globalLogical, const QString &screenName)
+{
+    if (recorder_ || globalLogical.isEmpty()) return;
+
+    QString folder = store_->state.recordFolder;
+    if (folder.isEmpty()) folder = QDir(store_->root).filePath(QStringLiteral("Recordings"));
+    if (!QDir().mkpath(folder)) {
+        QMessageBox::warning(nullptr, tr("录屏"),
+                             tr("无法创建录像目录：%1").arg(folder));
+        return;
+    }
+
+    RecordOptions options;
+    const QString stamp = QDateTime::currentDateTime()
+                              .toString(QStringLiteral("yyyyMMdd_HHmmss"));
+    QString path = QDir(folder).filePath(tr("录屏_%1.mp4").arg(stamp));
+    const QString base = path.left(path.size() - 4);
+    for (int i = 2; QFileInfo::exists(path); ++i)
+        path = QStringLiteral("%1 (%2).mp4").arg(base).arg(i);
+    options.outputPath = path;
+    options.screenName = screenName;
+    options.physicalRect = Win32::toPhysical(globalLogical, screenName);
+    options.fps = store_->state.recordFps;
+    options.quality = store_->state.recordQuality;
+    options.drawCursor = store_->state.recordCursor;
+    options.systemAudio = store_->state.recordSystemAudio;
+    options.microphoneDeviceId = store_->state.recordMicEnabled
+        ? (store_->state.recordMicDeviceId.isEmpty()
+               ? QStringLiteral("default") : store_->state.recordMicDeviceId)
+        : QString();
+    if (options.physicalRect.isEmpty()) {
+        QMessageBox::warning(nullptr, tr("录屏"), tr("无法确定录制区域，请重试。"));
+        return;
+    }
+
+    recordRegion_ = globalLogical;
+    recorder_ = new Recorder(options, this);
+
+    // 控制条与边框立刻出现，编码器 / 音频设备初始化完成后才开始计时，
+    // 避免按下开始后长时间没有任何反馈
+    recordFrame_ = new RecordFrame(recordRegion_);
+    recordFrame_->show();
+    recordBar_ = new RecordBar;
+    recordBar_->placeFor(recordRegion_);
+    connect(recordBar_, &RecordBar::stopRequested, this, [this]{
+        if (recorder_) recorder_->requestStop();
+    });
+    connect(recordBar_, &RecordBar::pausedChanged, this, [this](bool paused){
+        if (recorder_) recorder_->setPaused(paused);
+    });
+    recordBar_->show();
+    if (tray_) tray_->setRecording(true);
+
+    connect(recorder_, &Recorder::started, this, [this]{
+        if (recordBar_) recordBar_->startClock();
+    });
+
+    connect(recorder_, &Recorder::warning, this,
+            [this, warned = false](const QString &message) mutable {
+        store_->logError(QStringLiteral("录屏：") + message);
+        if (tray_ && !warned) {
+            warned = true;
+            tray_->notify(tr("录屏"), message);
+        }
+    });
+
+    connect(recorder_, &Recorder::finished, this,
+            [this](const QString &path, qint64 durationMs, const QString &error){
+        cleanupRecording();
+        if (!error.isEmpty()) {
+            QMessageBox::warning(nullptr, tr("录屏"), tr("录制失败：%1").arg(error));
+            return;
+        }
+        if (tray_) {
+            const int seconds = int(qMax<qint64>(0, durationMs) / 1000);
+            tray_->notify(tr("录屏已保存"),
+                          tr("%1 · %2 秒").arg(QFileInfo(path).fileName()).arg(seconds));
+        }
+    });
+
+    recorder_->start();
+}
+
+void AppController::cleanupRecording()
+{
+    if (recordBar_) {
+        recordBar_->hide();
+        recordBar_->deleteLater();
+        recordBar_ = nullptr;
+    }
+    if (recordFrame_) {
+        recordFrame_->hide();
+        recordFrame_->deleteLater();
+        recordFrame_ = nullptr;
+    }
+    if (recorder_) {
+        recorder_->wait(3000);
+        recorder_->deleteLater();
+        recorder_ = nullptr;
+    }
+    if (tray_) tray_->setRecording(false);
 }

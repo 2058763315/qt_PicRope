@@ -18,6 +18,7 @@
 #include <QFileDialog>
 #include <QFrame>
 #include <QFileInfo>
+#include <QFontMetrics>
 #include <QGridLayout>
 #include <QGuiApplication>
 #include <QHBoxLayout>
@@ -44,6 +45,7 @@
 #include <QSlider>
 #include <QSpinBox>
 #include <QIntValidator>
+#include <QStyle>
 #include <QStyleFactory>
 #include <QStackedWidget>
 #include <QStringList>
@@ -53,6 +55,7 @@
 #include <QWheelEvent>
 
 #include "state.h"
+#include "audiocapture.h"
 #include "themes.h"
 #include "translate.h"
 #include "updater.h"
@@ -139,6 +142,32 @@ public:
 
 protected:
     void wheelEvent(QWheelEvent *event) override { event->ignore(); }
+};
+
+// 设置页滚动条：常驻占位（保证各分区内容宽度一致）；
+// 内容不足以滚动时整条不绘制，只铺一层与页面相同的底色，避免短页面多出一条竖线。
+class PageScrollBar : public QScrollBar
+{
+public:
+    explicit PageScrollBar(const QColor &background, QWidget *parent = nullptr)
+        : QScrollBar(Qt::Vertical, parent), background_(background)
+    {
+        setCursor(Qt::ArrowCursor);
+    }
+
+protected:
+    void paintEvent(QPaintEvent *event) override
+    {
+        if (maximum() > minimum()) {
+            QScrollBar::paintEvent(event);
+            return;
+        }
+        QPainter p(this);
+        p.fillRect(rect(), background_);
+    }
+
+private:
+    QColor background_;
 };
 
 // 主题色预设色点：圆形色块，选中时外圈描边 + 中心白点
@@ -536,7 +565,11 @@ SettingsDialog::SettingsDialog(StateStore *store, QWidget *parent)
         scroll->setWidgetResizable(true);
         scroll->setFrameShape(QFrame::NoFrame);
         scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-        scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+        // 始终保留竖直滚动条：否则有滚动条的页面（功能页内容最多）会比其它页窄一条滚动条，
+        // 切换分区时内容框右边缘会跳动。没有可滚动内容时由 PageScrollBar 整条不绘制。
+        scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOn);
+        scroll->setVerticalScrollBar(
+            new PageScrollBar(UiMode::color("#FDFEFF", "#20242C"), scroll));
         scroll->viewport()->setAutoFillBackground(false);
         // 设置窗口本身是透明窗口：滚动区、内容容器都必须画白底，否则会透出桌面
         scroll->setAutoFillBackground(true);
@@ -560,6 +593,7 @@ SettingsDialog::SettingsDialog(StateStore *store, QWidget *parent)
         pages_->addWidget(scroll);
     };
     addPage(&SettingsDialog::buildFeatures);
+    addPage(&SettingsDialog::buildRecord);
     addPage(&SettingsDialog::buildTextTools);
     addPage(&SettingsDialog::buildShortcuts);
     addPage(&SettingsDialog::buildAppearance);
@@ -665,6 +699,12 @@ void SettingsDialog::syncFromState()
     const QSignalBlocker block(edgeCheck_);   // 仅同步显示，不触发保存与信号
     edgeCheck_->setChecked(store_->state.edgePopup);
 
+    if (shelfCheck_) {
+        const QSignalBlocker b(shelfCheck_);
+        shelfCheck_->setChecked(store_->state.shelfEnabled);
+    }
+    updateShelfDependentRows();
+
     // 托盘侧可能改过的开关与下拉，这里一并同步（不触发回写）
     auto syncCheck = [](QCheckBox *box, bool on){
         if (!box) return;
@@ -689,8 +729,13 @@ void SettingsDialog::syncFromState()
         const QSignalBlocker b(captureHotkeyEdit_);
         captureHotkeyEdit_->setKeySequence(QKeySequence(store_->state.captureHotkey));
     }
+    if (recordHotkeyEdit_) {
+        const QSignalBlocker b(recordHotkeyEdit_);
+        recordHotkeyEdit_->setKeySequence(QKeySequence(store_->state.recordHotkey));
+    }
     applyHotkeyPlaceholder(hotkeyEdit_);
     applyHotkeyPlaceholder(captureHotkeyEdit_);
+    applyHotkeyPlaceholder(recordHotkeyEdit_);
 
     if (cleanCheck_) {
         const QSignalBlocker b(cleanCheck_);
@@ -727,7 +772,7 @@ QWidget *SettingsDialog::buildNav()
     navGroup_ = new QButtonGroup(this);
     navGroup_->setExclusive(true);
 
-    const QStringList items = {tr("功能"), tr("文字工具"), tr("快捷键"), tr("外观"),
+    const QStringList items = {tr("功能"), tr("录屏"), tr("文字工具"), tr("快捷键"), tr("外观"),
                                tr("数据"), tr("其他"), tr("关于")};
     for (int i = 0; i < items.size(); ++i) {
         auto *btn = new QPushButton(items.at(i), nav);
@@ -776,6 +821,37 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
         root->addWidget(container);
         rows.append(container);
     };
+
+    // 挂绳悬挂图片：关闭后挂绳不再挂图片（也不显示空状态提示），并关闭新图片自动上绳
+    {
+        auto *row = new QHBoxLayout;
+        row->setContentsMargins(0, 0, 0, 0);
+        auto *lab = new QLabel(tr("挂绳悬挂图片"), this);
+        lab->setObjectName(QStringLiteral("rowLabel"));
+        row->addWidget(lab);
+        row->addSpacing(10);
+        auto *hint = new QLabel(tr("仅影响挂图"), this);
+        hint->setStyleSheet(QStringLiteral("QLabel{font-size:12px;color:%1;}")
+            .arg(UiMode::pick(QStringLiteral("#6B7788"), QStringLiteral("#9AA5B8"))));
+        row->addWidget(hint);
+        row->addStretch(1);
+        shelfCheck_ = new WhiteCheckBox(this);
+        shelfCheck_->setChecked(store_->state.shelfEnabled);
+        row->addWidget(shelfCheck_);
+        addRow(row);
+
+        connect(shelfCheck_, &QCheckBox::toggled, this, [this](bool on){
+            store_->state.shelfEnabled = on;
+            if (!on) store_->state.autoHang = false;   // 不挂图时一并关闭自动上绳
+            store_->save();
+            if (hangCheck_) {
+                const QSignalBlocker blocker(hangCheck_);
+                hangCheck_->setChecked(store_->state.autoHang);
+            }
+            updateShelfDependentRows();
+            emit shelfEnabledChanged(on);
+        });
+    }
 
     // 鼠标移到屏幕顶部自动弹出挂绳：与托盘菜单共用同一份状态，改动会持久化
     auto *edgeRow = new QHBoxLayout;
@@ -1019,6 +1095,285 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
     connect(textLimitEdit_, &QLineEdit::editingFinished, this, [this]{ applyLimitChange(false); });
 }
 
+void SettingsDialog::buildRecord(QVBoxLayout *root)
+{
+    auto *title = makeSectionTitle(tr("录屏"), this);
+    root->addWidget(title);
+
+    auto addRow = [this, &root](QHBoxLayout *row){
+        auto *container = new QWidget(this);
+        container->setLayout(row);
+        container->setFixedHeight(standardRowHeight_);
+        root->addWidget(container);
+    };
+
+    root = addSectionCard(root);
+    const QString muted = QStringLiteral("color:%1;font-size:12px;")
+        .arg(UiMode::pick(QStringLiteral("#6B7788"), QStringLiteral("#9AA5B8")));
+
+    // 帧率上限：越低越省性能，画面变化不大时 30 已足够
+    {
+        auto *row = new QHBoxLayout;
+        row->setContentsMargins(0, 0, 0, 0);
+        auto *lab = new QLabel(tr("帧率"), this);
+        lab->setObjectName(QStringLiteral("rowLabel"));
+        lab->setToolTip(tr("只录制画面变化的帧；帧率越低占用越小，卡顿时优先降低帧率"));
+        row->addWidget(lab);
+        row->addStretch(1);
+        auto *group = makeSegmented(row, this,
+            {{QStringLiteral("15"), 15}, {QStringLiteral("24"), 24},
+             {QStringLiteral("30"), 30}, {QStringLiteral("60"), 60}},
+            store_->state.recordFps);
+        addRow(row);
+        connect(group, &QButtonGroup::idClicked, this, [this, group](int id){
+            const int fps = group->button(id)->property("segData").toInt();
+            if (store_->state.recordFps == fps) return;
+            store_->state.recordFps = fps;
+            store_->save();
+        });
+    }
+
+    // 画质：决定码率，标准 / 高清 / 超清
+    {
+        auto *row = new QHBoxLayout;
+        row->setContentsMargins(0, 0, 0, 0);
+        auto *lab = new QLabel(tr("画质"), this);
+        lab->setObjectName(QStringLiteral("rowLabel"));
+        lab->setToolTip(tr("画质越高码率越大，文件也越大；录制代码演示选「高清」即可"));
+        row->addWidget(lab);
+        row->addStretch(1);
+        auto *group = makeSegmented(row, this,
+            {{tr("标准"), 0}, {tr("高清"), 1}, {tr("超清"), 2}},
+            store_->state.recordQuality);
+        addRow(row);
+        connect(group, &QButtonGroup::idClicked, this, [this, group](int id){
+            const int quality = group->button(id)->property("segData").toInt();
+            if (store_->state.recordQuality == quality) return;
+            store_->state.recordQuality = quality;
+            store_->save();
+        });
+    }
+
+    // 鼠标指针：桌面复制不包含光标，这里由软件自己叠上去
+    {
+        auto *row = new QHBoxLayout;
+        row->setContentsMargins(0, 0, 0, 0);
+        auto *lab = new QLabel(tr("录制鼠标指针"), this);
+        lab->setObjectName(QStringLiteral("rowLabel"));
+        row->addWidget(lab);
+        row->addStretch(1);
+        auto *box = new WhiteCheckBox(this);
+        box->setChecked(store_->state.recordCursor);
+        row->addWidget(box);
+        addRow(row);
+        connect(box, &QCheckBox::toggled, this, [this](bool on){
+            store_->state.recordCursor = on;
+            store_->save();
+        });
+    }
+
+    // 系统声音：采集默认扬声器的回环；麦克风：与系统声音混合成一条音轨
+    {
+        auto *row = new QHBoxLayout;
+        row->setContentsMargins(0, 0, 0, 0);
+        auto *lab = new QLabel(tr("系统声音"), this);
+        lab->setObjectName(QStringLiteral("rowLabel"));
+        lab->setToolTip(tr("录制电脑正在播放的声音（扬声器回环），不需要额外驱动"));
+        row->addWidget(lab);
+        row->addStretch(1);
+        auto *box = new WhiteCheckBox(this);
+        box->setChecked(store_->state.recordSystemAudio);
+        row->addWidget(box);
+        addRow(row);
+        connect(box, &QCheckBox::toggled, this, [this](bool on){
+            store_->state.recordSystemAudio = on;
+            store_->save();
+        });
+    }
+    // 麦克风：右侧「检测设备」，设备列表作为二级设置（单选）
+    {
+        auto *row = new QHBoxLayout;
+        row->setContentsMargins(0, 0, 0, 0);
+        auto *lab = new QLabel(tr("麦克风"), this);
+        lab->setObjectName(QStringLiteral("rowLabel"));
+        lab->setToolTip(tr("选择要录制的麦克风；与系统声音混合后写入同一条音轨"));
+        row->addWidget(lab);
+        row->addStretch(1);
+        auto *detect = new QPushButton(tr("检测设备"), this);
+        detect->setCursor(Qt::PointingHandCursor);
+        row->addWidget(detect);
+        addRow(row);
+
+        micDeviceBox_ = new QWidget(this);
+        micDeviceLayout_ = new QVBoxLayout(micDeviceBox_);
+        micDeviceLayout_->setContentsMargins(16, 0, 0, 0);
+        micDeviceLayout_->setSpacing(10);
+        root->addWidget(micDeviceBox_);
+
+        connect(detect, &QPushButton::clicked, this, &SettingsDialog::rebuildMicDevices);
+        rebuildMicDevices();   // 打开设置时自动检测一次
+    }
+
+    // 保存位置：主行只放标题与「更改」，路径作为二级设置单独一行（往里收）
+    {
+        auto folderPath = [this]{
+            QString dir = store_->state.recordFolder;
+            if (dir.isEmpty()) dir = QDir(store_->root).filePath(QStringLiteral("Recordings"));
+            return QDir::toNativeSeparators(dir);
+        };
+
+        auto *row = new QHBoxLayout;
+        row->setContentsMargins(0, 0, 0, 0);
+        auto *lab = new QLabel(tr("保存位置"), this);
+        lab->setObjectName(QStringLiteral("rowLabel"));
+        row->addWidget(lab);
+        row->addStretch(1);
+        auto *browseButton = new QPushButton(tr("更改"), this);
+        row->addWidget(browseButton);
+        addRow(row);
+
+        auto *detailBox = new QWidget(this);
+        auto *detailLayout = new QHBoxLayout(detailBox);
+        detailLayout->setContentsMargins(16, 0, 0, 0);
+        detailLayout->setSpacing(10);
+
+        recordPathLabel_ = new QLabel(this);
+        recordPathLabel_->setStyleSheet(muted);
+        // 水平方向忽略 sizeHint：路径再长也不会把整行撑出去，由 resize 时做中间省略
+        recordPathLabel_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+        recordPathLabel_->installEventFilter(this);
+        recordPathFull_ = folderPath();
+        recordPathLabel_->setText(recordPathFull_);
+        recordPathLabel_->setToolTip(recordPathFull_);
+
+        auto *openButton = new QPushButton(tr("打开"), this);
+        detailLayout->addWidget(recordPathLabel_, 1);
+        detailLayout->addWidget(openButton);
+        root->addWidget(detailBox);
+
+        connect(openButton, &QPushButton::clicked, this, [folderPath]{
+            const QString dir = folderPath();
+            QDir().mkpath(dir);
+            QDesktopServices::openUrl(QUrl::fromLocalFile(dir));
+        });
+        connect(browseButton, &QPushButton::clicked, this, [this, folderPath]{
+            const QString dir = QFileDialog::getExistingDirectory(
+                this, tr("选择录像保存目录"), folderPath());
+            if (dir.isEmpty()) return;
+            store_->state.recordFolder = QDir::fromNativeSeparators(dir);
+            store_->save();
+            recordPathFull_ = folderPath();
+            refreshRecordPathLabel();
+        });
+    }
+
+    auto *hint = new QLabel(
+        tr("录制时再按一次快捷键即可停止；控制条只显示在屏幕上，不会被录进画面。"), this);
+    hint->setWordWrap(true);
+    hint->setStyleSheet(QStringLiteral("QLabel{color:%1;font-size:12px;}")
+        .arg(UiMode::pick(QStringLiteral("#7D8797"), QStringLiteral("#8B95A8"))));
+    root->addWidget(hint);
+}
+
+void SettingsDialog::refreshRecordPathLabel()
+{
+    if (!recordPathLabel_) return;
+    const int width = qMax(90, recordPathLabel_->width());
+    const QString elided = recordPathLabel_->fontMetrics().elidedText(
+        recordPathFull_, Qt::ElideMiddle, width);
+    if (elided != recordPathLabel_->text()) recordPathLabel_->setText(elided);
+    recordPathLabel_->setToolTip(recordPathFull_);
+}
+
+// 枚举麦克风并以二级设置列出：只有一个设备时选中它，没有时不选，多个时选系统默认
+void SettingsDialog::rebuildMicDevices()
+{
+    if (!micDeviceLayout_) return;
+
+    while (QLayoutItem *item = micDeviceLayout_->takeAt(0)) {
+        if (QWidget *widget = item->widget()) widget->deleteLater();
+        delete item;
+    }
+    if (micDeviceGroup_) {
+        micDeviceGroup_->deleteLater();
+        micDeviceGroup_ = nullptr;
+    }
+
+    const QString muted = QStringLiteral("QLabel{font-size:12px;color:%1;}")
+        .arg(UiMode::pick(QStringLiteral("#6B7788"), QStringLiteral("#9AA5B8")));
+
+    const QList<AudioDeviceInfo> devices = inputDevices();
+    if (devices.isEmpty()) {
+        auto *empty = new QLabel(tr("没有检测到麦克风"), this);
+        empty->setStyleSheet(muted);
+        micDeviceLayout_->addWidget(empty);
+        if (!store_->state.recordMicDeviceId.isEmpty()) {
+            store_->state.recordMicDeviceId.clear();
+            store_->save();
+        }
+        return;
+    }
+
+    QString selected = store_->state.recordMicDeviceId;
+    bool exists = false;
+    for (const AudioDeviceInfo &device : devices)
+        if (device.id == selected) { exists = true; break; }
+    if (!exists) {
+        if (devices.size() == 1) {
+            selected = devices.first().id;
+        } else {
+            selected.clear();
+            for (const AudioDeviceInfo &device : devices)
+                if (device.isDefault) { selected = device.id; break; }
+            if (selected.isEmpty()) selected = devices.first().id;
+        }
+    }
+    if (selected != store_->state.recordMicDeviceId) {
+        store_->state.recordMicDeviceId = selected;
+        store_->save();
+    }
+
+    micDeviceGroup_ = new QButtonGroup(this);
+    micDeviceGroup_->setExclusive(true);
+    for (const AudioDeviceInfo &device : devices) {
+        // 与自动清理等开关行一致：左侧文字、右侧勾选框、行高与字号统一
+        auto *row = new QWidget(this);
+        auto *layout = new QHBoxLayout(row);
+        layout->setContentsMargins(0, 0, 0, 0);
+
+        auto *lab = new QLabel(this);
+        lab->setObjectName(QStringLiteral("rowLabel"));
+        lab->ensurePolished();
+        const QString label = device.isDefault
+            ? tr("%1（默认）").arg(device.name) : device.name;
+        lab->setText(lab->fontMetrics().elidedText(label, Qt::ElideRight, 380));
+        lab->setToolTip(device.name + QLatin1Char('\n') + device.id);
+        layout->addWidget(lab);
+        layout->addStretch(1);
+
+        auto *box = new WhiteCheckBox(this);
+        box->setChecked(device.id == selected);
+        layout->addWidget(box);
+        row->setFixedHeight(standardRowHeight_ > 0 ? standardRowHeight_ : 38);
+
+        micDeviceGroup_->addButton(box);
+        micDeviceLayout_->addWidget(row);
+
+        const QString id = device.id;
+        connect(box, &QCheckBox::toggled, this, [this, id](bool on){
+            if (!on || store_->state.recordMicDeviceId == id) return;
+            store_->state.recordMicDeviceId = id;
+            store_->save();
+        });
+    }
+}
+
+void SettingsDialog::updateShelfDependentRows()
+{
+    // 关闭挂图时只影响「新图片自动上绳」，挂绳本身与顶部弹出照常
+    if (hangCheck_) hangCheck_->setEnabled(store_->state.shelfEnabled);
+}
+
 void SettingsDialog::applyLimitChange(bool images)
 {
     if (limitPrompting_) return;   // 弹窗获得焦点会再次触发 editingFinished，避免重复弹窗
@@ -1085,6 +1440,7 @@ bool SettingsDialog::eventFilter(QObject *watched, QEvent *event)
     QKeySequenceEdit *hotkeyEdit = nullptr;
     if (watched == hotkeyEdit_) hotkeyEdit = hotkeyEdit_;
     else if (watched == captureHotkeyEdit_) hotkeyEdit = captureHotkeyEdit_;
+    else if (watched == recordHotkeyEdit_) hotkeyEdit = recordHotkeyEdit_;
 
     if (hotkeyEdit && event->type() == QEvent::FocusIn) {
         // 点击聚焦后清空，仅清空当前编辑器并居中提示等待用户按下新键
@@ -1095,10 +1451,14 @@ bool SettingsDialog::eventFilter(QObject *watched, QEvent *event)
         QTimer::singleShot(0, hotkeyEdit, [this, hotkeyEdit]{
             applyHotkeyPlaceholder(hotkeyEdit);
         });
-    } else if ((watched == hotkeyLine_ || watched == captureHotkeyLine_)
+    } else if (watched == recordPathLabel_ && event->type() == QEvent::Resize) {
+        refreshRecordPathLabel();
+    } else if ((watched == hotkeyLine_ || watched == captureHotkeyLine_
+                || watched == recordHotkeyLine_)
                && event->type() == QEvent::Resize) {
         auto *line = static_cast<QLineEdit *>(watched);
-        QLabel *hint = watched == captureHotkeyLine_ ? captureHotkeyHint_ : hotkeyHint_;
+        QLabel *hint = watched == hotkeyLine_ ? hotkeyHint_
+            : watched == captureHotkeyLine_ ? captureHotkeyHint_ : recordHotkeyHint_;
         if (hint) hint->setGeometry(line->rect());
     } else if (hotkeyEdit
                && (event->type() == QEvent::KeyPress
@@ -1121,8 +1481,8 @@ bool SettingsDialog::eventFilter(QObject *watched, QEvent *event)
             else
                 modifiers &= ~modifier;
             QTimer::singleShot(0, hotkeyEdit, [this, hotkeyEdit, modifiers]{
-                QLineEdit *line = hotkeyEdit == captureHotkeyEdit_
-                    ? captureHotkeyLine_ : hotkeyLine_;
+                QLineEdit *line = hotkeyEdit == captureHotkeyEdit_ ? captureHotkeyLine_
+                    : hotkeyEdit == recordHotkeyEdit_ ? recordHotkeyLine_ : hotkeyLine_;
                 if (!line || !hotkeyEdit->hasFocus()
                     || !hotkeyEdit->keySequence().isEmpty()) return;
                 QStringList keys;
@@ -1145,9 +1505,15 @@ bool SettingsDialog::eventFilter(QObject *watched, QEvent *event)
 void SettingsDialog::applyHotkeyPlaceholder(QKeySequenceEdit *edit)
 {
     if (!edit) return;
-    const bool capture = edit == captureHotkeyEdit_;
-    QLineEdit *&line = capture ? captureHotkeyLine_ : hotkeyLine_;
-    QLabel *&hint = capture ? captureHotkeyHint_ : hotkeyHint_;
+    QLineEdit **lineSlot = nullptr;
+    QLabel **hintSlot = nullptr;
+    if (edit == hotkeyEdit_) { lineSlot = &hotkeyLine_; hintSlot = &hotkeyHint_; }
+    else if (edit == captureHotkeyEdit_) { lineSlot = &captureHotkeyLine_; hintSlot = &captureHotkeyHint_; }
+    else if (edit == recordHotkeyEdit_) { lineSlot = &recordHotkeyLine_; hintSlot = &recordHotkeyHint_; }
+    if (!lineSlot || !hintSlot) return;
+
+    QLineEdit *&line = *lineSlot;
+    QLabel *&hint = *hintSlot;
 
     if (!line) {
         line = edit->findChild<QLineEdit *>();
@@ -1345,7 +1711,7 @@ void SettingsDialog::buildShortcuts(QVBoxLayout *root)
         root->addWidget(container);
     };
 
-    // 五条快捷键行与其它设置页等高；按键框本身也保持统一尺寸
+    // 六条快捷键行与其它设置页等高；按键框本身也保持统一尺寸
     const QString boxStyle = QStringLiteral("QLabel{background:")
         + UiMode::pick("#F4F7FC", "#2A303C")
         + ";border:1px solid " + UiMode::pick("#E1E6EE", "#3A414F")
@@ -1373,10 +1739,12 @@ void SettingsDialog::buildShortcuts(QVBoxLayout *root)
         return wrap;
     };
 
-    // 可修改热键：两个编辑器共用创建与提交逻辑，状态和提示层彼此独立
-    auto makeHotkeyBox = [this](const QString &sequence, bool capture) -> QWidget * {
+    // 可修改热键：三个编辑器共用创建与提交逻辑，状态和提示层彼此独立
+    // which：0 显示/收起挂绳、1 区域截图、2 录屏
+    auto makeHotkeyBox = [this](const QString &sequence, int which) -> QWidget * {
         auto *edit = new QKeySequenceEdit(this);
-        if (capture) captureHotkeyEdit_ = edit;
+        if (which == 1) captureHotkeyEdit_ = edit;
+        else if (which == 2) recordHotkeyEdit_ = edit;
         else hotkeyEdit_ = edit;
         edit->setMaximumSequenceLength(1);
         edit->setClearButtonEnabled(false);
@@ -1386,7 +1754,7 @@ void SettingsDialog::buildShortcuts(QVBoxLayout *root)
         applyHotkeyPlaceholder(edit);
         edit->installEventFilter(this);
 
-        // 与只读行同构：按键框 + 锁位宽度的空白占位，保证五行按键框左右缘完全对齐
+        // 与只读行同构：按键框 + 锁位宽度的空白占位，保证各行按键框左右缘完全对齐
         auto *editWrap = new QWidget(this);
         auto *eh = new QHBoxLayout(editWrap);
         eh->setContentsMargins(0, 0, 0, 0);
@@ -1396,14 +1764,18 @@ void SettingsDialog::buildShortcuts(QVBoxLayout *root)
         lockSpace->setFixedWidth(22);
         eh->addWidget(lockSpace);
 
-        connect(edit, &QKeySequenceEdit::editingFinished, this, [this, edit, capture]{
+        connect(edit, &QKeySequenceEdit::editingFinished, this, [this, edit, which]{
             edit->clearFocus();   // 完整组合键或取消录入后均退出编辑，避免继续捕获按键
             const QKeySequence seq = edit->keySequence();
-            QString &saved = capture ? store_->state.captureHotkey : store_->state.toggleHotkey;
-            auto restore = [this, edit, capture]{
+            QString &saved = which == 1 ? store_->state.captureHotkey
+                           : which == 2 ? store_->state.recordHotkey
+                                        : store_->state.toggleHotkey;
+            auto restore = [this, edit, which]{
                 const QSignalBlocker b(edit);
-                edit->setKeySequence(QKeySequence(capture ? store_->state.captureHotkey
-                                                          : store_->state.toggleHotkey));
+                edit->setKeySequence(QKeySequence(
+                    which == 1 ? store_->state.captureHotkey
+                  : which == 2 ? store_->state.recordHotkey
+                               : store_->state.toggleHotkey));
                 applyHotkeyPlaceholder(edit);
             };
             if (seq.isEmpty()) { restore(); return; }   // 清空视为取消，保持原热键可用
@@ -1418,15 +1790,29 @@ void SettingsDialog::buildShortcuts(QVBoxLayout *root)
             if (text == saved) { applyHotkeyPlaceholder(edit); return; }
             saved = text;
             store_->save();
-            if (capture) emit captureHotkeyChanged(text);
+            if (which == 1) emit captureHotkeyChanged(text);
+            else if (which == 2) emit recordHotkeyChanged(text);
             else emit toggleHotkeyChanged(text);
             applyHotkeyPlaceholder(edit);
         });
         return editWrap;
     };
 
-    addRow(tr("显示 / 收起挂绳"), makeHotkeyBox(store_->state.toggleHotkey, false));
-    addRow(tr("区域截图"), makeHotkeyBox(store_->state.captureHotkey, true));
+    addRow(tr("显示 / 收起挂绳"), makeHotkeyBox(store_->state.toggleHotkey, 0));
+    addRow(tr("区域截图"), makeHotkeyBox(store_->state.captureHotkey, 1));
+    addRow(tr("录屏"), makeHotkeyBox(store_->state.recordHotkey, 2));
+
+    // 区域截图工具的内置快捷键：只展示，不可修改
+    const QString shotTip = tr("截图工具内置快捷键，无法在此修改。");
+    addRow(tr("截图 · 工具切换"),
+        keyBox(QStringLiteral("V R E A F M T"),
+               tr("截图工具内置快捷键：选择 / 矩形 / 椭圆 / 箭头 / 画笔 / 马赛克 / 文字，无法在此修改。")));
+    addRow(tr("截图 · 撤销"), keyBox(QStringLiteral("Ctrl+Z"), shotTip));
+    addRow(tr("截图 · 恢复"), keyBox(QStringLiteral("Ctrl+Y / Ctrl+Shift+Z"), shotTip));
+    addRow(tr("截图 · 另存为"), keyBox(QStringLiteral("Ctrl+S"), shotTip));
+    addRow(tr("截图 · 完成"), keyBox(QStringLiteral("Enter / 双击"), shotTip));
+    addRow(tr("截图 · 取消"), keyBox(QStringLiteral("Esc / 右键"), shotTip));
+    addRow(tr("截图 · 正方形选区"), keyBox(QStringLiteral("Shift"), shotTip));
 
     // 不可修改：保留图片查看器的三行内置只读快捷键
     addRow(tr("图片查看器 · 切换图片"), keyBox(QStringLiteral("← / →"),
@@ -1546,8 +1932,8 @@ void SettingsDialog::refreshAccentStyles()
         .arg(Accent::softHex())
         .arg(Accent::softTextHex())
         .arg(Accent::strongHex());
-    // 两个热键输入框同时刷新主题色，避免截图热键沿用旧样式
-    for (QLineEdit *line : {hotkeyLine_, captureHotkeyLine_})
+    // 三个热键输入框同时刷新主题色，避免截图 / 录屏热键沿用旧样式
+    for (QLineEdit *line : {hotkeyLine_, captureHotkeyLine_, recordHotkeyLine_})
         if (line) line->setStyleSheet(hotkeyStyle);
 
     for (QAbstractButton *dot : accentDots_) {

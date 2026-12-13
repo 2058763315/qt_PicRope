@@ -276,6 +276,13 @@ void ShelfWindow::setHoldOpen(bool hold)
     if (hold) awaySince_ = -1;
 }
 
+void ShelfWindow::setHangImagesEnabled(bool on)
+{
+    if (hangImages_ == on) return;
+    hangImages_ = on;
+    rebuild();   // 卡片按开关重建；关掉后连空状态提示也不画
+}
+
 void ShelfWindow::setEdgePopupEnabled(bool on)
 {
     edgePopup_ = on;
@@ -519,7 +526,8 @@ void ShelfWindow::rebuild()
     }
     cards_.clear();
 
-    for (int i = 0; i < gallery_->items.size(); ++i) {
+    const int count = hangImages_ ? gallery_->items.size() : 0;
+    for (int i = 0; i < count; ++i) {
         ShotCard *card = makeCard(gallery_->items[i], i);
         card->setParent(container_);
         cards_.append(card);
@@ -713,10 +721,29 @@ void ShelfWindow::paintEvent(QPaintEvent *)
         p.drawRoundedRect(QRectF(dock.left() + 8, dock.top() + 2.5, dock.width() - 16, 2), 1, 1);
     }
 
-    // 空状态提示卡片
-    if (cards_.isEmpty()) {
+    // 空状态提示卡片（关闭挂图时不显示）
+    if (cards_.isEmpty() && hangImages_) {
         const QRect area = scroll_->geometry();
-        const qreal cw = qMin<qreal>(372, area.width() - 40);
+
+        QFont titleFont = font();
+        titleFont.setPixelSize(17);
+        titleFont.setBold(true);
+        QFont descFont = font();
+        descFont.setPixelSize(14);
+        QFont hintFont = font();
+        hintFont.setPixelSize(13);
+
+        const QString desc = tr("截图或复制图片后，会自动挂到这里");
+        const QString keys = tr("%1 截图 · 单击图片即复制")
+            .arg(QKeySequence(store_->state.captureHotkey)
+                     .toString(QKeySequence::NativeText));
+
+        // 文案长度随语言变化很大（英文明显更长）：按实际文字宽度决定卡片宽度，
+        // 避免居中对齐时被裁掉两端；最宽 372，可用宽度不足时再收缩。
+        const int need = qMax(QFontMetrics(descFont).horizontalAdvance(desc),
+                              QFontMetrics(hintFont).horizontalAdvance(keys));
+        const qreal cw = qMin<qreal>(qMax<qreal>(372, need + 56),
+                                     qMax<qreal>(220, area.width() - 40));
         const QRectF hint(area.left() + (area.width() - cw) / 2.0, 50, cw, 92);
 
         for (int i = 6; i >= 1; --i) {
@@ -731,28 +758,19 @@ void ShelfWindow::paintEvent(QPaintEvent *)
         p.setPen(QPen(UiMode::color("#DFE5EE", "#3A414F"), 1));
         p.drawRoundedRect(hint, 16, 16);
 
-        QFont f = font();
-        f.setPixelSize(17);
-        f.setBold(true);
-        p.setFont(f);
+        p.setFont(titleFont);
         p.setPen(UiMode::color("#2B3240", "#E8ECF4"));
         p.drawText(QRectF(hint.left(), hint.top() + 17, hint.width(), 20),
                    Qt::AlignHCenter | Qt::AlignVCenter, tr("当前没有图片"));
 
-        f.setPixelSize(14);
-        f.setBold(false);
-        p.setFont(f);
+        p.setFont(descFont);
         p.setPen(UiMode::color("#6E7886", "#9AA5B8"));
         p.drawText(QRectF(hint.left(), hint.top() + 42, hint.width(), 18),
-                   Qt::AlignHCenter | Qt::AlignVCenter,
-                   tr("截图或复制图片后，会自动挂到这里"));
+                   Qt::AlignHCenter | Qt::AlignVCenter, desc);
 
-        f.setPixelSize(13);
-        p.setFont(f);
+        p.setFont(hintFont);
         p.setPen(UiMode::color("#9AA4B2", "#7E8AA0"));
         p.drawText(QRectF(hint.left(), hint.top() + 63, hint.width(), 18),
-                   Qt::AlignHCenter | Qt::AlignVCenter,
-                   tr("%1 截图 · 单击图片即复制")
-                       .arg(QKeySequence(store_->state.captureHotkey).toString(QKeySequence::NativeText)));
+                   Qt::AlignHCenter | Qt::AlignVCenter, keys);
     }
 }
