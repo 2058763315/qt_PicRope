@@ -14,6 +14,7 @@
 #include <QWheelEvent>
 #include <QStyle>
 #include <QDateTime>
+#include <QDir>
 #include <QFontMetrics>
 #include <QIcon>
 #include <QKeySequence>
@@ -64,6 +65,19 @@ QIcon glyphIcon(const QString &kind)
         p.drawLine(QPointF(16, 20), QPointF(27, 20));
         p.drawLine(QPointF(16, 25.5), QPointF(23, 25.5));
         p.restore();
+    } else if (kind == QLatin1String("recordings")) {
+        // 录屏胶卷：圆角屏幕框 + 中间播放三角
+        p.drawRoundedRect(QRectF(7, 10, 26, 20), 4.2, 4.2);
+        QPainterPath play;
+        play.moveTo(17.2, 15.4);
+        play.lineTo(25.4, 20.0);
+        play.lineTo(17.2, 24.6);
+        play.closeSubpath();
+        p.setPen(QPen(ink, 1.8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.setBrush(ink);
+        p.drawPath(play);
+        p.setBrush(Qt::NoBrush);
+        p.setPen(QPen(ink, 3.4));
     } else if (kind == QLatin1String("gear")) {
         // 设置：圆盘 + 八颗齿 + 中心孔
         p.setPen(QPen(ink, 3.0));
@@ -162,7 +176,9 @@ ShelfWindow::ShelfWindow(Gallery *gallery, StateStore *store, QWidget *parent)
 
     // 应用持久化的卡片尺寸 / 不透明度 / 自动收起延迟
     ShotCard::setCardSize(store->state.cardSize);
-    shelfH_ = qMax(kShelfH, ShotCard::cardH + 34);   // 大卡片时窗口随之加高，避免底部被裁切
+    // 右侧菜单最多 5 个按钮（篮子 / 笔记 / 录屏胶卷 / 设置 / 收起）：
+    // 上边距 14 + 托板留空 34 + 5×38 + 6×6 间距 + 下边距 18 = 292，留一点余量避免收起按钮被裁切
+    shelfH_ = qMax(qMax(kShelfH, ShotCard::cardH + 34), 296);
     setWindowOpacity(store->state.shelfOpacity / 100.0);
     awayMs_ = store->state.hideDelayMs;
     edgeMs_ = store->state.showDelayMs;
@@ -203,6 +219,9 @@ ShelfWindow::ShelfWindow(Gallery *gallery, StateStore *store, QWidget *parent)
     textsBtn_ = new ShelfButton(btnCol);
     textsBtn_->setIcon(glyphIcon(QStringLiteral("texts")));
     textsBtn_->setToolTip(tr("文字笔记"));
+    recordingsBtn_ = new ShelfButton(btnCol);
+    recordingsBtn_->setIcon(glyphIcon(QStringLiteral("recordings")));
+    recordingsBtn_->setToolTip(tr("录屏胶卷"));
     settingsBtn_ = new ShelfButton(btnCol);
     settingsBtn_->setIcon(glyphIcon(QStringLiteral("gear")));
     settingsBtn_->setToolTip(tr("设置"));
@@ -211,6 +230,7 @@ ShelfWindow::ShelfWindow(Gallery *gallery, StateStore *store, QWidget *parent)
     hideBtn_->setToolTip(tr("收起绳子"));
     col->addWidget(basketBtn_, 0, Qt::AlignHCenter);
     col->addWidget(textsBtn_, 0, Qt::AlignHCenter);
+    col->addWidget(recordingsBtn_, 0, Qt::AlignHCenter);
     col->addWidget(settingsBtn_, 0, Qt::AlignHCenter);
     col->addWidget(hideBtn_, 0, Qt::AlignHCenter);
     col->addStretch(1);
@@ -219,6 +239,7 @@ ShelfWindow::ShelfWindow(Gallery *gallery, StateStore *store, QWidget *parent)
 
     connect(basketBtn_, &QToolButton::clicked, this, &ShelfWindow::basketRequested);
     connect(textsBtn_, &QToolButton::clicked, this, &ShelfWindow::textsRequested);
+    connect(recordingsBtn_, &QToolButton::clicked, this, &ShelfWindow::recordingsRequested);
     connect(settingsBtn_, &QToolButton::clicked, this, &ShelfWindow::settingsRequested);
     connect(hideBtn_, &QToolButton::clicked, this, &ShelfWindow::slideOut);
 
@@ -231,6 +252,7 @@ ShelfWindow::ShelfWindow(Gallery *gallery, StateStore *store, QWidget *parent)
 
     rebuild();
     updateBadges();
+    refreshMenuButtons();
     startEdgeDetector();
 }
 
@@ -255,17 +277,48 @@ void ShelfWindow::updateBadges()
     textsBtn_->setToolTip(texts > 0
         ? tr("文字笔记 · %1 条").arg(texts)
         : tr("文字笔记"));
+
+    // 录屏胶卷：统计录像目录里的 mp4 数量
+    if (recordingsBtn_) {
+        QString folder = store_->state.recordFolder;
+        if (folder.isEmpty()) folder = QDir(store_->root).filePath(QStringLiteral("Recordings"));
+        const int recordings = QDir(folder).entryList(
+            QStringList() << QStringLiteral("*.mp4"), QDir::Files).size();
+        recordingsBtn_->setBadge(recordings);
+        recordingsBtn_->setToolTip(recordings > 0
+            ? tr("录屏胶卷 · %1 个").arg(recordings)
+            : tr("录屏胶卷"));
+    }
+}
+
+void ShelfWindow::refreshMenuButtons()
+{
+    if (!store_) return;
+    const SavedState &s = store_->state;
+    if (basketBtn_) basketBtn_->setVisible(s.ropeShowBasket);
+    if (textsBtn_) textsBtn_->setVisible(s.ropeShowTexts);
+    if (recordingsBtn_) recordingsBtn_->setVisible(s.ropeShowRecordings);
+    if (settingsBtn_) settingsBtn_->setVisible(s.ropeShowSettings);
+    update();
+}
+
+QRect ShelfWindow::dockRect() const
+{
+    QWidget *self = const_cast<ShelfWindow *>(this);
+    QRect r;
+    for (ShelfButton *btn : { basketBtn_, textsBtn_, recordingsBtn_, settingsBtn_, hideBtn_ }) {
+        if (!btn || btn->isHidden()) continue;
+        const QRect b(btn->mapTo(self, QPoint(0, 0)), btn->size());
+        r = r.isNull() ? b : r.united(b);
+    }
+    return r;
 }
 
 QRect ShelfWindow::toolDockRect() const
 {
-    if (!basketBtn_ || !textsBtn_ || !hideBtn_) return QRect();
-    QWidget *self = const_cast<ShelfWindow *>(this);
-    QRect r(basketBtn_->mapTo(self, QPoint(0, 0)), basketBtn_->size());
-    r = r.united(QRect(textsBtn_->mapTo(self, QPoint(0, 0)), textsBtn_->size()));
-    if (settingsBtn_)
-        r = r.united(QRect(settingsBtn_->mapTo(self, QPoint(0, 0)), settingsBtn_->size()));
-    r = r.united(QRect(hideBtn_->mapTo(self, QPoint(0, 0)), hideBtn_->size()));
+    if (!hideBtn_) return QRect();
+    QRect r = dockRect();
+    if (r.isNull()) return r;
     r.translate(pos());
     return r;
 }
@@ -292,7 +345,7 @@ void ShelfWindow::setEdgePopupEnabled(bool on)
 void ShelfWindow::setCardSize(int level)
 {
     ShotCard::setCardSize(level);
-    shelfH_ = qMax(kShelfH, ShotCard::cardH + 34);
+    shelfH_ = qMax(qMax(kShelfH, ShotCard::cardH + 34), 296);   // 至少容纳 5 个菜单按钮
     if (isVisible() && !placedGeom_.isEmpty()) {
         // 已展开时同步窗口高度，位置保持上沿不变
         setFixedSize(placedGeom_.width(), shelfH_);
@@ -417,6 +470,7 @@ bool ShelfWindow::overInteractive() const
     }
     for (QWidget *w : { static_cast<QWidget *>(basketBtn_),
                         static_cast<QWidget *>(textsBtn_),
+                        static_cast<QWidget *>(recordingsBtn_),
                         static_cast<QWidget *>(settingsBtn_),
                         static_cast<QWidget *>(hideBtn_) }) {
         if (w && w->isVisible()
@@ -604,6 +658,7 @@ void ShelfWindow::refreshUiMode()
     // 工具按钮：图标按新模式重新生成，hover 底色同步
     if (basketBtn_) { basketBtn_->setIcon(glyphIcon(QStringLiteral("basket"))); basketBtn_->applyHoverStyle(); }
     if (textsBtn_) { textsBtn_->setIcon(glyphIcon(QStringLiteral("texts"))); textsBtn_->applyHoverStyle(); }
+    if (recordingsBtn_) { recordingsBtn_->setIcon(glyphIcon(QStringLiteral("recordings"))); recordingsBtn_->applyHoverStyle(); }
     if (settingsBtn_) { settingsBtn_->setIcon(glyphIcon(QStringLiteral("gear"))); settingsBtn_->applyHoverStyle(); }
     if (hideBtn_) { hideBtn_->setIcon(glyphIcon(QStringLiteral("hide"))); hideBtn_->applyHoverStyle(); }
     update();   // dock / 空状态 / 卡片自绘颜色由 paintEvent 按 UiMode 重绘
@@ -683,14 +738,12 @@ void ShelfWindow::paintEvent(QPaintEvent *)
     p.drawEllipse(QPointF(x1 - 0.7, ropeY - 0.9), 1.2, 1.2);
 
     // 右侧工具托板：用一根短绳吊在绳子下方
-    QRect dock;
-    if (basketBtn_ && textsBtn_ && hideBtn_) {
-        dock = QRect(basketBtn_->mapTo(this, QPoint(0, 0)), basketBtn_->size())
-            .united(QRect(textsBtn_->mapTo(this, QPoint(0, 0)), textsBtn_->size()))
-            .united(QRect(hideBtn_->mapTo(this, QPoint(0, 0)), hideBtn_->size()));
-        dock.adjust(-6, -8, 6, 8);
+    if (hideBtn_) {
+        QRect dock = dockRect();
+        if (!dock.isNull()) {
+            dock.adjust(-6, -8, 6, 8);
 
-        const qreal cx = dock.center().x();
+            const qreal cx = dock.center().x();
         p.setPen(QPen(theme_.ropeColor, 2.0, Qt::SolidLine, Qt::RoundCap));
         p.drawLine(QPointF(cx, ropeY + 1.0), QPointF(cx, dock.top() + 2));
         p.setPen(Qt::NoPen);
@@ -719,6 +772,7 @@ void ShelfWindow::paintEvent(QPaintEvent *)
         p.setBrush(QColor(255, 255, 255, UiMode::isDark() ? 40 : 130));
         p.setPen(Qt::NoPen);
         p.drawRoundedRect(QRectF(dock.left() + 8, dock.top() + 2.5, dock.width() - 16, 2), 1, 1);
+        }
     }
 
     // 空状态提示卡片（关闭挂图时不显示）

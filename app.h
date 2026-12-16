@@ -18,6 +18,7 @@ class TrayController;
 class SystemEvents;
 class BasketWindow;
 class TextsWindow;
+class RecordingsWindow;
 class SettingsDialog;
 class UpdateChecker;
 class ImageViewer;
@@ -56,6 +57,7 @@ private:
     void onLocate(CaptureItem *item);
     void onBasket();
     void onTexts();
+    void onRecordings();
     void onSettings();
     void applyTheme(const QString &id);
     void ensurePanels();
@@ -76,6 +78,7 @@ private:
     SystemEvents *events_ = nullptr;
     BasketWindow *basket_ = nullptr;
     TextsWindow *textsWin_ = nullptr;
+    RecordingsWindow *recordingsWin_ = nullptr;
     SettingsDialog *settings_ = nullptr;
     UpdateChecker *updater_ = nullptr;
     ImageViewer *viewer_ = nullptr;
@@ -88,6 +91,7 @@ private:
     RecordBar *recordBar_ = nullptr;
     RecordFrame *recordFrame_ = nullptr;
     QRect recordRegion_;        // 正在录制/刚录制的区域（全局逻辑坐标）
+    bool recordCancelled_ = false;  // 用户在控制条点「取消」：停止后丢弃文件
     bool running_ = false;
     bool trimming_ = false;     // 自动清理进行中，避免 changed 信号递归
 };

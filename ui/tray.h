@@ -29,6 +29,7 @@ signals:
     void toggleRequested();
     void basketRequested();
     void textsRequested();
+    void recordingsRequested();
     void edgePopupChanged(bool enabled);   // 顶部自动弹出的开关
     void collectClipboardChanged(bool on);
     void collectTextClipboardChanged(bool on);

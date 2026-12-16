@@ -64,7 +64,7 @@ void TrayController::buildMenu()
 
     menu_->addAction(tr("图片篮子…"), this, &TrayController::basketRequested);
     menu_->addAction(tr("文字笔记…"), this, &TrayController::textsRequested);
-    actRecord_ = menu_->addAction(tr("开始录屏…"), this, &TrayController::recordRequested);
+    menu_->addAction(tr("录屏胶卷…"), this, &TrayController::recordingsRequested);
     menu_->addSeparator();
     // 勾选 = 已开启“鼠标移到屏幕顶部自动弹出挂绳”，与设置界面同一份状态并持久化
     actEdge_ = menu_->addAction(tr("自动弹出挂绳"));
@@ -92,6 +92,7 @@ void TrayController::buildMenu()
     more->setStyle(QStyleFactory::create(QStringLiteral("Fusion")));
     more->setStyleSheet(menuStyle());
     actCapture_ = more->addAction(tr("区域截图…"), this, &TrayController::captureRequested);
+    actRecord_ = more->addAction(tr("开始录屏…"), this, &TrayController::recordRequested);
     more->addAction(tr("打开收集文件夹"), this, &TrayController::openFolderRequested);
     more->addAction(tr("全部取下（保留文件）"), this, &TrayController::clearShelfRequested);
 

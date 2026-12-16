@@ -13,6 +13,7 @@
 #include <QDialogButtonBox>
 #include <QDir>
 #include <QDirIterator>
+#include <QRegularExpression>
 #include <QEvent>
 #include <QFile>
 #include <QFileDialog>
@@ -96,7 +97,8 @@ protected:
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing);
 
-        const bool on = isChecked();
+        const Qt::CheckState state = checkState();
+        const bool on = state != Qt::Unchecked;
         const qreal top = (height() - 18.4) / 2.0;
         const QRectF box(0.8, top + 0.8, 18.4, 18.4);
 
@@ -108,7 +110,14 @@ protected:
         p.setBrush(on ? Accent::base() : UiMode::color("#FFFFFF", "#2C323F"));
         p.drawRoundedRect(box, 5, 5);
 
-        if (on) {
+        if (state == Qt::PartiallyChecked) {
+            // 半勾选：中间一条横杠（挂绳菜单只显示部分细分项时）
+            p.save();
+            p.translate(0, top);
+            p.setPen(QPen(Qt::white, 2.0, Qt::SolidLine, Qt::RoundCap));
+            p.drawLine(QPointF(5.0, 9.2), QPointF(14.2, 9.2));
+            p.restore();
+        } else if (state == Qt::Checked) {
             // 对号按勾选框中心垂直居中
             p.save();
             p.translate(0, top);
@@ -714,6 +723,11 @@ void SettingsDialog::syncFromState()
     syncCheck(clipCheck_, store_->state.collectClipboard);
     syncCheck(textCheck_, store_->state.collectTextClipboard);
     syncCheck(hangCheck_, store_->state.autoHang);
+    syncCheck(ropeBasketCheck_, store_->state.ropeShowBasket);
+    syncCheck(ropeTextsCheck_, store_->state.ropeShowTexts);
+    syncCheck(ropeRecordingsCheck_, store_->state.ropeShowRecordings);
+    syncCheck(ropeSettingsCheck_, store_->state.ropeShowSettings);
+    updateRopeMenuCheckState();
 
     syncSegmented(sizeGroup_, store_->state.cardSize);
     syncSegmented(opacityGroup_, store_->state.shelfOpacity);
@@ -744,6 +758,7 @@ void SettingsDialog::syncFromState()
     }
     if (imageLimitEdit_) imageLimitEdit_->setText(QString::number(store_->state.imageLimit));
     if (textLimitEdit_) textLimitEdit_->setText(QString::number(store_->state.textLimit));
+    if (recordLimitEdit_) recordLimitEdit_->setText(QString::number(store_->state.recordLimit));
 
     syncSegmented(ocrLangGroup_, store_->state.ocrLanguage);
     syncSegmented(translateGroup_, store_->state.translateProvider);
@@ -902,6 +917,84 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
     connect(hangCheck_, &QCheckBox::toggled, this, [this](bool on){
         emit autoHangChanged(on);
     });
+
+    // 挂绳菜单（一级设置）：右侧竖排按钮显示哪些项由其下的二级细项决定。
+    // 一级勾选 = 细项全选；有任一细项未勾选 = 半勾选；一级取消 = 细项全不选。
+    {
+        auto *row = new QHBoxLayout;
+        row->setContentsMargins(0, 0, 0, 0);
+        auto *lab = new QLabel(tr("挂绳菜单"), this);
+        lab->setObjectName(QStringLiteral("rowLabel"));
+        row->addWidget(lab);
+        row->addStretch(1);
+        ropeMenuCheck_ = new WhiteCheckBox(this);
+        ropeMenuCheck_->setTristate(true);
+        row->addWidget(ropeMenuCheck_);
+        addRow(row);
+
+        // 细项作为二级设置收进来，左侧缩进与麦克风设备列表一致
+        auto *ropeDetail = new QWidget(this);
+        auto *ropeLayout = new QVBoxLayout(ropeDetail);
+        ropeLayout->setContentsMargins(16, 0, 0, 0);
+        ropeLayout->setSpacing(10);
+
+        auto addSubRow = [this, ropeLayout, &rows](const QString &text, bool on) -> QCheckBox * {
+            auto *subRow = new QWidget(this);
+            auto *line = new QHBoxLayout(subRow);
+            line->setContentsMargins(0, 0, 0, 0);
+            auto *subLab = new QLabel(text, this);
+            subLab->setObjectName(QStringLiteral("rowLabel"));
+            line->addWidget(subLab);
+            line->addStretch(1);
+            auto *box = new WhiteCheckBox(this);
+            box->setChecked(on);
+            line->addWidget(box);
+            ropeLayout->addWidget(subRow);
+            rows.append(subRow);
+            return box;
+        };
+
+        ropeBasketCheck_ = addSubRow(tr("图片篮子"), store_->state.ropeShowBasket);
+        ropeTextsCheck_ = addSubRow(tr("文字笔记"), store_->state.ropeShowTexts);
+        ropeRecordingsCheck_ = addSubRow(tr("录屏胶卷"), store_->state.ropeShowRecordings);
+        ropeSettingsCheck_ = addSubRow(tr("设置"), store_->state.ropeShowSettings);
+
+        auto bindSub = [this](QCheckBox *box, bool SavedState::*field) {
+            connect(box, &QCheckBox::toggled, this, [this, field](bool v){
+                store_->state.*field = v;
+                store_->save();
+                emit ropeMenuChanged();
+                updateRopeMenuCheckState();
+            });
+        };
+        bindSub(ropeBasketCheck_, &SavedState::ropeShowBasket);
+        bindSub(ropeTextsCheck_, &SavedState::ropeShowTexts);
+        bindSub(ropeRecordingsCheck_, &SavedState::ropeShowRecordings);
+        bindSub(ropeSettingsCheck_, &SavedState::ropeShowSettings);
+
+        connect(ropeMenuCheck_, &QCheckBox::clicked, this, [this](bool){
+            // 按点击前的实际勾选数决定：全选 → 全取消；未全选（含半勾选）→ 全选
+            QCheckBox *boxes[] = { ropeBasketCheck_, ropeTextsCheck_,
+                                   ropeRecordingsCheck_, ropeSettingsCheck_ };
+            bool SavedState::*fields[] = { &SavedState::ropeShowBasket, &SavedState::ropeShowTexts,
+                                           &SavedState::ropeShowRecordings, &SavedState::ropeShowSettings };
+            int on = 0;
+            for (QCheckBox *b : boxes) if (b && b->isChecked()) ++on;
+            const bool turnOn = on < 4;
+            for (int i = 0; i < 4; ++i) {
+                if (!boxes[i]) continue;
+                const QSignalBlocker block(boxes[i]);
+                boxes[i]->setChecked(turnOn);
+                store_->state.*fields[i] = turnOn;
+            }
+            store_->save();
+            emit ropeMenuChanged();
+            updateRopeMenuCheckState();
+        });
+
+        root->addWidget(ropeDetail);
+        updateRopeMenuCheckState();
+    }
 
     // 开机自启：状态以注册表 Run 项为准，因此安装版在安装向导里勾选的自启
     // 在这里会显示为已勾选，取消勾选即可关闭；绿色版也能直接用这里开启。
@@ -1079,6 +1172,7 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
     };
     imageLimitEdit_ = makeLimitRow(tr("图片篮子上限"), store_->state.imageLimit);
     textLimitEdit_ = makeLimitRow(tr("文字笔记上限"), store_->state.textLimit);
+    recordLimitEdit_ = makeLimitRow(tr("录屏胶卷上限"), store_->state.recordLimit);
     // 以平铺选择的自然高度为准，与外观页一致；勾选框和二级设置也使用相同行高
     standardRowHeight_ = searchRow->sizeHint().height();
     for (QWidget *row : rows) row->setFixedHeight(standardRowHeight_);
@@ -1091,8 +1185,24 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
         if (limitBox_) limitBox_->setVisible(on);
         refreshStorageDetail();   // 自动清理勾选状态决定明细里是否显示上限
     });
-    connect(imageLimitEdit_, &QLineEdit::editingFinished, this, [this]{ applyLimitChange(true); });
-    connect(textLimitEdit_, &QLineEdit::editingFinished, this, [this]{ applyLimitChange(false); });
+    connect(imageLimitEdit_, &QLineEdit::editingFinished, this, [this]{ applyLimitChange(0); });
+    connect(textLimitEdit_, &QLineEdit::editingFinished, this, [this]{ applyLimitChange(1); });
+    connect(recordLimitEdit_, &QLineEdit::editingFinished, this, [this]{ applyLimitChange(2); });
+}
+
+void SettingsDialog::updateRopeMenuCheckState()
+{
+    if (!ropeMenuCheck_) return;
+    int on = 0;
+    for (QCheckBox *box : { ropeBasketCheck_, ropeTextsCheck_,
+                            ropeRecordingsCheck_, ropeSettingsCheck_ }) {
+        if (box && box->isChecked()) ++on;
+    }
+    const QSignalBlocker block(ropeMenuCheck_);
+    if (on >= 4) ropeMenuCheck_->setCheckState(Qt::Checked);
+    else if (on == 0) ropeMenuCheck_->setCheckState(Qt::Unchecked);
+    else ropeMenuCheck_->setCheckState(Qt::PartiallyChecked);
+    ropeMenuCheck_->update();
 }
 
 void SettingsDialog::buildRecord(QVBoxLayout *root)
@@ -1374,12 +1484,15 @@ void SettingsDialog::updateShelfDependentRows()
     if (hangCheck_) hangCheck_->setEnabled(store_->state.shelfEnabled);
 }
 
-void SettingsDialog::applyLimitChange(bool images)
+void SettingsDialog::applyLimitChange(int kind)
 {
     if (limitPrompting_) return;   // 弹窗获得焦点会再次触发 editingFinished，避免重复弹窗
-    QLineEdit *edit = images ? imageLimitEdit_ : textLimitEdit_;
+    QLineEdit *edit = kind == 0 ? imageLimitEdit_
+                    : kind == 1 ? textLimitEdit_ : recordLimitEdit_;
     if (!edit) return;
-    int &limit = images ? store_->state.imageLimit : store_->state.textLimit;
+    int &limit = kind == 0 ? store_->state.imageLimit
+               : kind == 1 ? store_->state.textLimit
+                           : store_->state.recordLimit;
 
     bool ok = false;
     const int value = edit->text().trimmed().toInt(&ok);
@@ -1389,14 +1502,26 @@ void SettingsDialog::applyLimitChange(bool images)
     }
     if (limit == value) return;
 
-    const int current = images ? store_->state.collection.size()
-                               : store_->state.texts.size();
+    int current = 0;
+    if (kind == 0) {
+        current = store_->state.collection.size();
+    } else if (kind == 1) {
+        current = store_->state.texts.size();
+    } else {
+        QString folder = store_->state.recordFolder;
+        if (folder.isEmpty()) folder = QDir(store_->root).filePath(QStringLiteral("Recordings"));
+        current = QDir(folder).entryList(QStringList() << QStringLiteral("*.mp4"),
+                                         QDir::Files).size();
+    }
     if (current > value) {
         // 当前数量已超过新上限：先确认，选「否」则取消本次修改
-        const QString text = images
+        const QString text = kind == 0
             ? tr("当前已存储 %1 张图片，超过新的上限 %2。是否确定修改？")
                   .arg(current).arg(value)
-            : tr("当前已存储 %1 条文字，超过新的上限 %2。是否确定修改？")
+            : kind == 1
+            ? tr("当前已存储 %1 条文字，超过新的上限 %2。是否确定修改？")
+                  .arg(current).arg(value)
+            : tr("当前已存储 %1 个录屏，超过新的上限 %2。是否确定修改？")
                   .arg(current).arg(value);
         QMessageBox box(QMessageBox::Question, tr("自动清理"), text,
                         QMessageBox::Yes | QMessageBox::No);
@@ -1412,12 +1537,13 @@ void SettingsDialog::applyLimitChange(bool images)
 
     limit = value;
     store_->save();
+    if (kind == 2) emit cleanupRequested();   // 录屏上限调整后按新上限立即清理
 }
 
 bool SettingsDialog::eventFilter(QObject *watched, QEvent *event)
 {
     // 上限输入框：回车提交后失焦，不再停留在编辑状态
-    if ((watched == imageLimitEdit_ || watched == textLimitEdit_)
+    if ((watched == imageLimitEdit_ || watched == textLimitEdit_ || watched == recordLimitEdit_)
         && event->type() == QEvent::KeyPress) {
         const int key = static_cast<QKeyEvent *>(event)->key();
         if (key == Qt::Key_Return || key == Qt::Key_Enter) {
@@ -1604,6 +1730,7 @@ void SettingsDialog::buildTextTools(QVBoxLayout *root)
         row->addWidget(lab);
         row->addStretch(1);
         auto *edit = new QLineEdit(value, this);
+        edit->setEchoMode(QLineEdit::Password);   // 默认以圆点形式显示，不直接露出账号与密钥
         edit->setPlaceholderText(placeholder);
         edit->setMinimumWidth(260);
         row->addWidget(edit);
@@ -1626,15 +1753,16 @@ void SettingsDialog::buildTextTools(QVBoxLayout *root)
     testRow->addWidget(testBtn);
     detailLayout->addLayout(testRow);
 
-    auto *hint = new QLabel(tr("在 fanyi-api.baidu.com 申请 appid 与密钥；"
-                               "密钥只保存在本机 data/state.json。"),
+    auto *hint = new QLabel(tr("程序已默认内置翻译接口，请谨慎替换 appid 与密钥，"
+                               "替换后无法恢复默认（除非重装软件）。"),
                             this);
     hint->setWordWrap(true);
     hint->setStyleSheet(QStringLiteral("QLabel{font-size:12px;color:%1;}")
         .arg(UiMode::pick(QStringLiteral("#6B7788"), QStringLiteral("#9AA5B8"))));
-    detailLayout->addWidget(hint);
 
     root->addWidget(detailBox);
+    // 小字说明与一级设置左对齐，不跟随二级设置的缩进
+    root->addWidget(hint);
 
     updateTranslateFieldsEnabled();
 
@@ -2140,14 +2268,26 @@ void SettingsDialog::startStorageScan()
     storageBtn_->setEnabled(false);
     storageBtn_->setText(tr("扫描中…"));
 
+    QString recDir = store_->state.recordFolder;
+    if (recDir.isEmpty()) recDir = QDir(store_->root).filePath(QStringLiteral("Recordings"));
+    QString recArg = QDir::toNativeSeparators(recDir);
+    recArg.replace(QLatin1Char('\''), QStringLiteral("''"));
     const QString ps = QStringLiteral(
         "$root = '%1';"
+        "$recDir = '%2';"
+        "$sep = [IO.Path]::DirectorySeparatorChar;"
         "$img = Get-ChildItem -LiteralPath (Join-Path $root 'Captures') -Recurse -File "
+        "-ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum;"
+        "$rec = Get-ChildItem -LiteralPath $recDir -Filter *.mp4 -File "
         "-ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum;"
         "$all = Get-ChildItem -LiteralPath $root -Recurse -File "
         "-ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum;"
-        "'{0}|{1}' -f [int64]$img.Sum, [int64]$all.Sum")
-        .arg(QDir::toNativeSeparators(store_->root));
+        "$total = [int64]$all.Sum;"
+        "$rootPrefix = $root.TrimEnd($sep) + $sep;"
+        "if (-not $recDir.StartsWith($rootPrefix, [StringComparison]::OrdinalIgnoreCase)) "
+        "{ $total += [int64]$rec.Sum }"
+        "'{0}|{1}|{2}|{3}' -f [int64]$img.Sum, $total, [int64]$rec.Sum, [int]$rec.Count")
+        .arg(QDir::toNativeSeparators(store_->root), recArg);
 
     storageProc_ = new QProcess(this);
     connect(storageProc_, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
@@ -2162,7 +2302,7 @@ void SettingsDialog::startStorageScan()
         storageBtn_->setText(tr("重新扫描"));
 
         const QStringList parts = out.split(QLatin1Char('|'), Qt::SkipEmptyParts);
-        const bool ok = (st == QProcess::NormalExit && code == 0 && parts.size() == 2);
+        const bool ok = (st == QProcess::NormalExit && code == 0 && parts.size() == 4);
         if (!ok) {
             storageSummary_->setStyleSheet(QStringLiteral("color:#C0392B;"));
             storageSummary_->setText(tr("扫描失败"));
@@ -2172,6 +2312,8 @@ void SettingsDialog::startStorageScan()
 
         storageImgBytes_ = parts.at(0).toLongLong();
         storageTotalBytes_ = parts.at(1).toLongLong();
+        storageRecBytes_ = parts.at(2).toLongLong();
+        storageRecCount_ = parts.at(3).toInt();
         storageScanned_ = true;
 
         refreshStorageDetail();
@@ -2203,7 +2345,13 @@ void SettingsDialog::refreshStorageDetail()
         txt += tr("（上限 %1 条）").arg(store_->state.textLimit);
     storageTxt_->setText(txt);
 
-    storageOther_->setText(formatBytes(qMax<qint64>(0, storageTotalBytes_ - storageImgBytes_)));
+    QString rec = tr("%1 个 · %2").arg(storageRecCount_).arg(formatBytes(storageRecBytes_));
+    if (showLimit)
+        rec += tr("（上限 %1 个）").arg(store_->state.recordLimit);
+    if (storageRec_) storageRec_->setText(rec);
+
+    storageOther_->setText(formatBytes(qMax<qint64>(
+        0, storageTotalBytes_ - storageImgBytes_ - storageRecBytes_)));
     storageTotal_->setText(formatBytes(storageTotalBytes_));
 }
 
@@ -2235,6 +2383,10 @@ void SettingsDialog::buildData(QVBoxLayout *root)
     storageBtn_ = new QPushButton(tr("扫描"), storageHeader_);
     storageBtn_->setCursor(Qt::PointingHandCursor);
     storageBtn_->setMinimumHeight(30);
+    // 文本会在「扫描 / 扫描中… / 重新扫描」之间切换，按最长的文本预留宽度避免被截断
+    storageBtn_->setMinimumWidth(
+        storageBtn_->fontMetrics().horizontalAdvance(tr("重新扫描")) + 32);
+    storageBtn_->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
     storageRow->addWidget(storageBtn_);
     storageCol->addWidget(storageHeader_);
 
@@ -2243,8 +2395,8 @@ void SettingsDialog::buildData(QVBoxLayout *root)
     detailGrid->setContentsMargins(0, 0, 0, 0);
     detailGrid->setHorizontalSpacing(16);
     detailGrid->setVerticalSpacing(6);
-    const QStringList names = {tr("图片"), tr("文字笔记"), tr("配置与其它"), tr("总计")};
-    QLabel **targets[] = {&storageImg_, &storageTxt_, &storageOther_, &storageTotal_};
+    const QStringList names = {tr("图片篮子"), tr("文字笔记"), tr("录屏胶卷"), tr("配置与其它"), tr("总计")};
+    QLabel **targets[] = {&storageImg_, &storageTxt_, &storageRec_, &storageOther_, &storageTotal_};
     for (int i = 0; i < names.size(); ++i) {
         auto *name = new QLabel(names.at(i), storageDetail_);
         name->setStyleSheet(QStringLiteral("color:") + UiMode::pick("#7A8699", "#8B95A8") + ";font-size:14px;");
@@ -2336,6 +2488,14 @@ void SettingsDialog::buildData(QVBoxLayout *root)
     orphanRow->addWidget(orphanBtn);
     root->addLayout(orphanRow);
 
+    auto *orphanVideoRow = makeRow(tr("清除无关视频"));
+    orphanVideoRow->addStretch(1);
+    auto *orphanVideoBtn = new QPushButton(tr("清理"), this);
+    orphanVideoBtn->setCursor(Qt::PointingHandCursor);
+    orphanVideoBtn->setMinimumHeight(30);
+    orphanVideoRow->addWidget(orphanVideoBtn);
+    root->addLayout(orphanVideoRow);
+
     auto *clearImagesRow = makeRow(tr("清空图片篮子"));
     clearImagesRow->addStretch(1);
     auto *clearImagesBtn = new QPushButton(tr("清空"), this);
@@ -2352,12 +2512,22 @@ void SettingsDialog::buildData(QVBoxLayout *root)
     clearTextsRow->addWidget(clearTextsBtn);
     root->addLayout(clearTextsRow);
 
-    // 右侧操作按钮统一采用最长文案所需宽度，中英文下都保持左右边缘整齐
+    auto *clearRecordingsRow = makeRow(tr("清空录屏胶卷"));
+    clearRecordingsRow->addStretch(1);
+    auto *clearRecordingsBtn = new QPushButton(tr("清空"), this);
+    clearRecordingsBtn->setCursor(Qt::PointingHandCursor);
+    clearRecordingsBtn->setMinimumHeight(30);
+    clearRecordingsRow->addWidget(clearRecordingsBtn);
+    root->addLayout(clearRecordingsRow);
+
+    // 右侧操作按钮：中文下统一按 4 个汉字的宽度（含左右内边距）；
+    // 英文文案更长时按实际文案宽度扩展，保证任何语言下不被截断且左右边缘对齐
     const QVector<QPushButton *> actionButtons = {
         storageBtn_, exportBtn_, importBtn_, openBtn,
-        orphanBtn, clearImagesBtn, clearTextsBtn
+        orphanBtn, orphanVideoBtn, clearImagesBtn, clearTextsBtn, clearRecordingsBtn
     };
-    int actionWidth = 0;
+    storageBtn_->ensurePolished();
+    int actionWidth = storageBtn_->fontMetrics().horizontalAdvance(QStringLiteral("四个汉字")) + 36;
     for (QPushButton *button : actionButtons) {
         button->ensurePolished();
         actionWidth = qMax(actionWidth, button->sizeHint().width());
@@ -2435,6 +2605,76 @@ void SettingsDialog::buildData(QVBoxLayout *root)
                                   QMessageBox::Yes | QMessageBox::No,
                                   QMessageBox::No) != QMessageBox::Yes) return;
         emit clearTextsRequested();
+        refreshStorageAfterChange();
+    });
+
+    // 清除无关视频：只保留软件自己录制的文件（录屏_yyyyMMdd_HHmmss.mp4 / Record_…），
+    // 其余放进录像目录的视频视为外部文件，移入回收站
+    connect(orphanVideoBtn, &QPushButton::clicked, this, [this, refreshStorageAfterChange]{
+        QString folder = store_->state.recordFolder;
+        if (folder.isEmpty()) folder = QDir(store_->root).filePath(QStringLiteral("Recordings"));
+        QDir dir(folder);
+        static const QRegularExpression own(
+            QStringLiteral("^(?:录屏_|Record_)\\d{8}_\\d{6}(?: \\(\\d+\\))?\\.mp4$"),
+            QRegularExpression::CaseInsensitiveOption);
+        const QStringList filters = {
+            QStringLiteral("*.mp4"), QStringLiteral("*.mov"), QStringLiteral("*.avi"),
+            QStringLiteral("*.mkv"), QStringLiteral("*.wmv"), QStringLiteral("*.flv"),
+            QStringLiteral("*.webm"), QStringLiteral("*.m4v") };
+        QStringList orphans;
+        qint64 totalBytes = 0;
+        const QFileInfoList entries = dir.entryInfoList(filters, QDir::Files);
+        for (const QFileInfo &fi : entries) {
+            if (own.match(fi.fileName()).hasMatch()) continue;
+            orphans.append(fi.absoluteFilePath());
+            totalBytes += fi.size();
+        }
+        if (orphans.isEmpty()) {
+            QMessageBox::information(this, tr("清除无关视频"), tr("没有需要清理的无关视频。"));
+            return;
+        }
+        const QString message = tr("发现 %1 个不受软件控制的视频，共 %2。"
+                                   "这些视频将移入回收站，是否继续？")
+            .arg(orphans.size()).arg(formatBytes(totalBytes));
+        if (QMessageBox::question(this, tr("清除无关视频"), message,
+                                  QMessageBox::Yes | QMessageBox::No,
+                                  QMessageBox::No) != QMessageBox::Yes) return;
+
+        int removed = 0;
+        for (const QString &path : orphans) {
+            if (QFile::moveToTrash(path)) ++removed;
+            store_->state.recordingFavorites.removeAll(path);
+        }
+        store_->save();
+        const int failed = orphans.size() - removed;
+        const QString result = failed > 0
+            ? tr("已清理 %1 个无关视频，%2 个未能移入回收站。").arg(removed).arg(failed)
+            : tr("已清理 %1 个无关视频。").arg(removed);
+        QMessageBox::information(this, tr("清除无关视频"), result);
+        emit recordingsChanged();
+        refreshStorageAfterChange();
+    });
+
+    // 清空录屏胶卷：把录像目录中的全部 mp4 移入回收站，并清掉收藏记录
+    connect(clearRecordingsBtn, &QPushButton::clicked, this, [this, refreshStorageAfterChange]{
+        QString folder = store_->state.recordFolder;
+        if (folder.isEmpty()) folder = QDir(store_->root).filePath(QStringLiteral("Recordings"));
+        QDir dir(folder);
+        const QFileInfoList files = dir.entryInfoList(
+            QStringList() << QStringLiteral("*.mp4"), QDir::Files);
+        if (files.isEmpty() && store_->state.recordingFavorites.isEmpty()) {
+            QMessageBox::information(this, tr("清空录屏胶卷"), tr("录屏胶卷已经是空的。"));
+            return;
+        }
+        if (QMessageBox::question(this, tr("清空录屏胶卷"),
+                                  tr("将清空录屏胶卷中的全部录屏，文件会移入回收站。是否继续？"),
+                                  QMessageBox::Yes | QMessageBox::No,
+                                  QMessageBox::No) != QMessageBox::Yes) return;
+        for (const QFileInfo &fi : files)
+            QFile::moveToTrash(fi.absoluteFilePath());
+        store_->state.recordingFavorites.clear();
+        store_->save();
+        emit recordingsChanged();
         refreshStorageAfterChange();
     });
 
@@ -2591,6 +2831,15 @@ void SettingsDialog::buildData(QVBoxLayout *root)
                            {QStringLiteral("-NoProfile"), QStringLiteral("-Command"), ps});
     });
 
+    // 底部小字：说明数据清理的范围
+    auto *cleanupNote = new QLabel(
+        tr("说明：清除无关图片与清除无关视频只清理不受软件控制、"
+           "通过移动或复制等方式放入对应文件夹的图片或视频。"), this);
+    cleanupNote->setWordWrap(true);
+    cleanupNote->setStyleSheet(QStringLiteral("QLabel{font-size:12px;color:%1;}")
+        .arg(UiMode::pick(QStringLiteral("#6B7788"), QStringLiteral("#9AA5B8"))));
+    root->addWidget(cleanupNote);
+
 }
 
 void SettingsDialog::buildOther(QVBoxLayout *root)
@@ -2626,6 +2875,7 @@ void SettingsDialog::buildOther(QVBoxLayout *root)
         def.images = store_->state.images;
         def.collection = store_->state.collection;
         def.favoriteImages = store_->state.favoriteImages;
+        def.recordingFavorites = store_->state.recordingFavorites;
         def.texts = store_->state.texts;
         store_->state = def;
         store_->save();

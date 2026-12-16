@@ -53,6 +53,16 @@ qreal annotationWidth(int index)
     return widths[qBound(0, index, 2)];
 }
 
+// 点到线段的距离，用于箭头 / 画笔的命中判断
+qreal pointSegmentDistance(const QPointF &p, const QPointF &a, const QPointF &b)
+{
+    const QPointF ab = b - a;
+    const qreal length2 = QPointF::dotProduct(ab, ab);
+    if (length2 < 1e-6) return QLineF(p, a).length();
+    const qreal t = qBound<qreal>(0.0, QPointF::dotProduct(p - a, ab) / length2, 1.0);
+    return QLineF(p, a + ab * t).length();
+}
+
 int annotationFontSize(int index)
 {
     static const int sizes[] = { 17, 24, 32 };
@@ -963,6 +973,7 @@ void ScreenshotOverlay::clearSelection()
     annotationsBeforeMove_.clear();
     hasDraft_ = false;
     movingTextIndex_ = -1;
+    movingAnnotationIndex_ = -1;
     cancelTextEditor();
     updateUndoRedo();
     updateToolbars();
@@ -1037,6 +1048,121 @@ void ScreenshotOverlay::updateMovingText(const QPointF &pos)
     // 限制在选区内，避免移出后被导出裁剪掉。
     annotations_[movingTextIndex_].rect =
         QRectF(clampToSelection(topLeft), QSizeF(1, 1));
+}
+
+QRectF ScreenshotOverlay::annotationBounds(const Annotation &annotation) const
+{
+    switch (annotation.type) {
+    case Annotation::Type::Rectangle:
+    case Annotation::Type::Ellipse:
+    case Annotation::Type::Mosaic:
+        return annotation.rect.normalized();
+    case Annotation::Type::Arrow:
+        return QRectF(annotation.p1, annotation.p2).normalized();
+    case Annotation::Type::Pen: {
+        if (annotation.points.isEmpty()) return QRectF();
+        QRectF bounds(annotation.points.constFirst(), QSizeF(0, 0));
+        for (const QPointF &point : annotation.points)
+            bounds = bounds.united(QRectF(point, QSizeF(0, 0)));
+        return bounds;
+    }
+    case Annotation::Type::Text:
+        return textAnnotationRect(annotation);
+    }
+    return QRectF();
+}
+
+int ScreenshotOverlay::annotationAt(const QPointF &pos, bool outlineOnly) const
+{
+    // 后绘制的覆盖在上层，从后往前找最上层命中的图形标注；文字由 textAnnotationAt 处理。
+    // outlineOnly = true 时只命中描边（用于当前绘制工具下直接拖动同类标注，内部区域仍可绘制新标注）。
+    for (int i = annotations_.size() - 1; i >= 0; --i) {
+        const Annotation &a = annotations_.at(i);
+        if (a.type == Annotation::Type::Text) continue;
+        const qreal width = annotationWidth(a.widthIndex);
+        const qreal tolerance = qMax<qreal>(6.0, width * 2.0 + 2.0);
+        switch (a.type) {
+        case Annotation::Type::Rectangle:
+        case Annotation::Type::Mosaic: {
+            const QRectF rect = a.rect.normalized();
+            if (rect.width() < 1 || rect.height() < 1) break;
+            const QRectF outer = rect.adjusted(-tolerance, -tolerance, tolerance, tolerance);
+            if (!outer.contains(pos)) break;
+            if (!outlineOnly) return i;
+            const qreal inset = tolerance * 0.6;
+            const QRectF inner = rect.adjusted(inset, inset, -inset, -inset);
+            if (inner.width() <= 0 || inner.height() <= 0 || !inner.contains(pos)) return i;
+            break;
+        }
+        case Annotation::Type::Ellipse: {
+            const QRectF rect = a.rect.normalized();
+            const qreal rx = rect.width() / 2.0;
+            const qreal ry = rect.height() / 2.0;
+            if (rx < 1 || ry < 1) break;
+            auto inside = [&](qreal pad){
+                const qreal ax = rx + pad;
+                const qreal ay = ry + pad;
+                if (ax <= 0.5 || ay <= 0.5) return false;
+                const qreal dx = (pos.x() - rect.center().x()) / ax;
+                const qreal dy = (pos.y() - rect.center().y()) / ay;
+                return dx * dx + dy * dy <= 1.0;
+            };
+            if (!inside(tolerance)) break;
+            if (!outlineOnly || !inside(-tolerance * 0.6)) return i;
+            break;
+        }
+        case Annotation::Type::Arrow:
+            if (QLineF(a.p1, a.p2).length() >= 1
+                && pointSegmentDistance(pos, a.p1, a.p2) <= tolerance) return i;
+            break;
+        case Annotation::Type::Pen: {
+            const QVector<QPointF> &points = a.points;
+            if (points.size() == 1) {
+                if (QLineF(pos, points.constFirst()).length() <= tolerance) return i;
+            } else {
+                for (int k = 1; k < points.size(); ++k) {
+                    if (pointSegmentDistance(pos, points.at(k - 1), points.at(k))
+                        <= tolerance) return i;
+                }
+            }
+            break;
+        }
+        case Annotation::Type::Text:
+            break;
+        }
+    }
+    return -1;
+}
+
+bool ScreenshotOverlay::annotationMatchesTool(const Annotation &annotation) const
+{
+    switch (tool_) {
+    case Tool::Rectangle: return annotation.type == Annotation::Type::Rectangle;
+    case Tool::Ellipse:   return annotation.type == Annotation::Type::Ellipse;
+    case Tool::Arrow:     return annotation.type == Annotation::Type::Arrow;
+    case Tool::Pen:       return annotation.type == Annotation::Type::Pen;
+    case Tool::Mosaic:    return annotation.type == Annotation::Type::Mosaic;
+    case Tool::Select:
+    case Tool::Text:      return false;
+    }
+    return false;
+}
+
+void ScreenshotOverlay::updateMovingAnnotation(const QPointF &pos)
+{
+    if (movingAnnotationIndex_ < 0 || movingAnnotationIndex_ >= annotations_.size()) return;
+    QPointF delta = pos - annotationPressPoint_;
+    // 限制在选区内：整个标注的包围盒不越出选区，避免移出后被导出裁剪掉。
+    const QRectF bounds = annotationBounds(annotationBeforeMove_);
+    if (!bounds.isNull()) {
+        const qreal minX = selection_.left() - bounds.left();
+        const qreal maxX = selection_.right() - bounds.right();
+        const qreal minY = selection_.top() - bounds.top();
+        const qreal maxY = selection_.bottom() - bounds.bottom();
+        delta.setX(minX <= maxX ? qBound(minX, delta.x(), maxX) : 0.0);
+        delta.setY(minY <= maxY ? qBound(minY, delta.y(), maxY) : 0.0);
+    }
+    annotations_[movingAnnotationIndex_] = translatedAnnotation(annotationBeforeMove_, delta);
 }
 
 void ScreenshotOverlay::updateResizingSelection(const QPointF &pos)
@@ -1620,11 +1746,23 @@ void ScreenshotOverlay::mousePressEvent(QMouseEvent *event)
             operation_ = Operation::ResizeSelection;
             activeHandle_ = handle;
         } else if (QRectF(selection_).contains(pos)) {
-            operation_ = Operation::MoveSelection;
-            annotationsBeforeMove_ = annotations_;
-            redoAnnotations_.clear();
-            updateUndoRedo();
-            setCursor(Qt::ClosedHandCursor);
+            const int hit = annotationAt(pos);
+            if (hit >= 0) {
+                // 拖动已绘制的图形标注（矩形 / 椭圆 / 箭头 / 画笔 / 马赛克）
+                operation_ = Operation::MoveAnnotation;
+                movingAnnotationIndex_ = hit;
+                annotationPressPoint_ = pos;
+                annotationBeforeMove_ = annotations_.at(hit);
+                redoAnnotations_.clear();
+                updateUndoRedo();
+                setCursor(Qt::ClosedHandCursor);
+            } else {
+                operation_ = Operation::MoveSelection;
+                annotationsBeforeMove_ = annotations_;
+                redoAnnotations_.clear();
+                updateUndoRedo();
+                setCursor(Qt::ClosedHandCursor);
+            }
         } else {
             clearSelection();
             operation_ = Operation::CreateSelection;
@@ -1654,6 +1792,19 @@ void ScreenshotOverlay::mousePressEvent(QMouseEvent *event)
     }
 
     if (!QRectF(selection_).contains(pos)) return;
+    // 当前绘制工具下，按住已有同类标注的描边也能直接拖动它；标注内部仍用于绘制新标注。
+    const int outlineHit = annotationAt(pos, true);
+    if (outlineHit >= 0 && annotationMatchesTool(annotations_.at(outlineHit))) {
+        operation_ = Operation::MoveAnnotation;
+        movingAnnotationIndex_ = outlineHit;
+        annotationPressPoint_ = pos;
+        annotationBeforeMove_ = annotations_.at(outlineHit);
+        redoAnnotations_.clear();
+        updateUndoRedo();
+        setCursor(Qt::ClosedHandCursor);
+        update();
+        return;
+    }
     operation_ = Operation::DrawAnnotation;
     pressPoint_ = clampToSelection(pos);
     draft_ = Annotation();
@@ -1698,6 +1849,9 @@ void ScreenshotOverlay::mouseMoveEvent(QMouseEvent *event)
     case Operation::MoveText:
         updateMovingText(pos);
         break;
+    case Operation::MoveAnnotation:
+        updateMovingAnnotation(pos);
+        break;
     case Operation::WindowClick: {
         // 点在高亮窗口内后移动：超过拖拽阈值即转为自定义框选（锚点为按下位置）
         const QPointF delta = pos - pressPoint_;
@@ -1734,6 +1888,12 @@ void ScreenshotOverlay::mouseMoveEvent(QMouseEvent *event)
             } else {
                 setCursor(Qt::CrossCursor);
             }
+        } else if (tool_ != Tool::Text) {
+            const int hit = annotationAt(pos, true);
+            if (hit >= 0 && annotationMatchesTool(annotations_.at(hit)))
+                setCursor(Qt::OpenHandCursor);
+            else
+                setCursor(Qt::CrossCursor);
         } else {
             setCursor(tool_ == Tool::Text ? Qt::IBeamCursor : Qt::CrossCursor);
         }
@@ -1782,6 +1942,11 @@ void ScreenshotOverlay::mouseReleaseEvent(QMouseEvent *event)
         updateMovingText(event->position());
         operation_ = Operation::None;
         movingTextIndex_ = -1;
+        break;
+    case Operation::MoveAnnotation:
+        updateMovingAnnotation(event->position());
+        operation_ = Operation::None;
+        movingAnnotationIndex_ = -1;
         break;
     case Operation::WindowClick:
         // 未拖动（纯点击）→ 确认高亮窗口为正式选区

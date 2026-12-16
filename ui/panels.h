@@ -151,3 +151,39 @@ private:
     QString lastQuery_;          // 上一次的搜索词，用于识别“清空搜索框”
     bool refreshing_ = false;
 };
+
+// 录屏胶卷：列出录制好的视频文件，双击播放，可定位与删除
+class RecordingsWindow : public PanelWindow
+{
+    Q_OBJECT
+public:
+    explicit RecordingsWindow(StateStore *store, QWidget *parent = nullptr);
+
+    void refresh();
+    QString folderPath() const;
+
+signals:
+    void openRequested(const QStringList &paths);
+    void deleteRequested(const QStringList &paths);
+    void locateRequested(const QString &path);
+    void openFolderRequested();
+
+private:
+    void updateSummary();
+    void showListMenu(const QPoint &pos);
+    void toggleFavorites();
+    bool isFavorite(const QString &path) const;
+    void setFavorite(const QStringList &paths, bool on);
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override;
+
+    StateStore *store_;
+    QLineEdit *search_ = nullptr;
+    QListWidget *list_ = nullptr;
+    QLabel *summary_ = nullptr;
+    QPushButton *deleteBtn_ = nullptr;
+    QPushButton *favoriteBtn_ = nullptr;
+    bool favoritesOnly_ = false;
+    bool refreshing_ = false;
+};

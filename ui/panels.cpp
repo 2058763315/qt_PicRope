@@ -16,7 +16,7 @@
 #include <QLabel>
 #include <QPainter>
 #include <QPainterPath>
-#include <QPainterPath>
+#include <QLinearGradient>
 #include <QMouseEvent>
 #include <QGuiApplication>
 #include <QScreen>
@@ -28,11 +28,21 @@
 #include <QIcon>
 #include <QPixmap>
 #include <QFileInfo>
+#include <QDir>
+#include <QDateTime>
+
+// 录屏胶卷缩略图：用 Media Foundation 解码视频首帧
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <mfapi.h>
+#include <mfidl.h>
+#include <mfreadwrite.h>
 #include <QEvent>
 #include <QWheelEvent>
 #include <QScrollBar>
 #include <QStyle>
 #include <QItemSelectionModel>
+#include <QHash>
 #include <QStyledItemDelegate>
 #include <QtMath>
 
@@ -1065,6 +1075,460 @@ bool TextsWindow::eventFilter(QObject *watched, QEvent *event)
         QScrollBar *sb = list_->verticalScrollBar();
         const int step = 36;                          // 每格滚轮滚动像素
         const int degrees = we->angleDelta().y() / 8; // 单位：度
+        int notches = qRound(degrees / 15.0);
+        if (notches == 0) notches = degrees > 0 ? 1 : -1;
+        sb->setValue(sb->value() - notches * step);
+        return true;
+    }
+    return PanelWindow::eventFilter(watched, event);
+}
+
+// =====================================================================
+//  RecordingsWindow — 录屏胶卷
+// =====================================================================
+static QString formatRecordSize(qint64 bytes)
+{
+    if (bytes < 1024) return QStringLiteral("%1 B").arg(bytes);
+    if (bytes < 1024 * 1024)
+        return QStringLiteral("%1 KB").arg(double(bytes) / 1024.0, 0, 'f', 1);
+    if (bytes < 1024LL * 1024 * 1024)
+        return QStringLiteral("%1 MB").arg(double(bytes) / (1024.0 * 1024.0), 0, 'f', 1);
+    return QStringLiteral("%1 GB").arg(double(bytes) / (1024.0 * 1024.0 * 1024.0), 0, 'f', 2);
+}
+
+// 软件启动后首次用到时初始化 Media Foundation，之后保持常驻
+static bool ensureMediaFoundation()
+{
+    // 需要完整初始化（LITE 模式下 Source Reader 无法工作）
+    static const bool ready = SUCCEEDED(MFStartup(MF_VERSION, 0));
+    return ready;
+}
+
+// 解码视频首帧（RGB32）；失败返回空图
+static QImage videoFirstFrame(const QString &path)
+{
+    if (!ensureMediaFoundation()) return QImage();
+    IMFSourceReader *reader = nullptr;
+    const QString native = QDir::toNativeSeparators(path);
+    // 开启高级视频处理，才能把 H.264 解码结果直接转换成 RGB32
+    IMFAttributes *attrs = nullptr;
+    MFCreateAttributes(&attrs, 1);
+    if (attrs)
+        attrs->SetUINT32(MF_SOURCE_READER_ENABLE_ADVANCED_VIDEO_PROCESSING, TRUE);
+    HRESULT hr = MFCreateSourceReaderFromURL(
+        reinterpret_cast<LPCWSTR>(native.utf16()), attrs, &reader);
+    if (attrs) attrs->Release();
+    if (FAILED(hr) || !reader) return QImage();
+
+    reader->SetStreamSelection(static_cast<DWORD>(MF_SOURCE_READER_ALL_STREAMS), FALSE);
+    reader->SetStreamSelection(static_cast<DWORD>(MF_SOURCE_READER_FIRST_VIDEO_STREAM), TRUE);
+
+    bool typeOk = false;
+    IMFMediaType *outType = nullptr;
+    if (SUCCEEDED(MFCreateMediaType(&outType)) && outType) {
+        outType->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Video);
+        outType->SetGUID(MF_MT_SUBTYPE, MFVideoFormat_RGB32);
+        typeOk = SUCCEEDED(reader->SetCurrentMediaType(
+            static_cast<DWORD>(MF_SOURCE_READER_FIRST_VIDEO_STREAM), nullptr, outType));
+        outType->Release();
+    }
+    if (!typeOk) { reader->Release(); return QImage(); }
+
+    UINT32 width = 0, height = 0;
+    IMFMediaType *current = nullptr;
+    if (SUCCEEDED(reader->GetCurrentMediaType(
+            static_cast<DWORD>(MF_SOURCE_READER_FIRST_VIDEO_STREAM), &current)) && current) {
+        MFGetAttributeSize(current, MF_MT_FRAME_SIZE, &width, &height);
+        current->Release();
+    }
+
+    QImage result;
+    if (width > 0 && height > 0) {
+        for (int attempt = 0; attempt < 30; ++attempt) {
+            DWORD flags = 0;
+            LONGLONG timestamp = 0;
+            IMFSample *sample = nullptr;
+            hr = reader->ReadSample(static_cast<DWORD>(MF_SOURCE_READER_FIRST_VIDEO_STREAM),
+                                    0, nullptr, &flags, &timestamp, &sample);
+            if (FAILED(hr)) break;
+            if (flags & MF_SOURCE_READERF_ENDOFSTREAM) {
+                if (sample) sample->Release();
+                break;
+            }
+            if (!sample) continue;
+            IMFMediaBuffer *buffer = nullptr;
+            if (SUCCEEDED(sample->ConvertToContiguousBuffer(&buffer)) && buffer) {
+                BYTE *data = nullptr;
+                DWORD length = 0;
+                if (SUCCEEDED(buffer->Lock(&data, nullptr, &length)) && data) {
+                    const QImage view(data, int(width), int(height), int(width * 4),
+                                      QImage::Format_RGB32);
+                    result = view.copy();
+                    buffer->Unlock();
+                }
+                buffer->Release();
+            }
+            sample->Release();
+            break;
+        }
+    }
+    reader->Release();
+    return result;
+}
+
+static QPixmap recordPlaceholderPixmap()
+{
+    static const QPixmap pm = []{
+        QPixmap pix(192, 192);
+        pix.setDevicePixelRatio(2.0);
+        pix.fill(Qt::transparent);
+        QPainter p(&pix);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor("#E8EDF5"));
+        p.drawRoundedRect(QRectF(12, 20, 72, 56), 9, 9);
+        p.setBrush(QColor("#A9B4C5"));
+        QPainterPath tri;
+        tri.moveTo(41, 37); tri.lineTo(60, 48); tri.lineTo(41, 59); tri.closeSubpath();
+        p.drawPath(tri);
+        return pix;
+    }();
+    return pm;
+}
+
+// 首帧居中裁成方形圆角缩略图，右下角叠播放角标（按 96×96 逻辑像素绘制；
+// QPainter 对 DPR=2 的 QPixmap 已自动放大坐标，不能再手动 scale）
+static QPixmap recordPixmap(const QImage &frame)
+{
+    QPixmap pm(192, 192);
+    pm.setDevicePixelRatio(2.0);
+    pm.fill(Qt::transparent);
+    QPainter p(&pm);
+    p.setRenderHint(QPainter::Antialiasing);
+    p.setRenderHint(QPainter::SmoothPixmapTransform);
+
+    QPainterPath clip;
+    clip.addRoundedRect(QRectF(0, 0, 96, 96), 9, 9);
+    p.save();
+    p.setClipPath(clip);
+    if (frame.isNull()) {
+        p.fillRect(QRectF(0, 0, 96, 96), QColor("#E8EDF5"));
+    } else {
+        // 取原图居中的最大正方形，保持原始比例不拉伸
+        QRectF source;
+        if (frame.width() >= frame.height()) {
+            const qreal side = frame.height();
+            source = QRectF((frame.width() - side) / 2.0, 0, side, side);
+        } else {
+            const qreal side = frame.width();
+            source = QRectF(0, (frame.height() - side) / 2.0, side, side);
+        }
+        p.drawImage(QRectF(0, 0, 96, 96), frame, source);
+    }
+    QLinearGradient shade(0, 58, 0, 96);
+    shade.setColorAt(0, QColor(0, 0, 0, 0));
+    shade.setColorAt(1, QColor(0, 0, 0, 95));
+    p.fillRect(QRectF(0, 58, 96, 38), shade);
+    p.restore();
+
+    p.setPen(Qt::NoPen);
+    p.setBrush(QColor(16, 22, 34, 175));
+    p.drawEllipse(QPointF(78, 78), 11, 11);
+    p.setBrush(QColor(255, 255, 255, 240));
+    QPainterPath play;
+    play.moveTo(74.6, 72.4); play.lineTo(84.2, 78); play.lineTo(74.6, 83.6); play.closeSubpath();
+    p.drawPath(play);
+    return pm;
+}
+
+// 带缓存的首帧缩略图（未收藏版本）：同一文件未改动时不重复解码
+static QPixmap recordThumbPixmap(const QFileInfo &info)
+{
+    static QHash<QString, QPixmap> cache;
+    const QString key = info.absoluteFilePath() + QLatin1Char('|')
+        + QString::number(info.lastModified().toMSecsSinceEpoch());
+    const auto hit = cache.constFind(key);
+    if (hit != cache.constEnd()) return hit.value();
+    if (cache.size() > 256) cache.clear();
+    const QImage frame = videoFirstFrame(info.absoluteFilePath());
+    const QPixmap pm = frame.isNull() ? recordPlaceholderPixmap() : recordPixmap(frame);
+    cache.insert(key, pm);
+    return pm;
+}
+
+static QIcon recordThumbFor(const QFileInfo &info, bool favorite)
+{
+    QPixmap pm = recordThumbPixmap(info);
+    if (favorite) {
+        // 已收藏：右上角叠加黄色星标，与图片篮子一致
+        QPainter p(&pm);
+        p.setRenderHint(QPainter::Antialiasing);
+        const qreal radius = 10.0;
+        const QPointF center(96.0 - radius - 3.0, radius + 3.0);
+        p.setPen(Qt::NoPen);
+        QPainterPath star;
+        for (int i = 0; i < 10; ++i) {
+            const qreal angle = -M_PI / 2.0 + i * M_PI / 5.0;
+            const qreal r = (i % 2 == 0) ? radius * 0.72 : radius * 0.32;
+            const QPointF pt(center.x() + qCos(angle) * r, center.y() + qSin(angle) * r);
+            if (i == 0) star.moveTo(pt); else star.lineTo(pt);
+        }
+        star.closeSubpath();
+        p.setBrush(QColor("#FFC400"));
+        p.drawPath(star);
+    }
+    return QIcon(pm);
+}
+
+RecordingsWindow::RecordingsWindow(StateStore *store, QWidget *parent)
+    : PanelWindow(tr("录屏胶卷"), parent), store_(store)
+{
+    setFixedSize(760, 540);   // 与图片篮子、文字笔记统一尺寸
+
+    search_ = new QLineEdit(this);
+    search_->setPlaceholderText(tr("搜索录屏文件名…"));
+    search_->setFixedWidth(360);
+    search_->setMinimumHeight(30);
+    auto *clearBtn = new QToolButton(search_);
+    clearBtn->setIcon(clearTextIcon());
+    clearBtn->setIconSize(QSize(16, 16));
+    clearBtn->setFixedSize(22, 22);
+    clearBtn->setCursor(Qt::PointingHandCursor);
+    clearBtn->setToolTip(tr("清空搜索"));
+    clearBtn->setStyleSheet(QStringLiteral(
+        "QToolButton{background:transparent;border:none;border-radius:11px;}")
+        + "QToolButton:hover{background:" + UiMode::pick("#DCE4F2", "#3A4356") + ";}"
+        + "QToolButton:pressed{background:" + UiMode::pick("#C8D4E8", "#46516A") + ";}");
+    search_->ensurePolished();
+    clearBtn->move(360 - 26, (search_->sizeHint().height() - 22) / 2);
+    connect(clearBtn, &QToolButton::clicked, search_, &QLineEdit::clear);
+    search_->setTextMargins(10, 0, 28, 0);
+    headerLayout()->insertSpacing(1, 12);
+    headerLayout()->insertWidget(2, search_, 0, Qt::AlignVCenter);
+    favoriteBtn_ = new QPushButton(tr("进入收藏"), this);
+    favoriteBtn_->setMinimumHeight(30);
+    favoriteBtn_->setCheckable(true);
+    favoriteBtn_->setCursor(Qt::PointingHandCursor);
+    favoriteBtn_->setToolTip(tr("只显示已收藏的录屏"));
+    headerLayout()->insertWidget(3, favoriteBtn_, 0, Qt::AlignVCenter);
+
+    list_ = new QListWidget(this);
+    list_->setViewMode(QListView::IconMode);
+    list_->setIconSize(QSize(96, 96));
+    list_->setGridSize(QSize(116, 140));
+    list_->setResizeMode(QListView::Adjust);
+    list_->setMovement(QListView::Static);
+    list_->setWordWrap(true);
+    // 图标模式下 spacing 会额外加在每格两侧，导致列数差一格、右侧留白，改为 0 由格子自身留白
+    list_->setSpacing(0);
+    list_->setUniformItemSizes(true);
+    list_->setSelectionMode(QAbstractItemView::ExtendedSelection);
+    list_->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+    list_->viewport()->installEventFilter(this);
+    contentLayout()->addWidget(list_, 1);
+
+    auto *bottom = new QHBoxLayout;
+    summary_ = new QLabel(this);
+    summary_->setObjectName(QStringLiteral("muted"));
+    QFont sf = summary_->font();
+    sf.setPixelSize(14);
+    summary_->setFont(sf);
+    auto *tip = new QLabel(tr("双击播放视频；鼠标拖动可框选，右键可定位或删除"), this);
+    tip->setObjectName(QStringLiteral("muted"));
+    tip->setFont(sf);
+    tip->setWordWrap(true);
+    tip->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    deleteBtn_ = new QPushButton(tr("删除所选"), this);
+    deleteBtn_->setMinimumHeight(36);
+    deleteBtn_->setCursor(Qt::PointingHandCursor);
+    deleteBtn_->setEnabled(false);
+    auto *locateBtn = new QPushButton(tr("打开文件夹"), this);
+    locateBtn->setMinimumHeight(36);
+    locateBtn->setCursor(Qt::PointingHandCursor);
+    bottom->addWidget(summary_, 0, Qt::AlignVCenter);
+    bottom->addSpacing(12);
+    bottom->addWidget(tip, 1, Qt::AlignVCenter);
+    bottom->addWidget(deleteBtn_);
+    bottom->addWidget(locateBtn);
+    contentLayout()->addLayout(bottom);
+
+    connect(search_, &QLineEdit::textChanged, this, [this]{ refresh(); });
+    connect(list_, &QListWidget::itemSelectionChanged, this, [this]{
+        if (refreshing_) return;
+        updateSummary();
+    });
+    connect(list_, &QListWidget::itemDoubleClicked, this, [this](QListWidgetItem *it){
+        if (!it || !(it->flags() & Qt::ItemIsEnabled)) return;
+        emit openRequested(QStringList{ it->data(Qt::UserRole).toString() });
+    });
+    connect(locateBtn, &QPushButton::clicked, this, &RecordingsWindow::openFolderRequested);
+    connect(favoriteBtn_, &QPushButton::clicked, this, &RecordingsWindow::toggleFavorites);
+    connect(deleteBtn_, &QPushButton::clicked, this, [this]{
+        QStringList paths;
+        for (QListWidgetItem *it : list_->selectedItems())
+            if (it->flags() & Qt::ItemIsEnabled)
+                paths.append(it->data(Qt::UserRole).toString());
+        if (!paths.isEmpty()) emit deleteRequested(paths);
+    });
+    list_->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(list_, &QListWidget::customContextMenuRequested, this, &RecordingsWindow::showListMenu);
+    refresh();
+}
+
+QString RecordingsWindow::folderPath() const
+{
+    QString folder = store_->state.recordFolder;
+    if (folder.isEmpty()) folder = QDir(store_->root).filePath(QStringLiteral("Recordings"));
+    return folder;
+}
+
+void RecordingsWindow::refresh()
+{
+    refreshing_ = true;
+    const QString query = search_->text().trimmed();
+    list_->clear();
+
+    // 一行固定 6 个：格宽 =（列表总宽 - 边框 - 滚动条宽）/ 6，始终预留滚动条位置，
+    // 滚动条出现与否都不改变列数与格宽
+    list_->ensurePolished();
+    if (QLayout *lay = layout()) lay->activate();
+    const int sb = list_->style()->pixelMetric(QStyle::PM_ScrollBarExtent, nullptr, list_);
+    const int avail = list_->width() - 2 * list_->frameWidth() - sb;
+    if (avail > 120) {
+        const QSize grid(avail / 6, 140);
+        if (grid != list_->gridSize()) list_->setGridSize(grid);
+    }
+
+    const QFileInfoList files = QDir(folderPath()).entryInfoList(
+        QStringList() << QStringLiteral("*.mp4"), QDir::Files, QDir::Time);
+    for (const QFileInfo &fi : files) {
+        if (!query.isEmpty() && !fi.fileName().contains(query, Qt::CaseInsensitive))
+            continue;
+        const bool favorite = isFavorite(fi.absoluteFilePath());
+        if (favoritesOnly_ && !favorite) continue;
+        auto *item = new QListWidgetItem(recordThumbFor(fi, favorite), fi.fileName(), list_);
+        item->setData(Qt::UserRole, fi.absoluteFilePath());
+        item->setToolTip(favorite
+            ? fi.absoluteFilePath() + QStringLiteral("\n") + tr("已收藏")
+            : fi.absoluteFilePath());
+        item->setSizeHint(QSize(112, 138));
+        item->setTextAlignment(Qt::AlignHCenter | Qt::AlignBottom);
+    }
+    if (list_->count() == 0) {
+        QString emptyText;
+        if (favoritesOnly_) {
+            emptyText = query.isEmpty() ? tr("还没有收藏的录屏")
+                                        : tr("没有匹配的收藏录屏");
+        } else {
+            emptyText = query.isEmpty() ? tr("还没有录屏，按 Ctrl+Alt+R 开始录制")
+                                        : tr("没有匹配的录屏");
+        }
+        auto *empty = new QListWidgetItem(recordPlaceholderPixmap(), emptyText, list_);
+        empty->setFlags(Qt::NoItemFlags);
+        empty->setSizeHint(QSize(112, 138));
+        empty->setTextAlignment(Qt::AlignHCenter | Qt::AlignBottom);
+    }
+    refreshing_ = false;
+    updateSummary();
+}
+
+bool RecordingsWindow::isFavorite(const QString &path) const
+{
+    return store_->state.recordingFavorites.contains(path);
+}
+
+void RecordingsWindow::setFavorite(const QStringList &paths, bool on)
+{
+    QStringList &favorites = store_->state.recordingFavorites;
+    for (const QString &path : paths) {
+        const bool has = favorites.contains(path);
+        if (on && !has) favorites.append(path);
+        else if (!on && has) favorites.removeAll(path);
+    }
+    store_->save();
+    refresh();
+}
+
+void RecordingsWindow::toggleFavorites()
+{
+    favoritesOnly_ = !favoritesOnly_;
+    favoriteBtn_->setChecked(favoritesOnly_);
+    favoriteBtn_->setText(favoritesOnly_ ? tr("退出收藏") : tr("进入收藏"));
+    list_->clearSelection();
+    list_->setCurrentItem(nullptr);
+    refresh();
+    list_->scrollToTop();
+}
+
+void RecordingsWindow::updateSummary()
+{
+    const int total = list_->count();
+    const bool hasItems = total > 0 && (list_->item(0)->flags() & Qt::ItemIsEnabled);
+    const int selected = list_->selectedItems().size();
+    if (selected > 0) {
+        summary_->setText(tr("已选择 %1 个").arg(selected));
+    } else if (!hasItems) {
+        summary_->setText(tr("共 0 个录屏"));
+    } else {
+        const QFileInfoList files = QDir(folderPath()).entryInfoList(
+            QStringList() << QStringLiteral("*.mp4"), QDir::Files);
+        qint64 bytes = 0;
+        for (const QFileInfo &fi : files) bytes += fi.size();
+        summary_->setText(tr("共 %1 个录屏 · %2").arg(files.size()).arg(formatRecordSize(bytes)));
+    }
+    if (deleteBtn_) deleteBtn_->setEnabled(selected > 0);
+}
+
+void RecordingsWindow::showListMenu(const QPoint &pos)
+{
+    QListWidgetItem *item = list_->itemAt(pos);
+    if (!item || !(item->flags() & Qt::ItemIsEnabled)) return;
+    if (!item->isSelected()) {
+        list_->clearSelection();
+        list_->setCurrentItem(item);
+        item->setSelected(true);
+    }
+    QStringList selectedPaths;
+    bool allFavorite = true;
+    for (QListWidgetItem *selected : list_->selectedItems()) {
+        if (!(selected->flags() & Qt::ItemIsEnabled)) continue;
+        const QString p = selected->data(Qt::UserRole).toString();
+        selectedPaths.append(p);
+        if (!isFavorite(p)) allFavorite = false;
+    }
+    if (selectedPaths.isEmpty()) return;
+    QMenu menu(this);
+    menu.setStyle(QStyleFactory::create(QStringLiteral("Fusion")));
+    menu.setStyleSheet(
+        QStringLiteral("QMenu{background:") + UiMode::pick("#FFFFFF", "#262B36")
+        + ";border:1px solid " + UiMode::pick("#E1E6EE", "#3A414F") + ";border-radius:10px;padding:6px;}"
+        + "QMenu::item{padding:6px 26px 6px 14px;border-radius:6px;color:" + UiMode::pick("#2A303A", "#DDE3EE") + ";}"
+        + "QMenu::item:selected{background:" + UiMode::pick("#EEF3FB", "#333B4A")
+        + ";color:" + UiMode::pick("#12233E", "#CFE0FF") + ";}");
+    QAction *favorite = menu.addAction(allFavorite ? tr("取消收藏") : tr("收藏"));
+    QAction *play = menu.addAction(tr("播放"));
+    QAction *locate = menu.addAction(tr("在文件夹中显示"));
+    menu.addSeparator();
+    QAction *del = menu.addAction(tr("删除（移入回收站）"));
+    QAction *chosen = menu.exec(list_->viewport()->mapToGlobal(pos));
+    if (!chosen) return;
+    if (chosen == favorite) {
+        setFavorite(selectedPaths, !allFavorite);
+        return;
+    }
+    if (chosen == play) emit openRequested(QStringList{ selectedPaths.first() });
+    else if (chosen == locate) emit locateRequested(selectedPaths.first());
+    else if (chosen == del) emit deleteRequested(selectedPaths);
+}
+
+// 录屏胶卷滚轮：固定小幅像素滚动，避免一格滚轮翻过好几行
+bool RecordingsWindow::eventFilter(QObject *watched, QEvent *event)
+{
+    if (watched == list_->viewport() && event->type() == QEvent::Wheel) {
+        auto *we = static_cast<QWheelEvent *>(event);
+        QScrollBar *sb = list_->verticalScrollBar();
+        const int step = 44;
+        const int degrees = we->angleDelta().y() / 8;
         int notches = qRound(degrees / 15.0);
         if (notches == 0) notches = degrees > 0 ? 1 : -1;
         sb->setValue(sb->value() - notches * step);

@@ -18,6 +18,10 @@ struct TextItem {
     bool    marked = false;   // 是否被勾选（仅内存态，不持久化）
 };
 
+// 百度翻译开放平台内置默认账号：开箱即用；用户替换后以 state.json 中保存的值为准。
+inline QString builtinTranslateAppId() { return QStringLiteral("20261212002731717"); }
+inline QString builtinTranslateKey() { return QStringLiteral("dIYrgqcVILs3PtY465TG"); }
+
 // 全部可持久化状态
 struct SavedState {
     bool   shelfEnabled          = true;   // 挂绳悬挂图片：关闭后只不挂图，挂绳本身仍可唤醒
@@ -48,17 +52,24 @@ struct SavedState {
     QString recordFolder;                     // 录像保存目录（空 = data/Recordings）
     int    ocrLanguage            = 0;        // 文字识别语言：0 自动（跟随系统）/ 1 中文 / 2 英文
     QString translateProvider     = QStringLiteral("baidu");  // 翻译服务：baidu 百度 / other 其他（占位）
-    QString translateAppId;                   // 百度翻译开放平台 appid
-    QString translateKey;                     // 百度翻译密钥
+    QString translateAppId        = builtinTranslateAppId();  // 百度翻译开放平台 appid（默认内置）
+    QString translateKey          = builtinTranslateKey();    // 百度翻译密钥（默认内置）
     bool   autoClean              = false;  // 自动清理：超出上限时移除最早的图片 / 文字
     int    imageLimit             = 200;    // 图片上限（挂绳 + 篮子合计）
     int    textLimit              = 500;    // 文字笔记上限
+    int    recordLimit            = 100;    // 录屏胶卷上限
     QString accentColor           = QStringLiteral("#2F6BFF");  // 主题色（强调色）
     QString displayDevice;                 // 空 = 跟随鼠标
     QString lastUpdateNotification;
+    // 挂绳菜单（右侧竖排按钮）显示哪些项：用户可在「设置 → 功能」自定义
+    bool   ropeShowBasket          = true;
+    bool   ropeShowTexts           = true;
+    bool   ropeShowRecordings      = true;
+    bool   ropeShowSettings        = true;
     QStringList images;                    // 挂绳的图片路径（最近 50）
     QStringList collection;                // 已收集的全部图片路径
     QStringList favoriteImages;            // 已收藏的图片路径
+    QStringList recordingFavorites;        // 已收藏的录屏路径
     QVector<TextItem> texts;
 };
 

@@ -116,9 +116,14 @@ QJsonObject toJson(const SavedState &s)
     o["AutoClean"] = s.autoClean;
     o["ImageLimit"] = s.imageLimit;
     o["TextLimit"] = s.textLimit;
+    o["RecordLimit"] = s.recordLimit;
     o["AccentColor"] = s.accentColor;
     o["DisplayDevice"] = s.displayDevice;
     o["LastUpdateNotification"] = s.lastUpdateNotification;
+    o["RopeShowBasket"] = s.ropeShowBasket;
+    o["RopeShowTexts"] = s.ropeShowTexts;
+    o["RopeShowRecordings"] = s.ropeShowRecordings;
+    o["RopeShowSettings"] = s.ropeShowSettings;
 
     QJsonArray imgs;
     for (const QString &p : s.images) imgs.append(p);
@@ -131,6 +136,10 @@ QJsonObject toJson(const SavedState &s)
     QJsonArray favoriteImages;
     for (const QString &p : s.favoriteImages) favoriteImages.append(p);
     o["FavoriteImages"] = favoriteImages;
+
+    QJsonArray recordingFavorites;
+    for (const QString &p : s.recordingFavorites) recordingFavorites.append(p);
+    o["RecordingFavorites"] = recordingFavorites;
 
     QJsonArray texts;
     for (const TextItem &t : s.texts) texts.append(textToJson(t));
@@ -188,17 +197,25 @@ bool fromJson(const QJsonObject &o, SavedState &s)
         && s.translateProvider != QLatin1String("other")) {
         s.translateProvider = QStringLiteral("baidu");
     }
+    // 旧配置没有填写过 appid / 密钥时使用内置默认账号；填写过则保留用户的值
     s.translateAppId = o["TranslateAppId"].toString();
+    if (s.translateAppId.trimmed().isEmpty()) s.translateAppId = builtinTranslateAppId();
     s.translateKey = o["TranslateKey"].toString();
+    if (s.translateKey.trimmed().isEmpty()) s.translateKey = builtinTranslateKey();
     s.autoClean = o["AutoClean"].toBool(false);
     s.imageLimit = qBound(1, o["ImageLimit"].toInt(200), 99999);
     s.textLimit = qBound(1, o["TextLimit"].toInt(500), 99999);
+    s.recordLimit = qBound(1, o["RecordLimit"].toInt(100), 99999);
     {
         const QString a = o["AccentColor"].toString(QStringLiteral("#2F6BFF"));
         s.accentColor = QColor(a).isValid() ? QColor(a).name() : QStringLiteral("#2F6BFF");
     }
     s.displayDevice = o["DisplayDevice"].toString();
     s.lastUpdateNotification = o["LastUpdateNotification"].toString();
+    s.ropeShowBasket = o["RopeShowBasket"].toBool(true);
+    s.ropeShowTexts = o["RopeShowTexts"].toBool(true);
+    s.ropeShowRecordings = o["RopeShowRecordings"].toBool(true);
+    s.ropeShowSettings = o["RopeShowSettings"].toBool(true);
 
     s.images.clear();
     for (const QJsonValue &v : o["Images"].toArray()) s.images.append(v.toString());
@@ -206,6 +223,8 @@ bool fromJson(const QJsonObject &o, SavedState &s)
     for (const QJsonValue &v : o["Collection"].toArray()) s.collection.append(v.toString());
     s.favoriteImages.clear();
     for (const QJsonValue &v : o["FavoriteImages"].toArray()) s.favoriteImages.append(v.toString());
+    s.recordingFavorites.clear();
+    for (const QJsonValue &v : o["RecordingFavorites"].toArray()) s.recordingFavorites.append(v.toString());
     s.texts.clear();
     for (const QJsonValue &v : o["Texts"].toArray())
         if (v.isObject()) s.texts.append(textFromJson(v.toObject()));

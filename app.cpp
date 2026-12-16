@@ -166,6 +166,7 @@ void AppController::stop()
     if (screenshot_) { screenshot_->close(); screenshot_ = nullptr; }
     if (basket_) { basket_->hide(); basket_->deleteLater(); basket_ = nullptr; }
     if (textsWin_) { textsWin_->hide(); textsWin_->deleteLater(); textsWin_ = nullptr; }
+    if (recordingsWin_) { recordingsWin_->hide(); recordingsWin_->deleteLater(); recordingsWin_ = nullptr; }
     if (settings_) { settings_->hide(); settings_->deleteLater(); settings_ = nullptr; }
     if (viewer_) { viewer_->hide(); viewer_->deleteLater(); viewer_ = nullptr; }
 }
@@ -199,11 +200,13 @@ void AppController::connectAll()
     connect(shelf_, &ShelfWindow::locateRequested, this, &AppController::onLocate);
     connect(shelf_, &ShelfWindow::basketRequested, this, &AppController::onBasket);
     connect(shelf_, &ShelfWindow::textsRequested, this, &AppController::onTexts);
+    connect(shelf_, &ShelfWindow::recordingsRequested, this, &AppController::onRecordings);
     connect(shelf_, &ShelfWindow::settingsRequested, this, &AppController::onSettings);
     // 绳子收起时面板随之隐藏，避免面板悬空
     connect(shelf_, &ShelfWindow::retracted, this, [this]{
         if (basket_) basket_->hide();
         if (textsWin_) textsWin_->hide();
+        if (recordingsWin_) recordingsWin_->hide();
     });
 
     // 快捷键
@@ -221,6 +224,7 @@ void AppController::connectAll()
     });
     connect(tray_, &TrayController::basketRequested, this, &AppController::onBasket);
     connect(tray_, &TrayController::textsRequested, this, &AppController::onTexts);
+    connect(tray_, &TrayController::recordingsRequested, this, &AppController::onRecordings);
     connect(tray_, &TrayController::edgePopupChanged, this, [this](bool enabled){
         if (shelf_) shelf_->setEdgePopupEnabled(enabled);
         store_->state.edgePopup = enabled;
@@ -329,17 +333,67 @@ void AppController::enforceLimits()
             QDir(store_->inbox).absolutePath(), Qt::CaseInsensitive) == 0;
     };
 
-    // 图片：上限统计挂绳与篮子的全部图片，超出时从最早收集的开始移除
+    // 图片：上限统计挂绳与篮子的全部图片。超出时优先删除最早的未收藏图片，
+    // 收藏内容作为最后删除项（只有全部都是收藏时才从最早的收藏开始删）
+    auto pickImageVictim = [this]() -> Gallery::ItemPtr {
+        Gallery::ItemPtr favoriteFallback;
+        for (const Gallery::ItemPtr &item : gallery_->collected) {
+            if (!gallery_->isFavorite(item->path)) return item;
+            if (!favoriteFallback) favoriteFallback = item;
+        }
+        return favoriteFallback;
+    };
     while (gallery_->collected.size() > store_->state.imageLimit) {
-        Gallery::ItemPtr oldest = gallery_->collected.first();
-        const QString path = oldest->path;
-        gallery_->forget(oldest.data());
+        const Gallery::ItemPtr victim = pickImageVictim();
+        if (!victim) break;
+        const QString path = victim->path;
+        gallery_->forget(victim.data());   // 同时会清理该图片的收藏记录
         if (isOwnCopy(path)) QFile::moveToTrash(path);
     }
 
-    // 文字：新条目插入头部，超出时从末尾（最旧）开始移除
-    while (texts_->items().size() > store_->state.textLimit)
-        texts_->remove(&texts_->items().last());
+    // 文字：新条目插入头部，末尾最旧；同样先删最旧的未收藏，收藏最后才删
+    auto pickTextVictim = [this]() -> TextItem * {
+        QVector<TextItem> &items = texts_->items();
+        TextItem *favoriteFallback = nullptr;
+        for (int i = items.size() - 1; i >= 0; --i) {
+            if (!items.at(i).favorite) return &items[i];
+            if (!favoriteFallback) favoriteFallback = &items[i];
+        }
+        return favoriteFallback;
+    };
+    while (texts_->items().size() > store_->state.textLimit) {
+        TextItem *victim = pickTextVictim();
+        if (!victim) break;
+        texts_->remove(victim);
+    }
+
+    // 录屏胶卷：按修改时间从旧到新，先删未收藏的，收藏的最后删
+    {
+        QString folder = store_->state.recordFolder;
+        if (folder.isEmpty()) folder = QDir(store_->root).filePath(QStringLiteral("Recordings"));
+        QDir dir(folder);
+        QStringList names = dir.entryList(QStringList() << QStringLiteral("*.mp4"),
+                                          QDir::Files, QDir::Time | QDir::Reversed);
+        bool favoritesChanged = false;
+        bool removedAny = false;
+        while (names.size() > store_->state.recordLimit) {
+            int pick = -1;
+            for (int i = 0; i < names.size(); ++i) {
+                const QString path = dir.absoluteFilePath(names.at(i));
+                if (!store_->state.recordingFavorites.contains(path)) { pick = i; break; }
+            }
+            if (pick < 0) pick = 0;   // 全部已收藏时删最旧的收藏项
+            const QString path = dir.absoluteFilePath(names.takeAt(pick));
+            QFile::moveToTrash(path);
+            if (store_->state.recordingFavorites.removeAll(path) > 0) favoritesChanged = true;
+            removedAny = true;
+        }
+        if (favoritesChanged) store_->save();
+        if (removedAny) {
+            if (recordingsWin_) recordingsWin_->refresh();
+            if (shelf_) shelf_->refreshBadges();
+        }
+    }
 
     trimming_ = false;
 }
@@ -375,6 +429,13 @@ void AppController::onTexts()
     showPanelBesideDock(textsWin_);
 }
 
+void AppController::onRecordings()
+{
+    ensurePanels();
+    recordingsWin_->refresh();
+    showPanelBesideDock(recordingsWin_);
+}
+
 // 设置界面：仅从托盘右键菜单打开，显示在屏幕正中间
 void AppController::onSettings()
 {
@@ -387,6 +448,7 @@ void AppController::onSettings()
             if (shelf_) shelf_->refreshUiMode();
             if (basket_) basket_->refreshUiMode();
             if (textsWin_) textsWin_->refreshUiMode();
+            if (recordingsWin_) recordingsWin_->refreshUiMode();
             if (tray_) tray_->refreshUiMode();
         });
         connect(settings_, &SettingsDialog::themeSelected,
@@ -394,6 +456,11 @@ void AppController::onSettings()
         // 自动清理：用户确认立即清理时按上限裁剪现有内容
         connect(settings_, &SettingsDialog::cleanupRequested,
                 this, &AppController::enforceLimits);
+        // 清除无关视频 / 清空录屏胶卷后刷新录屏胶卷与挂绳角标
+        connect(settings_, &SettingsDialog::recordingsChanged, this, [this]{
+            if (recordingsWin_) recordingsWin_->refresh();
+            if (shelf_) shelf_->refreshBadges();
+        });
         connect(settings_, &SettingsDialog::clearImagesRequested, this, [this]{
             QStringList ownCopies;
             for (const Gallery::ItemPtr &item : gallery_->collected) {
@@ -441,6 +508,10 @@ void AppController::onSettings()
         connect(settings_, &SettingsDialog::autoHangChanged, this, [this](bool on){
             capture_->setAutoHang(on);
             tray_->refresh();
+        });
+        // 挂绳菜单显示项：立即同步到挂绳上的竖排按钮
+        connect(settings_, &SettingsDialog::ropeMenuChanged, this, [this]{
+            if (shelf_) shelf_->refreshMenuButtons();
         });
         // 文字渲染：立即把 hinting / 抗锯齿策略应用到所有已建窗口
         connect(settings_, &SettingsDialog::textRenderingChanged,
@@ -535,6 +606,7 @@ void AppController::applyAppearanceMode(int mode)
     if (shelf_) shelf_->refreshUiMode();
     if (basket_) basket_->refreshUiMode();
     if (textsWin_) textsWin_->refreshUiMode();
+    if (recordingsWin_) recordingsWin_->refreshUiMode();
     if (tray_) tray_->refreshUiMode();
 
     if (visible) {
@@ -631,6 +703,37 @@ void AppController::ensurePanels()
         connect(textsWin_, &PanelWindow::hidden, this, &AppController::syncShelfHold);
         textsWin_->winId();
     }
+    if (!recordingsWin_) {
+        recordingsWin_ = new RecordingsWindow(store_);
+        connect(recordingsWin_, &RecordingsWindow::openRequested, this, [](const QStringList &paths){
+            for (const QString &path : paths)
+                if (!path.isEmpty()) QDesktopServices::openUrl(QUrl::fromLocalFile(path));
+        });
+        connect(recordingsWin_, &RecordingsWindow::locateRequested, this, [](const QString &path){
+            QProcess::startDetached(QStringLiteral("explorer.exe"),
+                { QStringLiteral("/select,"), QDir::toNativeSeparators(QFileInfo(path).absoluteFilePath()) });
+        });
+        connect(recordingsWin_, &RecordingsWindow::openFolderRequested, this, [this]{
+            const QString folder = recordingsWin_ ? recordingsWin_->folderPath()
+                                                  : QDir(store_->root).filePath(QStringLiteral("Recordings"));
+            QDir().mkpath(folder);
+            QDesktopServices::openUrl(QUrl::fromLocalFile(folder));
+        });
+        connect(recordingsWin_, &RecordingsWindow::deleteRequested, this, [this](const QStringList &paths){
+            bool favoritesChanged = false;
+            for (const QString &path : paths) {
+                if (path.isEmpty()) continue;
+                QFile::moveToTrash(path);
+                if (store_->state.recordingFavorites.removeAll(path) > 0)
+                    favoritesChanged = true;
+            }
+            if (favoritesChanged) store_->save();
+            if (recordingsWin_) recordingsWin_->refresh();
+            if (shelf_) shelf_->refreshBadges();
+        });
+        connect(recordingsWin_, &PanelWindow::hidden, this, &AppController::syncShelfHold);
+        recordingsWin_->winId();
+    }
 }
 
 void AppController::showPanelBesideDock(PanelWindow *panel)
@@ -640,6 +743,7 @@ void AppController::showPanelBesideDock(PanelWindow *panel)
     // 同时只显示一个面板：切换到另一个时先隐藏
     if (basket_ && basket_ != panel) basket_->hide();
     if (textsWin_ && textsWin_ != panel) textsWin_->hide();
+    if (recordingsWin_ && recordingsWin_ != panel) recordingsWin_->hide();
 
     // 以鼠标所在屏幕为基准：绳子恰好在该屏展开时贴在工具托板旁，
     // 否则在该屏右上角兜底，保证多屏下呼出的面板落在鼠标当前所在的屏幕
@@ -664,7 +768,8 @@ void AppController::syncShelfHold()
 {
     if (!shelf_) return;
     const bool open = (basket_ && basket_->isVisible())
-        || (textsWin_ && textsWin_->isVisible());
+        || (textsWin_ && textsWin_->isVisible())
+        || (recordingsWin_ && recordingsWin_->isVisible());
     shelf_->setHoldOpen(open);
 }
 
@@ -757,6 +862,7 @@ void AppController::startRecording(const QRect &globalLogical, const QString &sc
     }
 
     recordRegion_ = globalLogical;
+    recordCancelled_ = false;
     recorder_ = new Recorder(options, this);
 
     // 控制条与边框立刻出现，编码器 / 音频设备初始化完成后才开始计时，
@@ -766,6 +872,10 @@ void AppController::startRecording(const QRect &globalLogical, const QString &sc
     recordBar_ = new RecordBar;
     recordBar_->placeFor(recordRegion_);
     connect(recordBar_, &RecordBar::stopRequested, this, [this]{
+        if (recorder_) recorder_->requestStop();
+    });
+    connect(recordBar_, &RecordBar::cancelRequested, this, [this]{
+        recordCancelled_ = true;
         if (recorder_) recorder_->requestStop();
     });
     connect(recordBar_, &RecordBar::pausedChanged, this, [this](bool paused){
@@ -779,26 +889,29 @@ void AppController::startRecording(const QRect &globalLogical, const QString &sc
     });
 
     connect(recorder_, &Recorder::warning, this,
-            [this, warned = false](const QString &message) mutable {
+            [this](const QString &message) mutable {
         store_->logError(QStringLiteral("录屏：") + message);
-        if (tray_ && !warned) {
-            warned = true;
-            tray_->notify(tr("录屏"), message);
-        }
     });
 
     connect(recorder_, &Recorder::finished, this,
-            [this](const QString &path, qint64 durationMs, const QString &error){
+            [this](const QString &path, qint64, const QString &error){
+        const bool cancelled = recordCancelled_;
+        recordCancelled_ = false;
         cleanupRecording();
+        if (cancelled) {
+            // 取消录制：编码线程收尾后会留下文件，这里删掉，不保留任何产物
+            if (!path.isEmpty()) QFile::remove(path);
+            if (tray_) tray_->notify(tr("录屏已取消"), tr("本次录制已丢弃，没有保存文件"));
+            return;
+        }
         if (!error.isEmpty()) {
             QMessageBox::warning(nullptr, tr("录屏"), tr("录制失败：%1").arg(error));
             return;
         }
-        if (tray_) {
-            const int seconds = int(qMax<qint64>(0, durationMs) / 1000);
-            tray_->notify(tr("录屏已保存"),
-                          tr("%1 · %2 秒").arg(QFileInfo(path).fileName()).arg(seconds));
-        }
+        // 录制完成不弹系统通知；刷新录屏胶卷与挂绳角标，并按上限自动清理即可
+        if (recordingsWin_ && recordingsWin_->isVisible()) recordingsWin_->refresh();
+        if (shelf_) shelf_->refreshBadges();
+        enforceLimits();
     });
 
     recorder_->start();

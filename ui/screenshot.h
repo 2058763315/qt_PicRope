@@ -69,6 +69,7 @@ private:
         ResizeSelection,
         DrawAnnotation,
         MoveText,
+        MoveAnnotation,
         WindowClick          // 点在高亮窗口内、尚未确认：未拖动则确认窗口，拖动则转为自定义框选
     };
 
@@ -117,6 +118,10 @@ private:
     QRectF textAnnotationRect(const Annotation &annotation) const;
     void editTextAnnotation(int index);
     void updateMovingText(const QPointF &pos);
+    int annotationAt(const QPointF &pos, bool outlineOnly = false) const;
+    bool annotationMatchesTool(const Annotation &annotation) const;
+    QRectF annotationBounds(const Annotation &annotation) const;
+    void updateMovingAnnotation(const QPointF &pos);
 
     QImage renderedImage() const;
     QImage selectionImage(bool withAnnotations) const;   // 选区画面，可选择是否包含标注
@@ -174,6 +179,9 @@ private:
     int editingTextIndex_ = -1;
     QPointF textPressPoint_;
     Annotation textBeforeMove_;
+    int movingAnnotationIndex_ = -1;
+    QPointF annotationPressPoint_;
+    Annotation annotationBeforeMove_;
     QPoint mousePosition_;
     bool mouseInside_ = false;
     bool capturedEmitted_ = false;

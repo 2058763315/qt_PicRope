@@ -2,7 +2,7 @@
 // =====================================================================
 //  ui/record.h — 录屏交互界面
 //   RecordOverlay：选择录制区域（全屏 / 窗口 / 自定义框选）
-//   RecordBar：录制中的悬浮控制条（计时、暂停、停止）
+//   RecordBar：录制中的悬浮控制条（计时、暂停、取消、停止）
 //   RecordFrame：录制区域边框（画在选区外侧，不会被录进画面）
 // =====================================================================
 
@@ -83,6 +83,7 @@ public:
 signals:
     void pausedChanged(bool paused);
     void stopRequested();
+    void cancelRequested();
 
 protected:
     void paintEvent(QPaintEvent *) override;

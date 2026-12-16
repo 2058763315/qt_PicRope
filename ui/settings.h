@@ -51,6 +51,7 @@ signals:
     void collectClipboardChanged(bool on); // 剪贴板收集 · 图片
     void collectTextClipboardChanged(bool on); // 剪贴板收集 · 文字
     void autoHangChanged(bool on);         // 新图片自动上绳
+    void ropeMenuChanged();                // 挂绳菜单显示项变更
     void cardSizeChanged(int level);       // 卡片尺寸：0 小 / 1 中 / 2 大
     void shelfOpacityChanged(int pct);     // 挂绳不透明度（20~100）
     void hideDelayChanged(int ms);         // 自动收起延迟
@@ -61,6 +62,7 @@ signals:
     void cleanupRequested();                       // 自动清理：用户确认立即按上限裁剪
     void clearImagesRequested();                   // 清空挂绳与图片篮子的全部图片
     void clearTextsRequested();                    // 清空全部文字笔记
+    void recordingsChanged();                      // 录屏文件被清理 / 清空后通知刷新
     void textRenderingChanged();                   // 文字渲染方式变更（已保存，需立即应用）
     void accentChanged();                          // 主题色变更（已保存，立即应用）
 
@@ -77,7 +79,7 @@ private:
     void buildShortcuts(QVBoxLayout *root);
     void buildTextTools(QVBoxLayout *root);   // 文字识别与翻译
     void applyHotkeyPlaceholder(QKeySequenceEdit *edit); // 为指定编辑器显示独立的居中等待提示
-    void applyLimitChange(bool images);   // 保存上限；低于当前数量时询问是否立即清理
+    void applyLimitChange(int kind);   // 0 图片 / 1 文字 / 2 录屏：保存上限；低于当前数量时询问是否立即清理
     void updateShelfDependentRows();      // 挂绳关闭时禁用依赖项（顶部弹出 / 自动上绳）
     void buildAppearance(QVBoxLayout *root);
     void applyAccentColor(const QColor &color);    // 主题色：保存、同步行内面板并通知全局刷新
@@ -115,10 +117,17 @@ private:
     QCheckBox *clipCheck_ = nullptr;     // 剪贴板收集 · 图片
     QCheckBox *textCheck_ = nullptr;     // 剪贴板收集 · 文字
     QCheckBox *hangCheck_ = nullptr;     // 新图片自动上绳
+    QCheckBox *ropeMenuCheck_ = nullptr;       // 挂绳菜单（一级，三态）
+    QCheckBox *ropeBasketCheck_ = nullptr;     // 细项：图片篮子
+    QCheckBox *ropeTextsCheck_ = nullptr;      // 细项：文字笔记
+    QCheckBox *ropeRecordingsCheck_ = nullptr; // 细项：录屏胶卷
+    QCheckBox *ropeSettingsCheck_ = nullptr;   // 细项：设置
+    void updateRopeMenuCheckState();           // 按细项同步一级三态勾选框
     QCheckBox *cleanCheck_ = nullptr;    // 自动清理
     QWidget *limitBox_ = nullptr;        // 上限设置容器（勾选自动清理后显示）
     QLineEdit *imageLimitEdit_ = nullptr; // 图片上限（挂绳 + 篮子合计）
     QLineEdit *textLimitEdit_ = nullptr;  // 文字笔记上限
+    QLineEdit *recordLimitEdit_ = nullptr; // 录屏胶卷上限
     bool limitPrompting_ = false;        // 上限确认弹窗进行中，防止重复弹出
     QButtonGroup *sizeGroup_ = nullptr;    // 卡片尺寸（分段选择）
     QButtonGroup *opacityGroup_ = nullptr; // 挂绳不透明度
@@ -172,12 +181,15 @@ private:
     QPushButton *storageBtn_ = nullptr;
     QLabel *storageImg_ = nullptr;
     QLabel *storageTxt_ = nullptr;
+    QLabel *storageRec_ = nullptr;
     QLabel *storageOther_ = nullptr;
     QLabel *storageTotal_ = nullptr;
     QProcess *storageProc_ = nullptr;
     bool storageExpanded_ = false;
     bool storageScanned_ = false;
     qint64 storageImgBytes_ = 0;
+    qint64 storageRecBytes_ = 0;
+    int storageRecCount_ = 0;
     qint64 storageTotalBytes_ = 0;
 
     // 数据导入（异步，无进度条）

@@ -624,6 +624,121 @@
     "外观新增主题（跟随系统 / 浅色 / 深色）与文字渲染（平滑 / 清晰），切换立即生效，全界面支持深色；界面语言新增「跟随系统」并作为默认；四个下拉改为分段选择；全界面字号增大 2px，图片篮子固定一行 6 张，文字笔记上限默认调整为 500；新增主题色预设与行内色相、饱和度、亮度自定义，颜色实时应用并保存，按钮、列表选中与悬停、设置侧边栏和托盘菜单配色联动；修复选中项文字裁切、设置页右侧超出、主题色切换后字体或样式变化、英文底部说明遮挡及「待挂 / 已挂」按钮边缘裁切等问题；颜色滑块不再占用页面滚轮，调节行高与其他设置项保持一致；禁用状态的主按钮也随主题色变化；数据区新增清除无关图片、清空图片篮子和清空文字笔记，软件目录内待清理图片移入回收站，外部原图保留，相关窗口与存储统计同步刷新；软件数据目录内的图片改用相对路径保存，备份导入新设备或不同目录后可正确读取，旧版绝对路径备份支持自动迁移；面板关闭叉号居中并保留红色悬停效果；修复中文弹窗标准按钮显示英文，以及多屏下窗口首次在新屏幕打开时落到主屏的问题":
       "Appearance adds a theme (Follow system / Light / Dark) and text rendering (Smooth / Sharp), applied instantly with full dark-mode support across the interface; interface language adds Follow system as the default; four dropdowns become segmented selectors; overall font size increased by 2px, the image basket is fixed at 6 per row, and the text notes default limit is now 500; adds theme-color presets with inline hue, saturation and lightness customization — colors apply and save in real time, with buttons, list selection and hover, the settings sidebar and tray menu all linked; fixes selected-item text clipping, the settings page overflowing on the right, font or style changes after switching the theme color, English footer text being covered, and clipped edges of the To-hang / Hung buttons; color sliders no longer consume the page scroll wheel and their row height matches other settings; disabled primary buttons also follow the theme color; the Data section adds Clear unrelated images, Clear image basket and Clear text notes — images to be cleaned inside the program folder go to the Recycle Bin while external originals are kept, and related windows and storage stats refresh in sync; images inside the program data folder are now saved with relative paths, so backups imported to a new device or a different folder read correctly, and legacy absolute-path backups migrate automatically; the panel close cross is centered and keeps its red hover effect; fixes Chinese dialog standard buttons showing in English, and windows landing on the primary screen the first time they open on a new monitor in a multi-monitor setup",
 
+    /* ---------- v1.2.0 官网更新 ---------- */
+    "v1.2.0 · 录屏胶卷 · 标注可拖动 · 内置翻译": "v1.2.0 · Recording roll · Movable annotations · Built-in translation",
+    "Ctrl + Alt + R 选择窗口、自定义区域或全屏开始录制；画面取自系统合成器并优先显卡硬件编码，只编码画面变化的帧，录制时不卡。控制条支持暂停、取消与停止，录好的视频收进「录屏胶卷」，首帧缩略图一目了然。":
+      "Press Ctrl+Alt+R to record a window, a custom region or the full screen; frames come from the system compositor with GPU hardware encoding and only changed frames are encoded, so recording stays smooth. The control bar supports pause, cancel and stop, and finished videos land in the Recording roll with first-frame thumbnails at a glance.",
+    "Ctrl + Alt + S 调出区域截图，支持多屏、选区拖动缩放与放大镜；内置矩形、椭圆、箭头、画笔、马赛克与文字标注，截完直接上绳或贴图置顶。画好的标注还能拖动调整位置。":
+      "Press Ctrl+Alt+S for region capture with multi-monitor support, drag-to-resize selection and a magnifier; annotate with rectangles, ellipses, arrows, brush, mosaic and text, then hang it on the rope or pin it on top. Finished annotations can also be dragged to reposition.",
+    "识别选区文字并可直接翻译，结果窗口左右对照原文与译文；识别使用 Windows 自带引擎，完全离线，无需安装语言包；翻译已内置默认接口，开箱即用。":
+      "Recognizes the selection and translates it, showing the original and the translation side by side; recognition uses the engine built into Windows, fully offline with no language packs, and translation works out of the box with a built-in default API.",
+    "图片、文字与录屏都能收藏，支持多选批量与收藏模式；五套挂绳主题、明暗模式与自定义主题色，界面和卡片一起切换。":
+      "Images, text and recordings can all be favorited, with batch selection and a favorites mode; five rope themes, light/dark modes and a custom accent color style the interface and cards together.",
+    "控制条支持暂停 / 取消 / 停止，且不会被录进画面":
+      "The bar supports pause / cancel / stop and is never captured",
+    "录好的视频收进「录屏胶卷」：首帧缩略图、搜索、多选与收藏":
+      "Finished videos go to the Recording roll: first-frame thumbnails, search, multi-select and favorites",
+    "新增录屏胶卷：挂绳菜单在文字笔记与设置之间新增入口并带数量角标，托盘菜单同步新增；一行 6 个首帧缩略图，支持搜索、多选、双击播放、右键定位与删除，底部显示数量与占用空间":
+      "New Recording roll: a new entry between Text notes and Settings on the rope menu with a count badge, plus Recording roll… in the tray menu; six first-frame thumbnails per row with search, multi-select, double-click to play, right-click to locate or delete, and total count and size at the bottom",
+    "录屏胶卷支持收藏：右键收藏 / 取消收藏可多选批量，缩略图右上角显示黄色星标，标题栏一键只看已收藏；收藏记录持久化并随数据备份保留":
+      "Favorites in the Recording roll: favorite / unfavorite from the context menu with multi-select batch, a yellow star on thumbnails, and a header toggle to view favorites only; favorites persist and travel with data backups",
+    "录屏控制条新增「取消」按钮：立即停止并删除本次录制产物；同时不再弹出录制成功与失败的系统通知，录制失败仍保留错误提示":
+      "New Cancel button on the recording bar: stops and deletes the current recording immediately; system notifications for recording success and failure are no longer shown, while failures still display an error dialog",
+    "截图标注可拖动：矩形、椭圆、箭头（以及画笔、马赛克）画好后都能拖动移动，选择工具与当前绘制工具下均可操作，移动范围限制在选区内":
+      "Movable annotations: rectangles, ellipses and arrows (plus brush and mosaic) can be dragged after drawing, both with the Select tool and while the current drawing tool is active, staying within the selection",
+    "内置默认翻译接口：开箱即用，appid 与密钥默认以密文圆点显示，界面下方小字提示谨慎替换（替换后无法恢复默认，除非重装软件）":
+      "Built-in default translation API: works out of the box; the appid and secret key are shown as masked dots, with a small note below warning that replacing them cannot be undone without reinstalling",
+    "挂绳菜单自定义：「设置 → 功能」新增三态一级开关与图片篮子 / 文字笔记 / 录屏胶卷 / 设置四个细项，全选、半勾选、取消状态自动同步":
+      "Rope menu customization: Settings → Features adds a tri-state parent switch with four sub-items — Image basket / Text notes / Recording roll / Settings — that automatically show checked, indeterminate or unchecked",
+    "自动清理新增录屏胶卷上限（默认 100）；图片、文字笔记、录屏胶卷的收藏内容作为最后删除项，超出上限时优先从最旧的未收藏内容删起":
+      "Auto-clean adds a Recording roll limit (default 100); favorites in images, text notes and the Recording roll are deleted last, with the oldest non-favorites removed first when over the limit",
+    "数据与设置优化：存储空间统计新增录屏文件；新增清除无关视频与清空录屏胶卷；数据页按钮统一 4 个汉字宽度，修复扫描按钮显示不全与挂绳收起按钮背景被裁切":
+      "Data and settings polish: storage scan now includes recordings; adds Clear unrelated videos and Clear recording roll; data page buttons keep the width of four Chinese characters in Chinese, and fixes the clipped scan button and rope collapse button background",
+    "录好的视频在哪里看？": "Where can I find my recordings?",
+    "点挂绳右侧的「录屏胶卷」按钮，或从托盘菜单打开「录屏胶卷…」。面板会为每个视频自动截取首帧作为缩略图，一行 6 个；支持搜索、多选、双击播放、右键收藏或删除。文件默认保存在 data/Recordings，可在「设置 → 录屏」更改。":
+      "Click the Recording roll button on the right side of the rope, or open Recording roll… from the tray menu. The panel uses the first frame of each video as its thumbnail, six per row, with search, multi-select, double-click to play, and right-click to favorite or delete. Files are saved in data/Recordings by default and can be changed under Settings → Recording.",
+    "新上限低于当前已存数量时，确认后只会先保存上限；实际清理会在下一次添加或删除图片 / 文字 / 录屏时进行。超出部分会先删时间最早的未收藏内容，收藏内容作为最后删除项。":
+      "When the new limit is lower than the current count, confirming only saves the limit; cleanup happens on the next add or delete of an image / text / recording. The oldest non-favorite items are removed first, and favorites are deleted last.",
+
+    /* ---------- 文档页 · v1.2.0 ---------- */
+    "从安装到日常使用，按顺序读一遍大约十分钟。适用于 1.2.0 版本，Windows 10 / 11 64 位。":
+      "From install to daily use, about ten minutes read in order. Written for 1.2.0 on Windows 10 / 11 64-bit.",
+    "调出区域截图（可在「设置 → 快捷键」自定义），支持多屏、选区拖动 / 移动 / 缩放与局部放大镜；工具栏内置矩形、椭圆、箭头、画笔、马赛克与文字标注，可撤销 / 重做；矩形、椭圆、箭头等标注画好后可以直接拖动调整位置（选择工具下按住内部或线条，当前绘制工具下按住同类标注的描边即可）；完成后自动写入剪贴板并挂到绳子上，也可另存或贴图置顶":
+      "to invoke region capture (customizable in Settings → Shortcuts), with multi-monitor support, drag / move / resize selection and a local magnifier; the toolbar offers rectangle, ellipse, arrow, brush, mosaic and text annotation, with undo / redo; finished rectangles, ellipses, arrows and other annotations can be dragged to reposition (hold inside or on a line with Select, or on the same kind of annotation's outline in the drawing tool); on finish it writes to the clipboard and hangs on the rope, or you can save a copy or pin it on top",
+    "开始后屏幕上会出现悬浮控制条，显示计时，可随时暂停 / 继续、取消（立即停止并丢弃本次录制、删除文件）或停止，也能拖到任意位置；控制条与录制边框不会被录进画面。录制成功或失败不会再弹出系统通知，录制失败时仍会给出错误提示。":
+      "Once recording starts a floating bar appears with elapsed time and pause/resume, cancel (stops immediately, discards the recording and deletes the file) and stop, and you can drag it anywhere; neither the bar nor the recording frame is captured. Recording success and failure no longer raise system notifications; failures still show an error dialog.",
+    "录屏胶卷": "Recording roll",
+    "录好的视频收在「录屏胶卷」里：挂绳右侧竖排按钮中位于文字笔记和设置之间（带数量角标），托盘菜单也有":
+      "Finished videos live in the Recording roll: on the rope's right-hand buttons it sits between Text notes and Settings (with a count badge), and the tray menu also has",
+    "录屏胶卷…": "Recording roll…",
+    "入口。": ".",
+    "面板与图片篮子一致：一行 6 个缩略图，自动截取视频首帧作为封面（居中裁成圆角方形并叠加播放角标），始终预留滚动条位置":
+      "The panel matches the image basket: six thumbnails per row, using each video's first frame as its cover (center-cropped to a rounded square with a play badge), always reserving room for the scrollbar",
+    "按文件名实时搜索，支持清空搜索、鼠标拖动框选与":
+      "Search by file name as you type, clear the search, drag to box-select and",
+    "多选": "multi-select",
+    "双击播放视频；右键可": "Double-click to play; right-click to",
+    "收藏": "Favorite",
+    "取消收藏": "Unfavorite",
+    "（按当前多选批量）、": " (batch on the current selection), ",
+    "播放": "Play",
+    "；底部有": "; the bottom has",
+    "删除所选": "Delete selected",
+    "已收藏的视频缩略图右上角显示黄色星标；标题栏":
+      "Favorited videos show a yellow star at the top-right of the thumbnail; the header's",
+    "进入收藏": "View favorites",
+    "可只看已收藏，收藏记录重启后保留":
+      "shows only favorites, and favorites persist across restarts",
+    "底部状态栏显示总数与占用空间，选中后显示已选择数量":
+      "The status bar shows the total count and disk usage, and the number selected when items are selected",
+    "超出「录屏胶卷上限」自动清理时，优先删除时间最早的未收藏录屏，收藏内容最后删除":
+      "When the Recording roll limit triggers auto-clean, the oldest non-favorite recordings are removed first and favorites are deleted last",
+    "勾选后可分别设置图片、文字笔记与录屏胶卷的上限；超出上限时先删除时间最早的未收藏内容，收藏内容作为最后删除项":
+      "Tick to set separate limits for images, text notes and the Recording roll; when over a limit, the oldest non-favorite items are removed first and favorites are deleted last",
+    "录屏胶卷上限": "Recording roll limit",
+    "录像目录中的 mp4 总数上限，默认 100；调整后立即按新上限清理":
+      "Maximum number of mp4 files in the recording folder, default 100; changing it cleans up to the new limit right away",
+    "挂绳菜单": "Rope menu",
+    "一级三态开关，含图片篮子 / 文字笔记 / 录屏胶卷 / 设置四个二级细项，决定挂绳右侧竖排按钮显示哪些；全选为勾选、任一未选为半勾选、全不选为取消，点击一级可在全选与全不选间切换":
+      "A tri-state top-level switch with four second-level items: Image basket / Text notes / Recording roll / Settings, choosing which buttons appear on the rope's right side; all checked shows checked, any unchecked shows indeterminate, none checked shows unchecked, and clicking the top level toggles between all and none",
+    "点击整行展开明细，右侧按钮扫描；异步统计图片篮子、文字笔记、录屏胶卷、配置与其它占用，勾选自动清理时同时显示当前数量与上限":
+      "Click the row to expand details; the button on the right scans asynchronously and totals the image basket, text notes, recording roll and config/other usage, showing current counts and limits when auto-clean is ticked",
+    "清除无关图片": "Clear unrelated images",
+    "扫描图片收集目录中未被软件记录引用的图片并移入回收站":
+      "Scans the capture folder for images not referenced by PicRope and moves them to the Recycle Bin",
+    "清除无关视频": "Clear unrelated videos",
+    "扫描录像目录中不受软件控制的视频（只保留软件自己录制的":
+      "Scans the recording folder for videos not managed by PicRope (keeping only files recorded by PicRope named",
+    "录屏_yyyyMMdd_HHmmss.mp4": "录屏_yyyyMMdd_HHmmss.mp4",
+    "）并移入回收站": ") and moves them to the Recycle Bin",
+    "清空图片篮子": "Clear image basket",
+    "清空挂绳与图片篮子中的全部图片，软件数据目录内的图片移入回收站，外部原图保留":
+      "Clears all images on the rope and in the image basket; images inside the data folder go to the Recycle Bin while external originals are kept",
+    "清空文字笔记": "Clear text notes",
+    "永久删除全部文字笔记，无法撤销": "Permanently deletes all text notes; this cannot be undone",
+    "清空录屏胶卷": "Clear recording roll",
+    "清空录屏胶卷中的全部录屏，文件移入回收站":
+      "Clears all recordings in the recording roll and moves the files to the Recycle Bin",
+    "清除无关图片与清除无关视频只清理不受软件控制、通过移动或复制等方式放入对应文件夹的图片或视频。":
+      "Clear unrelated images and Clear unrelated videos only remove images or videos not managed by PicRope that were placed in the corresponding folder by moving, copying or other means.",
+    "文字工具": "Text tools",
+    "识别语言": "Recognition language",
+    "自动（跟随系统）/ 中文 / 英文；识别使用 Windows 自带引擎，完全离线":
+      "Auto (follow system) / Chinese / English; recognition uses the engine built into Windows and works fully offline",
+    "翻译服务": "Translation service",
+    "内置百度翻译；appid 与密钥已提供默认值，打开即可使用":
+      "Baidu Translate built in; a default appid and secret key are provided, so it works out of the box",
+    "appid / 密钥": "appid / secret key",
+    "默认以圆点密文显示；可填自己的百度翻译账号并点":
+      "Shown as masked dots by default; you can enter your own Baidu Translate account and click",
+    "验证。请谨慎替换，替换后无法恢复默认（除非重装软件）":
+      "to verify. Replace with care — once replaced, the default cannot be restored without reinstalling.",
+    "测试翻译": "Test translation",
+    "重置所有设置项，保留图片、图片收藏、文字笔记与录屏收藏；可选择立即重启":
+      "Resets all settings while keeping images, image favorites, text notes and recording favorites; you can restart right away",
+    "新增「录屏胶卷」：挂绳菜单在文字笔记与设置之间新增入口并带数量角标，托盘菜单同步新增「录屏胶卷…」；面板沿用图片篮子的一行 6 个缩略图布局并为每个视频自动截取首帧作封面（居中裁成圆角方形、叠加播放角标），支持按文件名搜索、清空搜索、拖动框选与 Ctrl / Shift 多选、双击播放、右键播放 / 在文件夹中显示 / 删除（移入回收站）、打开文件夹，底部显示总数与占用空间；录屏胶卷支持收藏（右键收藏 / 取消收藏可多选批量、缩略图右上角黄色星标、标题栏进入收藏只看已收藏，收藏记录持久化并随备份保留）；录屏控制条新增「取消」按钮（停止并删除本次录制产物），同时取消录制成功与失败的系统通知；截图标注新增拖动移动（矩形、椭圆、箭头及画笔、马赛克绘制后都能拖动，选择工具下按住内部或线条、当前绘制工具下按住同类标注描边即可移动，范围限制在选区内）；内置默认翻译接口账号，旧配置为空时自动启用，设置中 appid 与密钥默认以密文圆点显示并提示谨慎替换（替换后无法恢复默认，除非重装软件）；设置「功能」新增挂绳菜单一级三态设置与图片篮子 / 文字笔记 / 录屏胶卷 / 设置四个二级细项；自动清理新增录屏胶卷上限（默认 100），图片、文字笔记与录屏胶卷的收藏内容作为最后删除项，超出上限时优先删除最旧的未收藏内容；数据页存储空间扫描新增录屏文件统计、「图片」改为「图片篮子」，新增清除无关视频与清空录屏胶卷，底部小字说明清除无关图片 / 视频的范围，右侧按钮中文下统一按 4 个汉字宽度并修复扫描按钮显示不全；修复录屏胶卷预览图比例错误只显示左上角、翻译说明小字未与一级设置对齐、挂绳收起按钮悬停背景被裁切等问题":
+      "New Recording roll: a new entry between Text notes and Settings on the rope menu with a count badge, plus Recording roll… in the tray menu. The panel keeps the image basket's six-per-row thumbnail grid and uses each video's first frame as its cover (center-cropped to a rounded square with a play badge), with file-name search, clear search, drag box-select and Ctrl / Shift multi-select, double-click to play, right-click Play / Show in folder / Delete (move to Recycle Bin), an Open folder button, and total count and disk usage at the bottom. Favorites in the Recording roll: favorite / unfavorite from the context menu with multi-select batch, a yellow star at the top-right, and a header View favorites toggle; favorites persist and travel with backups. The recording bar adds a Cancel button that stops and deletes the current recording, and system notifications for recording success and failure are removed. Screenshot annotations can now be dragged: rectangles, ellipses, arrows, brush and mosaic all move after drawing — hold inside or on a line with Select, or on the same kind of annotation's outline in the drawing tool — staying within the selection. A built-in default translation account is enabled automatically when the saved config is empty; the appid and secret key are shown as masked dots with a note warning that replacing them cannot be restored without reinstalling. Settings → Features adds a tri-state Rope menu switch with four sub-items: Image basket / Text notes / Recording roll / Settings. Auto-clean adds a Recording roll limit (default 100); favorites in images, text notes and the Recording roll are deleted last, with the oldest non-favorites removed first. The Data page storage scan now counts recordings, renames the 图片 row to 图片篮子, adds Clear unrelated videos and Clear recording roll, adds a footnote explaining what Clear unrelated images / videos removes, keeps data page buttons at four Chinese characters wide in Chinese, and fixes the clipped scan button. Fixes: Recording roll thumbnails showing only the top-left corner due to wrong scale, the built-in translation note not aligning with top-level settings, and the rope collapse button's hover background being clipped.",
+
     /* ---------- 补齐既有 1 词标签的英文 ---------- */
     "复制": "Copy",
     "编辑": "Edit",

@@ -60,7 +60,7 @@ QString formatDuration(qint64 ms)
 class BarButton : public QAbstractButton
 {
 public:
-    enum Kind { Pause, Play, Stop };
+    enum Kind { Pause, Play, Stop, Cancel };
 
     explicit BarButton(Kind kind, QWidget *parent = nullptr)
         : QAbstractButton(parent), kind_(kind)
@@ -93,6 +93,10 @@ protected:
         if (kind_ == Stop) {
             p.setBrush(QColor("#FF5A5F"));
             p.drawRoundedRect(QRectF(c.x() - 6, c.y() - 6, 12, 12), 2.4, 2.4);
+        } else if (kind_ == Cancel) {
+            p.setPen(QPen(QColor(240, 245, 255), 1.9, Qt::SolidLine, Qt::RoundCap));
+            p.drawLine(QPointF(c.x() - 5, c.y() - 5), QPointF(c.x() + 5, c.y() + 5));
+            p.drawLine(QPointF(c.x() - 5, c.y() + 5), QPointF(c.x() + 5, c.y() - 5));
         } else if (kind_ == Pause) {
             p.setBrush(QColor(240, 245, 255));
             p.drawRoundedRect(QRectF(c.x() - 5.5, c.y() - 6, 4, 12), 1.4, 1.4);
@@ -695,9 +699,12 @@ RecordBar::RecordBar(QWidget *parent)
 
     auto *pause = new BarButton(BarButton::Pause, this);
     pause->setToolTip(tr("暂停 / 继续"));
+    auto *cancel = new BarButton(BarButton::Cancel, this);
+    cancel->setToolTip(tr("取消录制（不保存）"));
     auto *stop = new BarButton(BarButton::Stop, this);
     stop->setToolTip(tr("停止录制"));
     layout->addWidget(pause);
+    layout->addWidget(cancel);
     layout->addWidget(stop);
     pauseButton_ = pause;
 
@@ -705,6 +712,7 @@ RecordBar::RecordBar(QWidget *parent)
         setPaused(!paused_);
         emit pausedChanged(paused_);
     });
+    connect(cancel, &QAbstractButton::clicked, this, &RecordBar::cancelRequested);
     connect(stop, &QAbstractButton::clicked, this, &RecordBar::stopRequested);
 
     timer_ = new QTimer(this);
