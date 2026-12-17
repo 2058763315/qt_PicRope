@@ -479,9 +479,8 @@ void AppController::onSettings()
         connect(settings_, &SettingsDialog::shelfEnabledChanged, this, [this](bool on){
             store_->state.shelfEnabled = on;
             if (!on) {
-                // 关闭挂绳：连带关闭自动上绳，并取下挂绳上的全部图片（图片篮子记录保留）
-                store_->state.autoHang = false;
-                if (capture_) capture_->setAutoHang(false);
+                // 关闭挂绳：仅取下挂绳上的全部图片（图片篮子记录保留），
+                // 自动上绳与悬停预览只禁用，不修改用户原先的选择。
                 if (gallery_) gallery_->clear();
             }
             store_->save();
@@ -489,6 +488,9 @@ void AppController::onSettings()
             if (basket_) basket_->refresh();   // 同步篮子「挂上/取下绳子」的可用状态
             if (tray_) tray_->refresh();
             if (settings_) settings_->syncFromState();
+        });
+        connect(settings_, &SettingsDialog::hoverPreviewChanged, this, [this](bool on){
+            if (shelf_) shelf_->setHoverPreviewEnabled(on);
         });
         connect(settings_, &SettingsDialog::edgePopupChanged, this, [this](bool enabled){
             if (shelf_) shelf_->setEdgePopupEnabled(enabled);

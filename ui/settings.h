@@ -48,6 +48,7 @@ signals:
     void themeSelected(const QString &id);
     void edgePopupChanged(bool enabled);   // 鼠标到屏幕顶部自动弹出挂绳
     void shelfEnabledChanged(bool on);     // 挂绳悬挂图片总开关
+    void hoverPreviewChanged(bool on);     // 鼠标指向挂绳图片时显示大图预览
     void collectClipboardChanged(bool on); // 剪贴板收集 · 图片
     void collectTextClipboardChanged(bool on); // 剪贴板收集 · 文字
     void autoHangChanged(bool on);         // 新图片自动上绳
@@ -80,7 +81,7 @@ private:
     void buildTextTools(QVBoxLayout *root);   // 文字识别与翻译
     void applyHotkeyPlaceholder(QKeySequenceEdit *edit); // 为指定编辑器显示独立的居中等待提示
     void applyLimitChange(int kind);   // 0 图片 / 1 文字 / 2 录屏：保存上限；低于当前数量时询问是否立即清理
-    void updateShelfDependentRows();      // 挂绳关闭时禁用依赖项（顶部弹出 / 自动上绳）
+    void updateShelfDependentRows();      // 挂绳关闭时禁用依赖项（自动上绳 / 悬停预览）
     void buildAppearance(QVBoxLayout *root);
     void applyAccentColor(const QColor &color);    // 主题色：保存、同步行内面板并通知全局刷新
     void updateAccentFromSliders();                // 行内滑块实时调整主题色
@@ -112,17 +113,18 @@ private:
     int standardRowHeight_ = 0;              // 各设置页共用的自然平铺选项行高
     QButtonGroup *themeGroup_ = nullptr;
     QCheckBox *shelfCheck_ = nullptr;    // 挂绳悬挂图片（总开关）
+    QCheckBox *hoverCheck_ = nullptr;    // 鼠标指向图片时预览
     QCheckBox *edgeCheck_ = nullptr;
     QCheckBox *startCheck_ = nullptr;
     QCheckBox *clipCheck_ = nullptr;     // 剪贴板收集 · 图片
     QCheckBox *textCheck_ = nullptr;     // 剪贴板收集 · 文字
     QCheckBox *hangCheck_ = nullptr;     // 新图片自动上绳
-    QCheckBox *ropeMenuCheck_ = nullptr;       // 挂绳菜单（一级，三态）
+    QButtonGroup *ropeMenuGroup_ = nullptr;    // 挂绳菜单一级：全部显示 / 部分显示 / 全部隐藏
     QCheckBox *ropeBasketCheck_ = nullptr;     // 细项：图片篮子
     QCheckBox *ropeTextsCheck_ = nullptr;      // 细项：文字笔记
     QCheckBox *ropeRecordingsCheck_ = nullptr; // 细项：录屏胶卷
     QCheckBox *ropeSettingsCheck_ = nullptr;   // 细项：设置
-    void updateRopeMenuCheckState();           // 按细项同步一级三态勾选框
+    void updateRopeMenuGroupState();           // 按细项同步一级分段选择
     QCheckBox *cleanCheck_ = nullptr;    // 自动清理
     QWidget *limitBox_ = nullptr;        // 上限设置容器（勾选自动清理后显示）
     QLineEdit *imageLimitEdit_ = nullptr; // 图片上限（挂绳 + 篮子合计）

@@ -53,6 +53,7 @@
 #include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
+#include <QVariantAnimation>
 #include <QWheelEvent>
 
 #include "state.h"
@@ -63,28 +64,57 @@
 
 namespace {
 
-// 勾选框：选中后蓝色底 + 白色对号，避免深色对号看不清
-class WhiteCheckBox : public QCheckBox
+// 左右滑动开关：用户点击时平滑滑动；初始化、托盘同步和上下级联动直接对齐目标，
+// 避免程序状态已变但滑块还停留在旧位置。
+class ToggleSwitch : public QCheckBox
 {
 public:
-    explicit WhiteCheckBox(QWidget *parent = nullptr) : QCheckBox(parent)
+    explicit ToggleSwitch(QWidget *parent = nullptr) : QCheckBox(parent)
     {
         setCursor(Qt::PointingHandCursor);
         setAttribute(Qt::WA_Hover, true);
-        QFont f = font();
-        f.setPixelSize(16);
-        setFont(f);
+        setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+        progress_ = isChecked() ? 1.0 : 0.0;
+        target_ = progress_;
+        anim_ = new QVariantAnimation(this);
+        anim_->setDuration(260);
+        anim_->setEasingCurve(QEasingCurve::InOutCubic);
+        connect(anim_, &QVariantAnimation::valueChanged, this, [this](const QVariant &v){
+            progress_ = v.toReal();
+            update();
+        });
     }
 
-    // 勾选框 + 右侧文字：有文字时宽度按文字实际宽度扩展
+    // 开关 + 可选文字：设置页的开关不带文字，保留扩展能力供后续复用
     QSize sizeHint() const override
     {
-        const int tw = text().isEmpty() ? 0 : kTextGap + fontMetrics().horizontalAdvance(text());
-        return QSize(20 + tw, qMax(20, fontMetrics().height() + 2));
+        const int tw = text().isEmpty() ? 0 : 8 + fontMetrics().horizontalAdvance(text());
+        return QSize(42 + tw, qMax(24, fontMetrics().height() + 2));
     }
     QSize minimumSizeHint() const override { return sizeHint(); }
 
 protected:
+    void checkStateSet() override
+    {
+        QCheckBox::checkStateSet();
+        const qreal target = isChecked() ? 1.0 : 0.0;
+        if (userToggling_ && isVisible()) animateTo(target);
+        else snapTo(target);
+    }
+
+    void nextCheckState() override
+    {
+        userToggling_ = true;
+        QCheckBox::nextCheckState();
+        userToggling_ = false;
+    }
+
+    bool hitButton(const QPoint &pos) const override
+    {
+        // 自绘轨道占整个控件，点击区域也覆盖整个控件，避免只有左半部分能切换。
+        return isEnabled() && rect().contains(pos);
+    }
+
     bool event(QEvent *e) override
     {
         if (e->type() == QEvent::HoverEnter || e->type() == QEvent::HoverLeave)
@@ -97,50 +127,83 @@ protected:
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing);
 
-        const Qt::CheckState state = checkState();
-        const bool on = state != Qt::Unchecked;
-        const qreal top = (height() - 18.4) / 2.0;
-        const QRectF box(0.8, top + 0.8, 18.4, 18.4);
-
-        QColor border = UiMode::color("#C6D0DF", "#4B5568");
-        if (on) border = Accent::base();
-        else if (underMouse()) border = Accent::strong();
-
-        p.setPen(QPen(border, 1.3));
-        p.setBrush(on ? Accent::base() : UiMode::color("#FFFFFF", "#2C323F"));
-        p.drawRoundedRect(box, 5, 5);
-
-        if (state == Qt::PartiallyChecked) {
-            // 半勾选：中间一条横杠（挂绳菜单只显示部分细分项时）
-            p.save();
-            p.translate(0, top);
-            p.setPen(QPen(Qt::white, 2.0, Qt::SolidLine, Qt::RoundCap));
-            p.drawLine(QPointF(5.0, 9.2), QPointF(14.2, 9.2));
-            p.restore();
-        } else if (state == Qt::Checked) {
-            // 对号按勾选框中心垂直居中
-            p.save();
-            p.translate(0, top);
-            QPainterPath check;
-            check.moveTo(5.0, 10.2);
-            check.lineTo(8.4, 13.5);
-            check.lineTo(15.0, 6.6);
-            p.setPen(QPen(Qt::white, 2.0, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-            p.setBrush(Qt::NoBrush);
-            p.drawPath(check);
-            p.restore();
+        if (!isEnabled()) p.setOpacity(0.46);
+        const qreal actualTarget = isChecked() ? 1.0 : 0.0;
+        const bool wrongAnimation = anim_->state() == QAbstractAnimation::Running
+                                    && qAbs(target_ - actualTarget) >= 0.0001;
+        if (wrongAnimation) anim_->stop();
+        if ((wrongAnimation || anim_->state() != QAbstractAnimation::Running)
+            && qAbs(progress_ - actualTarget) >= 0.0001) {
+            progress_ = actualTarget;
+            target_ = actualTarget;
         }
+        const qreal progress = qBound<qreal>(0.0, progress_, 1.0);
+        const QRectF track(1.0, (24.0 - 20.0) / 2.0, 40.0, 20.0);
 
-        // 文字由本类自行绘制（不调用基类 paintEvent）
+        QColor offColor = UiMode::color("#C9D3E1", "#485264");
+        if (underMouse() && isEnabled())
+            offColor = UiMode::color("#B7C3D5", "#596579");
+        // 轨道和滑块始终共用同一个连续进度，不再出现轨道瞬间变色、滑块反向追赶的错位。
+        const QColor trackColor = mixColor(offColor, Accent::base(), progress);
+        p.setPen(Qt::NoPen);
+        p.setBrush(trackColor);
+        p.drawRoundedRect(track, 10.0, 10.0);
+
+        const qreal knobX = track.left() + 2.0 + progress * 20.0;
+        const QRectF knob(knobX, track.top() + 2.0, 16.0, 16.0);
+        p.setBrush(QColor(18, 28, 45, 30));
+        p.drawEllipse(knob.translated(0, 1.0));
+        p.setBrush(QColor("#FFFFFF"));
+        p.setPen(QPen(QColor(30, 42, 62, qRound(38.0 - progress * 18.0)), 0.8));
+        p.drawEllipse(knob);
+
         if (!text().isEmpty()) {
             p.setPen(UiMode::color("#33405A", "#C9D2E2"));
-            p.drawText(QRectF(kTextGap, 0, width() - kTextGap, height()),
+            p.drawText(QRectF(50, 0, width() - 50, height()),
                        Qt::AlignLeft | Qt::AlignVCenter, text());
         }
     }
 
 private:
-    static constexpr int kTextGap = 26;
+    void snapTo(qreal target)
+    {
+        anim_->stop();
+        progress_ = target;
+        target_ = target;
+        update();
+    }
+
+    void animateTo(qreal target)
+    {
+        if (anim_->state() == QAbstractAnimation::Running
+            && qAbs(target_ - target) < 0.0001)
+            return;
+        const qreal start = qBound<qreal>(0.0, progress_, 1.0);
+        anim_->stop();
+        target_ = target;
+        if (qAbs(start - target) < 0.0001) {
+            progress_ = target;
+            update();
+            return;
+        }
+        anim_->setStartValue(start);
+        anim_->setEndValue(target);
+        anim_->start();
+    }
+
+    static QColor mixColor(const QColor &from, const QColor &to, qreal t)
+    {
+        return QColor::fromRgbF(
+            from.redF()   + (to.redF()   - from.redF())   * t,
+            from.greenF() + (to.greenF() - from.greenF()) * t,
+            from.blueF()  + (to.blueF()  - from.blueF())  * t,
+            from.alphaF() + (to.alphaF() - from.alphaF()) * t);
+    }
+
+    QVariantAnimation *anim_ = nullptr;
+    qreal progress_ = 0.0;
+    qreal target_ = 0.0;
+    bool userToggling_ = false;
 };
 
 // 设置页滑块不接收滚轮改值：忽略后事件继续向父级传播，由滚动区处理页面滚动
@@ -723,11 +786,12 @@ void SettingsDialog::syncFromState()
     syncCheck(clipCheck_, store_->state.collectClipboard);
     syncCheck(textCheck_, store_->state.collectTextClipboard);
     syncCheck(hangCheck_, store_->state.autoHang);
+    syncCheck(hoverCheck_, store_->state.hoverPreview);
     syncCheck(ropeBasketCheck_, store_->state.ropeShowBasket);
     syncCheck(ropeTextsCheck_, store_->state.ropeShowTexts);
     syncCheck(ropeRecordingsCheck_, store_->state.ropeShowRecordings);
     syncCheck(ropeSettingsCheck_, store_->state.ropeShowSettings);
-    updateRopeMenuCheckState();
+    updateRopeMenuGroupState();
 
     syncSegmented(sizeGroup_, store_->state.cardSize);
     syncSegmented(opacityGroup_, store_->state.shelfOpacity);
@@ -835,9 +899,11 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
         container->setLayout(row);
         root->addWidget(container);
         rows.append(container);
+        return container;
     };
 
-    // 挂绳悬挂图片：关闭后挂绳不再挂图片（也不显示空状态提示），并关闭新图片自动上绳
+    // 挂绳悬挂图片：关闭后挂绳不再挂图片（也不显示空状态提示），并关闭新图片自动上绳。
+    // 新图片自动上绳是它的二级设置，视觉上缩进并随总开关禁用。
     {
         auto *row = new QHBoxLayout;
         row->setContentsMargins(0, 0, 0, 0);
@@ -850,21 +916,58 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
             .arg(UiMode::pick(QStringLiteral("#6B7788"), QStringLiteral("#9AA5B8"))));
         row->addWidget(hint);
         row->addStretch(1);
-        shelfCheck_ = new WhiteCheckBox(this);
+        shelfCheck_ = new ToggleSwitch(this);
         shelfCheck_->setChecked(store_->state.shelfEnabled);
         row->addWidget(shelfCheck_);
         addRow(row);
 
+        auto *shelfDetail = new QWidget(this);
+        auto *shelfDetailLayout = new QVBoxLayout(shelfDetail);
+        shelfDetailLayout->setContentsMargins(16, 0, 0, 0);
+        shelfDetailLayout->setSpacing(10);
+        auto *hangRowWidget = new QWidget(this);
+        auto *hangRow = new QHBoxLayout(hangRowWidget);
+        hangRow->setContentsMargins(0, 0, 0, 0);
+        auto *hangLabel = new QLabel(tr("新图片自动上绳"), this);
+        hangLabel->setObjectName(QStringLiteral("rowLabel"));
+        hangLabel->setToolTip(tr("关闭后新图片先收进图片篮子，需要时再挂上绳子"));
+        hangRow->addWidget(hangLabel);
+        hangRow->addStretch(1);
+        hangCheck_ = new ToggleSwitch(this);
+        hangCheck_->setChecked(store_->state.autoHang);
+        hangRow->addWidget(hangCheck_);
+        shelfDetailLayout->addWidget(hangRowWidget);
+        rows.append(hangRowWidget);
+
+        auto *hoverRowWidget = new QWidget(this);
+        auto *hoverRow = new QHBoxLayout(hoverRowWidget);
+        hoverRow->setContentsMargins(0, 0, 0, 0);
+        auto *hoverLabel = new QLabel(tr("鼠标指向图片时预览"), this);
+        hoverLabel->setObjectName(QStringLiteral("rowLabel"));
+        hoverLabel->setToolTip(tr("鼠标在挂绳图片上停留片刻后显示大图预览"));
+        hoverRow->addWidget(hoverLabel);
+        hoverRow->addStretch(1);
+        hoverCheck_ = new ToggleSwitch(this);
+        hoverCheck_->setChecked(store_->state.hoverPreview);
+        hoverRow->addWidget(hoverCheck_);
+        shelfDetailLayout->addWidget(hoverRowWidget);
+        rows.append(hoverRowWidget);
+
+        root->addWidget(shelfDetail);
+
         connect(shelfCheck_, &QCheckBox::toggled, this, [this](bool on){
             store_->state.shelfEnabled = on;
-            if (!on) store_->state.autoHang = false;   // 不挂图时一并关闭自动上绳
             store_->save();
-            if (hangCheck_) {
-                const QSignalBlocker blocker(hangCheck_);
-                hangCheck_->setChecked(store_->state.autoHang);
-            }
             updateShelfDependentRows();
             emit shelfEnabledChanged(on);
+        });
+        connect(hangCheck_, &QCheckBox::toggled, this, [this](bool on){
+            emit autoHangChanged(on);
+        });
+        connect(hoverCheck_, &QCheckBox::toggled, this, [this](bool on){
+            store_->state.hoverPreview = on;
+            store_->save();
+            emit hoverPreviewChanged(on);
         });
     }
 
@@ -877,7 +980,7 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
     edgeRow->addWidget(edgeLabel);
     edgeRow->addStretch(1);
 
-    auto *edgeCheck = new WhiteCheckBox(this);
+    auto *edgeCheck = new ToggleSwitch(this);
     edgeCheck_ = edgeCheck;
     edgeCheck->setChecked(store_->state.edgePopup);
     edgeRow->addWidget(edgeCheck);
@@ -888,7 +991,7 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
     });
     addRow(edgeRow);
 
-    // 剪贴板收集与新图片自动上绳：一行一项，标签在左、勾选框在右，与其它开关样式一致
+    // 剪贴板收集：一行一项，标签在左、滑动开关在右
     auto addSwitchRow = [this, addRow](const QString &text, bool on) {
         auto *row = new QHBoxLayout;
         row->setContentsMargins(0, 0, 0, 0);
@@ -896,7 +999,7 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
         lab->setObjectName(QStringLiteral("rowLabel"));
         row->addWidget(lab);
         row->addStretch(1);
-        auto *box = new WhiteCheckBox(this);
+        auto *box = new ToggleSwitch(this);
         box->setChecked(on);
         row->addWidget(box);
         addRow(row);
@@ -913,13 +1016,8 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
         emit collectTextClipboardChanged(on);
     });
 
-    hangCheck_ = addSwitchRow(tr("新图片自动上绳"), store_->state.autoHang);
-    connect(hangCheck_, &QCheckBox::toggled, this, [this](bool on){
-        emit autoHangChanged(on);
-    });
-
-    // 挂绳菜单（一级设置）：右侧竖排按钮显示哪些项由其下的二级细项决定。
-    // 一级勾选 = 细项全选；有任一细项未勾选 = 半勾选；一级取消 = 细项全不选。
+    // 挂绳菜单（一级设置）：用平铺三项代替半选状态。
+    // 全部显示 = 四项全开；部分显示 = 固定只保留「设置」；全部隐藏 = 四项全关。
     {
         auto *row = new QHBoxLayout;
         row->setContentsMargins(0, 0, 0, 0);
@@ -927,9 +1025,17 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
         lab->setObjectName(QStringLiteral("rowLabel"));
         row->addWidget(lab);
         row->addStretch(1);
-        ropeMenuCheck_ = new WhiteCheckBox(this);
-        ropeMenuCheck_->setTristate(true);
-        row->addWidget(ropeMenuCheck_);
+
+        const bool currentMenu[4] = {
+            store_->state.ropeShowBasket, store_->state.ropeShowTexts,
+            store_->state.ropeShowRecordings, store_->state.ropeShowSettings
+        };
+        int initialOn = 0;
+        for (bool on : currentMenu) if (on) ++initialOn;
+        const int initialMode = initialOn == 4 ? 0 : (initialOn == 0 ? 2 : 1);
+        ropeMenuGroup_ = makeSegmented(row, this,
+            {{tr("全部显示"), 0}, {tr("部分显示"), 1}, {tr("全部隐藏"), 2}},
+            initialMode);
         addRow(row);
 
         // 细项作为二级设置收进来，左侧缩进与麦克风设备列表一致
@@ -946,7 +1052,7 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
             subLab->setObjectName(QStringLiteral("rowLabel"));
             line->addWidget(subLab);
             line->addStretch(1);
-            auto *box = new WhiteCheckBox(this);
+            auto *box = new ToggleSwitch(this);
             box->setChecked(on);
             line->addWidget(box);
             ropeLayout->addWidget(subRow);
@@ -959,12 +1065,17 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
         ropeRecordingsCheck_ = addSubRow(tr("录屏胶卷"), store_->state.ropeShowRecordings);
         ropeSettingsCheck_ = addSubRow(tr("设置"), store_->state.ropeShowSettings);
 
+        auto menuBoxes = [this]{
+            return QVector<QCheckBox *>{ ropeBasketCheck_, ropeTextsCheck_,
+                                         ropeRecordingsCheck_, ropeSettingsCheck_ };
+        };
         auto bindSub = [this](QCheckBox *box, bool SavedState::*field) {
-            connect(box, &QCheckBox::toggled, this, [this, field](bool v){
+            connect(box, &QCheckBox::toggled, this,
+                    [this, field](bool v){
                 store_->state.*field = v;
                 store_->save();
                 emit ropeMenuChanged();
-                updateRopeMenuCheckState();
+                updateRopeMenuGroupState();
             });
         };
         bindSub(ropeBasketCheck_, &SavedState::ropeShowBasket);
@@ -972,28 +1083,31 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
         bindSub(ropeRecordingsCheck_, &SavedState::ropeShowRecordings);
         bindSub(ropeSettingsCheck_, &SavedState::ropeShowSettings);
 
-        connect(ropeMenuCheck_, &QCheckBox::clicked, this, [this](bool){
-            // 按点击前的实际勾选数决定：全选 → 全取消；未全选（含半勾选）→ 全选
-            QCheckBox *boxes[] = { ropeBasketCheck_, ropeTextsCheck_,
-                                   ropeRecordingsCheck_, ropeSettingsCheck_ };
+        connect(ropeMenuGroup_, &QButtonGroup::idClicked, this,
+                [this, menuBoxes](int id){
+            const QVector<QCheckBox *> boxes = menuBoxes();
             bool SavedState::*fields[] = { &SavedState::ropeShowBasket, &SavedState::ropeShowTexts,
                                            &SavedState::ropeShowRecordings, &SavedState::ropeShowSettings };
-            int on = 0;
-            for (QCheckBox *b : boxes) if (b && b->isChecked()) ++on;
-            const bool turnOn = on < 4;
+            bool values[4] = { false, false, false, false };
+            if (id == 0) {
+                for (bool &v : values) v = true;
+            } else if (id == 1) {
+                // 固定只保留「设置」，其余三项全部关闭。
+                values[3] = true;
+            }
             for (int i = 0; i < 4; ++i) {
                 if (!boxes[i]) continue;
                 const QSignalBlocker block(boxes[i]);
-                boxes[i]->setChecked(turnOn);
-                store_->state.*fields[i] = turnOn;
+                boxes[i]->setChecked(values[i]);
+                store_->state.*fields[i] = values[i];
             }
             store_->save();
             emit ropeMenuChanged();
-            updateRopeMenuCheckState();
+            updateRopeMenuGroupState();
         });
 
         root->addWidget(ropeDetail);
-        updateRopeMenuCheckState();
+        updateRopeMenuGroupState();
     }
 
     // 开机自启：状态以注册表 Run 项为准，因此安装版在安装向导里勾选的自启
@@ -1005,7 +1119,7 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
     startRow->addWidget(startLabel);
     startRow->addStretch(1);
 
-    auto *startCheck = new WhiteCheckBox(this);
+    auto *startCheck = new ToggleSwitch(this);
     startCheck_ = startCheck;
     startCheck->setChecked(autoStartEnabled());
     startRow->addWidget(startCheck);
@@ -1138,7 +1252,7 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
     cleanRow->addWidget(cleanLabel);
     cleanRow->addStretch(1);
 
-    auto *cleanCheck = new WhiteCheckBox(this);
+    auto *cleanCheck = new ToggleSwitch(this);
     cleanCheck_ = cleanCheck;
     cleanCheck->setChecked(store_->state.autoClean);
     cleanRow->addWidget(cleanCheck);
@@ -1190,19 +1304,18 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
     connect(recordLimitEdit_, &QLineEdit::editingFinished, this, [this]{ applyLimitChange(2); });
 }
 
-void SettingsDialog::updateRopeMenuCheckState()
+void SettingsDialog::updateRopeMenuGroupState()
 {
-    if (!ropeMenuCheck_) return;
+    if (!ropeMenuGroup_) return;
+    const QVector<QCheckBox *> boxes = {
+        ropeBasketCheck_, ropeTextsCheck_, ropeRecordingsCheck_, ropeSettingsCheck_
+    };
     int on = 0;
-    for (QCheckBox *box : { ropeBasketCheck_, ropeTextsCheck_,
-                            ropeRecordingsCheck_, ropeSettingsCheck_ }) {
+    for (QCheckBox *box : boxes) {
         if (box && box->isChecked()) ++on;
     }
-    const QSignalBlocker block(ropeMenuCheck_);
-    if (on >= 4) ropeMenuCheck_->setCheckState(Qt::Checked);
-    else if (on == 0) ropeMenuCheck_->setCheckState(Qt::Unchecked);
-    else ropeMenuCheck_->setCheckState(Qt::PartiallyChecked);
-    ropeMenuCheck_->update();
+    const int mode = on == 4 ? 0 : (on == 0 ? 2 : 1);
+    syncSegmented(ropeMenuGroup_, mode);
 }
 
 void SettingsDialog::buildRecord(QVBoxLayout *root)
@@ -1215,6 +1328,7 @@ void SettingsDialog::buildRecord(QVBoxLayout *root)
         container->setLayout(row);
         container->setFixedHeight(standardRowHeight_);
         root->addWidget(container);
+        return container;
     };
 
     root = addSectionCard(root);
@@ -1272,7 +1386,7 @@ void SettingsDialog::buildRecord(QVBoxLayout *root)
         lab->setObjectName(QStringLiteral("rowLabel"));
         row->addWidget(lab);
         row->addStretch(1);
-        auto *box = new WhiteCheckBox(this);
+        auto *box = new ToggleSwitch(this);
         box->setChecked(store_->state.recordCursor);
         row->addWidget(box);
         addRow(row);
@@ -1291,7 +1405,7 @@ void SettingsDialog::buildRecord(QVBoxLayout *root)
         lab->setToolTip(tr("录制电脑正在播放的声音（扬声器回环），不需要额外驱动"));
         row->addWidget(lab);
         row->addStretch(1);
-        auto *box = new WhiteCheckBox(this);
+        auto *box = new ToggleSwitch(this);
         box->setChecked(store_->state.recordSystemAudio);
         row->addWidget(box);
         addRow(row);
@@ -1461,7 +1575,7 @@ void SettingsDialog::rebuildMicDevices()
         layout->addWidget(lab);
         layout->addStretch(1);
 
-        auto *box = new WhiteCheckBox(this);
+        auto *box = new ToggleSwitch(this);
         box->setChecked(device.id == selected);
         layout->addWidget(box);
         row->setFixedHeight(standardRowHeight_ > 0 ? standardRowHeight_ : 38);
@@ -1480,8 +1594,9 @@ void SettingsDialog::rebuildMicDevices()
 
 void SettingsDialog::updateShelfDependentRows()
 {
-    // 关闭挂图时只影响「新图片自动上绳」，挂绳本身与顶部弹出照常
+    // 关闭挂图时，依赖挂绳图片的二级项与悬停预览不可操作；挂绳本身与顶部弹出照常。
     if (hangCheck_) hangCheck_->setEnabled(store_->state.shelfEnabled);
+    if (hoverCheck_) hoverCheck_->setEnabled(store_->state.shelfEnabled);
 }
 
 void SettingsDialog::applyLimitChange(int kind)
@@ -2900,6 +3015,7 @@ void SettingsDialog::buildAbout(QVBoxLayout *root)
         container->setLayout(row);
         container->setFixedHeight(standardRowHeight_);
         root->addWidget(container);
+        return container;
     };
 
     // 自动检查更新
@@ -2910,7 +3026,7 @@ void SettingsDialog::buildAbout(QVBoxLayout *root)
     autoRow->addWidget(autoLabel);
     autoRow->addStretch(1);
 
-    auto *autoCheck = new WhiteCheckBox(this);
+    auto *autoCheck = new ToggleSwitch(this);
     autoCheck->setChecked(store_->state.autoCheckUpdate);
     autoRow->addWidget(autoCheck);
     connect(autoCheck, &QCheckBox::toggled, this, [this](bool on){

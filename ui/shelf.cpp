@@ -16,8 +16,11 @@
 #include <QDateTime>
 #include <QDir>
 #include <QFontMetrics>
+#include <QGuiApplication>
 #include <QIcon>
+#include <QImageReader>
 #include <QKeySequence>
+#include <QScreen>
 #include <cmath>
 
 #include "gallery.h"
@@ -105,6 +108,114 @@ QIcon glyphIcon(const QString &kind)
 } // namespace
 
 // =====================================================================
+//  HoverPreviewWindow — 鼠标指向挂绳图片时显示的大图预览
+//  顶层工具窗口且不接收鼠标输入，因此不会打断卡片点击、拖拽或上层应用操作。
+// =====================================================================
+class HoverPreviewWindow : public QWidget
+{
+public:
+    explicit HoverPreviewWindow(QWidget *owner)
+        : QWidget(owner, Qt::ToolTip | Qt::FramelessWindowHint
+                         | Qt::WindowStaysOnTopHint | Qt::WindowTransparentForInput
+                         | Qt::WindowDoesNotAcceptFocus)
+    {
+        setAttribute(Qt::WA_TranslucentBackground);
+        setAttribute(Qt::WA_ShowWithoutActivating);
+        setAttribute(Qt::WA_TransparentForMouseEvents);
+        setFocusPolicy(Qt::NoFocus);
+    }
+
+    bool showFor(const CaptureItem *item, const QRect &anchor)
+    {
+        if (!item) return false;
+        QScreen *screen = QGuiApplication::screenAt(anchor.center());
+        if (!screen) screen = QGuiApplication::primaryScreen();
+        if (!screen) return false;
+
+        const qreal dpr = qMax<qreal>(1.0, screen->devicePixelRatio());
+        const QSize logicalLimit(560, 360);
+        const QSize pixelLimit(qRound(logicalLimit.width() * dpr),
+                               qRound(logicalLimit.height() * dpr));
+
+        QImage image;
+        QImageReader reader(item->path);
+        reader.setAutoTransform(true);
+        reader.setQuality(90);
+        const QSize source = reader.size();
+        if (source.isValid()) {
+            QSize scaled = source;
+            if (source.width() > pixelLimit.width()
+                || source.height() > pixelLimit.height()) {
+                scaled = source.scaled(pixelLimit, Qt::KeepAspectRatio);
+            }
+            if (scaled.isValid()) reader.setScaledSize(scaled);
+        }
+        if (reader.canRead()) image = reader.read();
+        if (image.isNull() && !item->image.thumbnail.isNull())
+            image = item->image.thumbnail.toImage();
+        if (image.isNull()) return false;
+
+        if (image.width() > pixelLimit.width() || image.height() > pixelLimit.height())
+            image = image.scaled(pixelLimit, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+
+        pixmap_ = QPixmap::fromImage(image);
+        pixmap_.setDevicePixelRatio(dpr);
+        contentSize_ = QSize(qMax(1, qRound(pixmap_.width() / dpr)),
+                             qMax(1, qRound(pixmap_.height() / dpr)));
+        setFixedSize(contentSize_.width() + kPadding * 2,
+                     contentSize_.height() + kPadding * 2);
+
+        const QRect avail = screen->availableGeometry();
+        int x = anchor.center().x() - width() / 2;
+        const int maxX = qMax(avail.left() + 8, avail.right() - width() - 7);
+        x = qBound(avail.left() + 8, x, maxX);
+        int y = anchor.bottom() + 12;
+        if (y + height() > avail.bottom() - 8)
+            y = qMax(avail.top() + 8, avail.bottom() - height() - 8);
+        move(x, y);
+        show();
+        raise();
+        return true;
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setRenderHint(QPainter::SmoothPixmapTransform);
+
+        const QRectF content(kPadding, kPadding,
+                             contentSize_.width(), contentSize_.height());
+        for (int i = 6; i >= 1; --i) {
+            QColor shadow(14, 20, 32);
+            shadow.setAlpha(5 + (6 - i) * 2);
+            p.setPen(Qt::NoPen);
+            p.setBrush(shadow);
+            p.drawRoundedRect(content.adjusted(-i * 0.35, -i * 0.2 + 2.0,
+                                               i * 0.35, i * 0.55 + 2.0),
+                              14 + i * 0.5, 14 + i * 0.5);
+        }
+
+        p.setPen(QPen(UiMode::color("#D8E0EC", "#465066"), 1));
+        p.setBrush(UiMode::color("#F5F7FB", "#252B36"));
+        p.drawRoundedRect(content, 12, 12);
+
+        QPainterPath clip;
+        clip.addRoundedRect(content, 12, 12);
+        p.save();
+        p.setClipPath(clip);
+        p.drawPixmap(QPointF(kPadding, kPadding), pixmap_);
+        p.restore();
+    }
+
+private:
+    static constexpr int kPadding = 10;
+    QPixmap pixmap_;
+    QSize contentSize_;
+};
+
+// =====================================================================
 //  ShelfButton — 带数字角标的圆形工具按钮
 // =====================================================================
 class ShelfButton : public QToolButton
@@ -182,6 +293,22 @@ ShelfWindow::ShelfWindow(Gallery *gallery, StateStore *store, QWidget *parent)
     setWindowOpacity(store->state.shelfOpacity / 100.0);
     awayMs_ = store->state.hideDelayMs;
     edgeMs_ = store->state.showDelayMs;
+    hoverPreview_ = store->state.hoverPreview;
+
+    preview_ = new HoverPreviewWindow(this);
+    previewTimer_ = new QTimer(this);
+    previewTimer_->setSingleShot(true);
+    previewTimer_->setInterval(360);
+    connect(previewTimer_, &QTimer::timeout, this, [this]{
+        if (!hoverPreview_ || !shown_ || dragActive_ || !previewTarget_
+            || previewTarget_ != hoveredCard_ || !cards_.contains(previewTarget_)
+            || Win32::asyncKeyDown(0x01)) return;
+        ShotCard *card = previewTarget_;
+        CaptureItem *item = card ? card->item() : nullptr;
+        if (!item) return;
+        const QRect anchor(card->mapToGlobal(QPoint(0, 0)), card->size());
+        preview_->showFor(item, anchor);
+    });
 
     auto *root = new QHBoxLayout(this);
     root->setContentsMargins(24, 14, 12, 18);
@@ -336,6 +463,46 @@ void ShelfWindow::setHangImagesEnabled(bool on)
     rebuild();   // 卡片按开关重建；关掉后连空状态提示也不画
 }
 
+void ShelfWindow::setHoverPreviewEnabled(bool on)
+{
+    if (hoverPreview_ == on) return;
+    hoverPreview_ = on;
+    if (!on) {
+        clearHoverPreview();
+        return;
+    }
+    if (shown_ && hoveredCard_ && cards_.contains(hoveredCard_)) {
+        previewTarget_ = hoveredCard_;
+        previewTimer_->start();
+    }
+}
+
+void ShelfWindow::clearHoverPreview()
+{
+    if (previewTimer_) previewTimer_->stop();
+    previewTarget_ = nullptr;
+    if (preview_) preview_->hide();
+}
+
+void ShelfWindow::updateHoverPreview(ShotCard *hovered, bool mouseDown)
+{
+    if (hoveredCard_ != hovered) {
+        hoveredCard_ = hovered;
+        clearHoverPreview();
+    }
+    if (mouseDown) {
+        clearHoverPreview();
+        return;
+    }
+    if (!shown_ || !hoverPreview_ || !hovered || !cards_.contains(hovered)
+        || !hovered->item() || dragActive_)
+        return;
+    if (previewTarget_ == hovered || previewTimer_->isActive() || preview_->isVisible())
+        return;
+    previewTarget_ = hovered;
+    previewTimer_->start();
+}
+
 void ShelfWindow::setEdgePopupEnabled(bool on)
 {
     edgePopup_ = on;
@@ -439,6 +606,7 @@ void ShelfWindow::edgeTick()
         }
     }
     for (ShotCard *c : cards_) c->setHovered(c == hovered);
+    updateHoverPreview(hovered, down);
 
     const bool inside = geometry().contains(cur);
     if (inside) pinned_ = false;
@@ -537,6 +705,8 @@ void ShelfWindow::slideIn(int peekMs)
 void ShelfWindow::slideOut()
 {
     if (!shown_) return;
+    clearHoverPreview();
+    hoveredCard_ = nullptr;
     shown_ = false;
     pinned_ = false;
     peekUntil_ = -1;
@@ -564,6 +734,8 @@ bool ShelfWindow::toggleShelf()
 
 void ShelfWindow::forceHidden()
 {
+    clearHoverPreview();
+    hoveredCard_ = nullptr;
     shown_ = false;
     pinned_ = false;
     peekUntil_ = -1;
@@ -574,6 +746,8 @@ void ShelfWindow::forceHidden()
 
 void ShelfWindow::rebuild()
 {
+    clearHoverPreview();
+    hoveredCard_ = nullptr;
     for (ShotCard *c : cards_) {
         c->hide();
         c->deleteLater();
@@ -632,7 +806,10 @@ ShotCard *ShelfWindow::makeCard(const Gallery::ItemPtr &item, int index)
     connect(card, &ShotCard::locateRequested, this, [this, raw]{ emit locateRequested(raw); });
     connect(card, &ShotCard::dragActive, this, [this](bool active){
         dragActive_ = active;
-        if (active) awaySince_ = -1;
+        if (active) {
+            awaySince_ = -1;
+            clearHoverPreview();
+        }
     });
     connect(card, &ShotCard::batchRequested, this, [this, raw](ShotCard::Batch b){
         int idx = -1;
@@ -661,6 +838,7 @@ void ShelfWindow::refreshUiMode()
     if (recordingsBtn_) { recordingsBtn_->setIcon(glyphIcon(QStringLiteral("recordings"))); recordingsBtn_->applyHoverStyle(); }
     if (settingsBtn_) { settingsBtn_->setIcon(glyphIcon(QStringLiteral("gear"))); settingsBtn_->applyHoverStyle(); }
     if (hideBtn_) { hideBtn_->setIcon(glyphIcon(QStringLiteral("hide"))); hideBtn_->applyHoverStyle(); }
+    if (preview_) preview_->update();
     update();   // dock / 空状态 / 卡片自绘颜色由 paintEvent 按 UiMode 重绘
 }
 

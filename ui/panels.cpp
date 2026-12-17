@@ -1420,7 +1420,7 @@ void RecordingsWindow::refresh()
             emptyText = query.isEmpty() ? tr("还没有收藏的录屏")
                                         : tr("没有匹配的收藏录屏");
         } else {
-            emptyText = query.isEmpty() ? tr("还没有录屏，按 Ctrl+Alt+R 开始录制")
+            emptyText = query.isEmpty() ? tr("还没有录制的视频记录哦")
                                         : tr("没有匹配的录屏");
         }
         auto *empty = new QListWidgetItem(recordPlaceholderPixmap(), emptyText, list_);

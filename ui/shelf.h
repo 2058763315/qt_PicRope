@@ -24,6 +24,7 @@ class StateStore;
 class CaptureItem;
 class ShotCard;
 class ShelfButton;
+class HoverPreviewWindow;
 
 class ShelfWindow : public QWidget
 {
@@ -48,6 +49,7 @@ public:
     QRect toolDockRect() const;         // 三个工具按钮在屏幕上的矩形
     void setHoldOpen(bool hold);        // 面板打开期间保持展开，不自动收起
     void setHangImagesEnabled(bool on); // 是否在挂绳上悬挂图片（挂绳本身仍可正常唤醒）
+    void setHoverPreviewEnabled(bool on); // 鼠标指向挂绳图片时显示大图预览
     void refreshMenuButtons();          // 按设置显示 / 隐藏挂绳菜单里的各项
     void setEdgePopupEnabled(bool on);  // 鼠标移到屏幕顶部是否自动展开
     void setCardSize(int level);        // 卡片尺寸：0 小 / 1 中 / 2 大
@@ -85,6 +87,8 @@ private:
     void animateTo(const QPoint &dest, bool hideAfter);
     bool overInteractive() const;
     void updateBadges();
+    void updateHoverPreview(ShotCard *hovered, bool mouseDown);
+    void clearHoverPreview();
     QRect dockRect() const;          // 右侧工具托板矩形（只统计当前显示的按钮）
     void layoutCards();              // 手动排布卡片：图片多时交叠，保证整排不超出可视宽度
 
@@ -103,7 +107,11 @@ private:
     ShelfButton *hideBtn_ = nullptr;
     QPropertyAnimation *anim_ = nullptr;
     QTimer *edgeTimer_ = nullptr;
+    QTimer *previewTimer_ = nullptr;
+    HoverPreviewWindow *preview_ = nullptr;
     QVector<ShotCard *> cards_;
+    ShotCard *hoveredCard_ = nullptr;
+    ShotCard *previewTarget_ = nullptr;
 
     bool shown_ = false;
     bool pinned_ = false;            // 手动展开，保持到再次切换
@@ -116,6 +124,7 @@ private:
     bool holdOpen_ = false;          // 面板打开期间强制保持展开
     bool edgePopup_ = true;          // 允许鼠标到顶部自动展开（托盘可临时关闭）
     bool hangImages_ = true;         // 是否在挂绳上悬挂图片
+    bool hoverPreview_ = true;       // 鼠标指向卡片时显示大图预览
     qint64 edgeSince_ = -1;
     qint64 awaySince_ = -1;
     qint64 peekUntil_ = -1;
