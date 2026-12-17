@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#f3f6fa">
 <link rel="icon" href="./app.ico" type="image/x-icon">
 <link rel="apple-touch-icon" href="./app.ico">
-<link rel="stylesheet" href="style.css?v=1.2.0">
+<link rel="stylesheet" href="style.css?v=1.2.0-4">
 </head>
 <body id="top">
 
@@ -22,6 +22,7 @@
     <nav class="nav-links">
       <a href="#features" class="active">功能</a>
       <a href="#basket">篮子</a>
+      <a href="#notes">文字</a>
       <a href="#record">录屏</a>
       <a href="#download">下载</a>
       <a href="#faq">常见问题</a>
@@ -48,21 +49,24 @@
 <div class="hero">
   <div class="hero-watermark" aria-hidden="true">截图 · 录屏 · 识字</div>
   <div class="container hero-inner">
-    <span class="hero-eyebrow"><i></i>v1.2.0 · 录屏胶卷 · 标注可拖动 · 内置翻译</span>
-    <h1>图绳<span class="latin">PICROPE</span></h1>
-    <p class="tagline">截图、录屏、识字，一个工具收好。</p>
-    <p class="lede">
-      内置区域截图与标注、长截图、文字识别与翻译，再加上软件内录屏与系统声音录制：Ctrl + Alt + S 截图、Ctrl + Alt + R 录屏，截完自动挂到屏幕顶部的一条绳子上，鼠标移到顶部即展开，离开自行收起，单击复制、双击用内置查看器打开。
-    </p>
-    <div class="hero-actions">
-      <a class="btn btn-lg" href="https://github.com/2058763315/qt_PicRope/releases" target="_blank" rel="noreferrer">GitHub 下载</a>
-      <a class="btn btn-light btn-lg" href="guide.html">查看文档</a>
+    <div class="hero-copy">
+      <span class="hero-eyebrow"><i></i>v1.2.0 · 录屏胶卷 · 标注可拖动 · 内置翻译</span>
+      <h1>图绳<span class="latin">PICROPE</span></h1>
+      <p class="tagline">截图、录屏、识字，一个工具收好。</p>
+      <p class="lede">
+        内置区域截图与标注、长截图、文字识别与翻译，再加上软件内录屏与系统声音录制：Ctrl + Alt + S 截图、Ctrl + Alt + R 录屏，截完自动挂到屏幕顶部的一条绳子上，鼠标移到顶部即展开，离开自行收起，单击复制、双击用内置查看器打开。
+      </p>
+      <div class="hero-actions">
+        <a class="btn btn-lg" href="https://github.com/2058763315/qt_PicRope/releases" target="_blank" rel="noreferrer">GitHub 下载</a>
+        <a class="btn btn-light btn-lg" href="guide.html">查看文档</a>
+      </div>
+      <p class="hero-meta">Windows 10 / 11<span>·</span>64 位</p>
     </div>
-    <p class="hero-meta">Windows 10 / 11<span>·</span>64 位</p>
 
     <!-- 绳子演示 -->
-    <div class="rope-stage" aria-hidden="true">
-      <div class="rope-line"></div>
+    <div class="hero-visual">
+      <div class="rope-stage" aria-hidden="true">
+        <div class="rope-line"></div>
 
       <div class="shot">
         <svg class="shot-art" viewBox="0 0 168 96" preserveAspectRatio="none">
@@ -111,15 +115,16 @@
         <div class="shot-cap"><b>会议白板</b><span>待整理</span></div>
       </div>
 
-      <div class="shot">
-        <svg class="shot-art" viewBox="0 0 168 96" preserveAspectRatio="none">
-          <defs><linearGradient id="g5" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stop-color="#cfe8ea"/><stop offset="1" stop-color="#8dbfc6"/></linearGradient></defs>
-          <rect width="168" height="96" fill="url(#g5)"/>
-          <circle cx="84" cy="48" r="22" fill="#fff" opacity=".55"/>
-          <circle cx="84" cy="48" r="11" fill="#fff" opacity=".8"/>
-        </svg>
-        <div class="shot-cap"><b>图标素材</b><span>PNG</span></div>
+        <div class="shot">
+          <svg class="shot-art" viewBox="0 0 168 96" preserveAspectRatio="none">
+            <defs><linearGradient id="g5" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#cfe8ea"/><stop offset="1" stop-color="#8dbfc6"/></linearGradient></defs>
+            <rect width="168" height="96" fill="url(#g5)"/>
+            <circle cx="84" cy="48" r="22" fill="#fff" opacity=".55"/>
+            <circle cx="84" cy="48" r="11" fill="#fff" opacity=".8"/>
+          </svg>
+          <div class="shot-cap"><b>图标素材</b><span>PNG</span></div>
+        </div>
       </div>
     </div>
   </div>
@@ -134,88 +139,101 @@
       <p>截取、标注、长截图、文字识别与翻译，再到带系统声音和麦克风的屏幕录制，都在同一条绳子旁边。</p>
     </div>
 
-    <div class="grid">
-      <article class="card card-lg reveal">
-        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10.4 9.3l4.8 2.7-4.8 2.7z"/></svg></div>
+    <div class="grid feature-grid">
+      <article class="card span-7 tone-red reveal">
+        <div class="feature-head"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10.4 9.3l4.8 2.7-4.8 2.7z"/></svg></div></div>
         <h3>内置录屏</h3>
         <p>Ctrl + Alt + R 选择窗口、自定义区域或全屏开始录制；画面取自系统合成器并优先显卡硬件编码，只编码画面变化的帧，录制时不卡。控制条支持暂停、取消与停止，录好的视频收进「录屏胶卷」，首帧缩略图一目了然。</p>
-        <div class="card-visual">
-          <span class="mini-rec">
-            <span class="rec-dot"></span>
-            <span class="rec-time">00:12</span>
-            <span class="rec-sep"></span>
-            <span class="rec-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h3l4 3.4V6.6L7 10H4z"/><path d="M15 9.2a4 4 0 010 5.6"/><path d="M17.6 7a7 7 0 010 10"/></svg></span>
-            <span class="rec-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3.4" width="6" height="10" rx="3"/><path d="M5.6 11.4a6.4 6.4 0 0012.8 0"/><path d="M12 17.8v2.8M9.2 20.6h5.6"/></svg></span>
-            <span class="rec-btn primary"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="7" y="7" width="10" height="10" rx="2"/></svg></span>
-          </span>
-        </div>
-      </article>
-
-      <article class="card card-lg reveal">
-        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h3l4 3.4V6.6L7 10H4z"/><path d="M15 9.2a4 4 0 010 5.6"/><path d="M17.6 7a7 7 0 010 10"/></svg></div>
-        <h3>系统声音与麦克风</h3>
-        <p>直接录制电脑正在播放的声音（扬声器回环），也可同时混入麦克风，写进同一条音轨；不需要额外驱动或虚拟声卡。</p>
-        <div class="card-visual">
-          <div class="mini-audio">
-            <span class="rec-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h3l4 3.4V6.6L7 10H4z"/><path d="M15 9.2a4 4 0 010 5.6"/><path d="M17.6 7a7 7 0 010 10"/></svg></span>
-            <span class="mini-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
-            <span class="rec-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3.4" width="6" height="10" rx="3"/><path d="M5.6 11.4a6.4 6.4 0 0012.8 0"/><path d="M12 17.8v2.8M9.2 20.6h5.6"/></svg></span>
+        <div class="card-visual rec-visual">
+          <div class="rec-window">
+            <span class="rec-window-bar"><i></i><i></i><i></i></span>
+            <span class="rec-window-copy"><i></i><i></i><i></i></span>
+            <span class="mini-rec">
+              <span class="rec-dot"></span><span class="rec-time">00:12</span><span class="rec-sep"></span>
+              <span class="rec-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h3l4 3.4V6.6L7 10H4z"/><path d="M15 9.2a4 4 0 010 5.6"/><path d="M17.6 7a7 7 0 010 10"/></svg></span>
+              <span class="rec-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3.4" width="6" height="10" rx="3"/><path d="M5.6 11.4a6.4 6.4 0 0012.8 0"/><path d="M12 17.8v2.8M9.2 20.6h5.6"/></svg></span>
+              <span class="rec-btn primary"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="7" y="7" width="10" height="10" rx="2"/></svg></span>
+            </span>
           </div>
         </div>
       </article>
 
-      <article class="card reveal">
-        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 012-2h2"/><path d="M16 4h2a2 2 0 012 2v2"/><path d="M20 16v2a2 2 0 01-2 2h-2"/><path d="M8 20H6a2 2 0 01-2-2v-2"/><circle cx="12" cy="12" r="3.2"/></svg></div>
+      <article class="card span-5 tone-amber reveal">
+        <div class="feature-head"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h3l4 3.4V6.6L7 10H4z"/><path d="M15 9.2a4 4 0 010 5.6"/><path d="M17.6 7a7 7 0 010 10"/></svg></div></div>
+        <h3>系统声音与麦克风</h3>
+        <p>直接录制电脑正在播放的声音（扬声器回环），也可同时混入麦克风，写进同一条音轨；不需要额外驱动或虚拟声卡。</p>
+        <div class="card-visual audio-visual">
+          <div class="audio-mix">
+            <span class="audio-rail"><b>System</b><span class="mini-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></span>
+            <span class="audio-rail"><b>Mic</b><span class="mini-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></span>
+            <span class="audio-merge">→</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="card span-4 tone-sky reveal">
+        <div class="feature-head"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 012-2h2"/><path d="M16 4h2a2 2 0 012 2v2"/><path d="M20 16v2a2 2 0 01-2 2h-2"/><path d="M8 20H6a2 2 0 01-2-2v-2"/><circle cx="12" cy="12" r="3.2"/></svg></div></div>
         <h3>截图与标注</h3>
         <p>Ctrl + Alt + S 调出区域截图，支持多屏、选区拖动缩放与放大镜；内置矩形、椭圆、箭头、画笔、马赛克与文字标注，截完直接上绳或贴图置顶。画好的标注还能拖动调整位置。</p>
+        <div class="card-visual capture-visual">
+          <div class="capture-frame"><i></i><i></i><i></i><i></i><span class="capture-arrow">↗</span><span class="capture-label">T</span></div>
+        </div>
       </article>
 
-      <article class="card reveal">
-        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="12" height="18" rx="2.4"/><path d="M12 7.4v9.2"/><path d="M9.8 9.6L12 7.4l2.2 2.2"/><path d="M9.8 14.4L12 16.6l2.2-2.2"/></svg></div>
+      <article class="card span-4 tone-indigo reveal">
+        <div class="feature-head"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="12" height="18" rx="2.4"/><path d="M12 7.4v9.2"/><path d="M9.8 9.6L12 7.4l2.2 2.2"/><path d="M9.8 14.4L12 16.6l2.2-2.2"/></svg></div></div>
         <h3>长截图</h3>
         <p>确认选区后滚动窗口即可自动拼接，选区外有取景框、右侧实时预览；以已拼接长图为锚点，快速滚动也不会错位。</p>
+        <div class="card-visual scroll-visual"><span class="scroll-page"><i></i><i></i><i></i></span><span class="scroll-stitch"></span><span class="scroll-rail"><i></i></span></div>
       </article>
 
-      <article class="card reveal">
-        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19l4.2-12L12.4 19"/><path d="M5.8 14.6h4.8"/><path d="M15 13.6h5"/><path d="M15 16.8h3.4"/></svg></div>
+      <article class="card span-4 tone-violet reveal">
+        <div class="feature-head"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19l4.2-12L12.4 19"/><path d="M5.8 14.6h4.8"/><path d="M15 13.6h5"/><path d="M15 16.8h3.4"/></svg></div></div>
         <h3>文字识别与翻译</h3>
         <p>识别选区文字并可直接翻译，结果窗口左右对照原文与译文；识别使用 Windows 自带引擎，完全离线，无需安装语言包；翻译已内置默认接口，开箱即用。</p>
+        <div class="card-visual ocr-visual"><span class="ocr-card">文</span><span class="ocr-swap">⇄</span><span class="ocr-card latin-card">EN</span><i class="ocr-scan"></i></div>
       </article>
 
-      <article class="card reveal">
-        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 7h18"/><rect x="6" y="9" width="5" height="7" rx="1.2"/><rect x="13" y="11" width="5" height="5" rx="1.2"/></svg></div>
+      <article class="card span-4 tone-teal reveal">
+        <div class="feature-head"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 7h18"/><rect x="6" y="9" width="5" height="7" rx="1.2"/><rect x="13" y="11" width="5" height="5" rx="1.2"/></svg></div></div>
         <h3>自动上绳</h3>
         <p>剪贴板与「屏幕截图」文件夹的新图片自动收集并按内容去重；自动上绳与悬停预览同为「挂绳悬挂图片」的二级开关，父开关关闭时只灰化禁用，不改写原选择。</p>
+        <div class="card-visual flow-visual"><span class="flow-source">＋</span><i class="flow-track"></i><span class="flow-card"><b></b></span></div>
       </article>
 
-      <article class="card reveal">
-        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.8 12s3.3-6.2 9.2-6.2S21.2 12 21.2 12s-3.3 6.2-9.2 6.2S2.8 12 2.8 12z"/><circle cx="12" cy="12" r="2.7"/></svg></div>
+      <article class="card span-4 tone-cyan reveal">
+        <div class="feature-head"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.8 12s3.3-6.2 9.2-6.2S21.2 12 21.2 12s-3.3 6.2-9.2 6.2S2.8 12 2.8 12z"/><circle cx="12" cy="12" r="2.7"/></svg></div></div>
         <h3>悬停预览</h3>
         <p>鼠标在挂绳图片上停留片刻，即在下方弹出大图预览；预览不接收鼠标输入，不打断单击复制、双击打开和拖拽，也可在设置中随时关闭。</p>
+        <div class="card-visual hover-visual"><span class="hover-thumb"></span><span class="hover-pop"><i></i><i></i></span><span class="hover-pointer"></span></div>
       </article>
 
-      <article class="card reveal">
-        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4v16"/><path d="M8 5h12"/><path d="M8 5l6 5-6 5z"/></svg></div>
+      <article class="card span-4 tone-sand reveal">
+        <div class="feature-head"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4v16"/><path d="M8 5h12"/><path d="M8 5l6 5-6 5z"/></svg></div></div>
         <h3>顶部热区</h3>
         <p>绳子常驻在屏幕顶部边缘。鼠标移上去自动展开，离开后收起，不占桌面也不挡视线。</p>
+        <div class="card-visual hotspot-visual"><span class="hotspot-rope"></span><span class="hotspot-card"><i></i><i></i></span><span class="hotspot-cursor"></span></div>
       </article>
 
-      <article class="card reveal">
-        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-5 4 4 3-3 4 4"/></svg></div>
+      <article class="card span-5 tone-green reveal">
+        <div class="feature-head"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-5 4 4 3-3 4 4"/></svg></div></div>
         <h3>图片篮子</h3>
         <p>暂时不用的图片收进篮子，按文件名搜索、拖框多选、右键复制 / 编辑 / 重命名；双击用内置查看器打开，方向键翻页、滚轮缩放。</p>
+        <div class="card-visual basket-visual"><span class="basket-search"><i></i></span><span class="basket-thumb"></span><span class="basket-thumb"></span><span class="basket-thumb"></span></div>
       </article>
 
-      <article class="card card-lg reveal">
-        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 5h14M5 10h14M5 15h9M5 20h6"/></svg></div>
+      <article class="card span-3 tone-slate reveal">
+        <div class="feature-head"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 5h14M5 10h14M5 15h9M5 20h6"/></svg></div></div>
         <h3>文字笔记</h3>
         <p>复制的文字也会被收集，和图片一起管理：搜索、多选、一键复制，临时素材不再散落各处。</p>
+        <div class="card-visual notes-visual"><span></span><span></span><span></span><b>✓</b></div>
       </article>
 
-      <article class="card card-lg reveal">
-        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17.3l-6.2 3.7 1.6-7L2 9.2l7.1-.6L12 2l2.9 6.6 7.1.6-5.4 4.8 1.6 7z"/></svg></div>
+      <article class="card span-4 tone-pink reveal">
+        <div class="feature-head"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17.3l-6.2 3.7 1.6-7L2 9.2l7.1-.6L12 2l2.9 6.6 7.1.6-5.4 4.8 1.6 7z"/></svg></div></div>
         <h3>收藏与主题</h3>
         <p>图片、文字与录屏都能收藏，支持多选批量与收藏模式；五套挂绳主题、明暗模式与自定义主题色，界面和卡片一起切换。</p>
+        <div class="card-visual theme-visual"><span class="theme-star">★</span><span class="theme-dot"></span><span class="theme-dot"></span><span class="theme-dot"></span><span class="theme-dot"></span><span class="theme-dot"></span></div>
       </article>
     </div>
   </div>
@@ -258,7 +276,12 @@
         </div>
       </div>
     </div>
+  </div>
+</section>
 
+<!-- ================= 文字笔记展示 ================= -->
+<section id="notes" style="padding-top:0">
+  <div class="container">
     <div class="showcase rev reveal">
       <div class="copy">
         <span class="eyebrow">Notes</span>
@@ -284,7 +307,6 @@
         </div>
       </div>
     </div>
-
   </div>
 </section>
 
@@ -404,7 +426,7 @@
         <li>截图标注可拖动：矩形、椭圆、箭头（以及画笔、马赛克）画好后都能拖动移动，选择工具与当前绘制工具下均可操作，移动范围限制在选区内</li>
         <li>内置默认翻译接口：开箱即用，appid 与密钥默认以密文圆点显示，界面下方小字提示谨慎替换（替换后无法恢复默认，除非重装软件）</li>
         <li>挂绳图片与设置体验：鼠标悬停片刻显示不拦截操作的大图预览；自动上绳与悬停预览收进「挂绳悬挂图片」二级设置，父项关闭时只灰化禁用、不清空原值</li>
-        <li>所有二选一勾选框改为跟随主题色的滑动开关（260ms 平滑动画、整块开关本体可点、无误触焦点外框）；自动清理三个上限仍在关闭时隐藏</li>
+        <li>所有二选一勾选框改为跟随主题色的滑动开关（260ms 平滑动画、整块开关本体可点、无误触焦点外框）</li>
         <li>挂绳菜单自定义：一级改为「全部显示 / 部分显示 / 全部隐藏」平铺三项，四个细项与一级双向同步；「部分显示」固定只保留「设置」，其余三项关闭</li>
         <li>自动清理新增录屏胶卷上限（默认 100）；图片、文字笔记、录屏胶卷的收藏内容作为最后删除项，超出上限时优先从最旧的未收藏内容删起</li>
         <li>数据与设置优化：存储空间统计新增录屏文件；新增清除无关视频与清空录屏胶卷；数据页按钮统一 4 个汉字宽度，修复扫描按钮显示不全与挂绳收起按钮背景被裁切</li>
