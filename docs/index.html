@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#f3f6fa">
 <link rel="icon" href="./app.ico" type="image/x-icon">
 <link rel="apple-touch-icon" href="./app.ico">
-<link rel="stylesheet" href="style.css?v=1.2.0-4">
+<link rel="stylesheet" href="style.css?v=1.2.0-5">
 </head>
 <body id="top">
 
@@ -149,9 +149,9 @@
             <span class="rec-window-bar"><i></i><i></i><i></i></span>
             <span class="rec-window-copy"><i></i><i></i><i></i></span>
             <span class="mini-rec">
-              <span class="rec-dot"></span><span class="rec-time">00:12</span><span class="rec-sep"></span>
-              <span class="rec-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h3l4 3.4V6.6L7 10H4z"/><path d="M15 9.2a4 4 0 010 5.6"/><path d="M17.6 7a7 7 0 010 10"/></svg></span>
-              <span class="rec-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3.4" width="6" height="10" rx="3"/><path d="M5.6 11.4a6.4 6.4 0 0012.8 0"/><path d="M12 17.8v2.8M9.2 20.6h5.6"/></svg></span>
+              <span class="rec-dot"></span><span class="rec-time">00:12</span>
+              <span class="rec-btn"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="7" y="5" width="3.6" height="14" rx="1.2"/><rect x="13.4" y="5" width="3.6" height="14" rx="1.2"/></svg></span>
+              <span class="rec-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M7 7l10 10M17 7L7 17"/></svg></span>
               <span class="rec-btn primary"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="7" y="7" width="10" height="10" rx="2"/></svg></span>
             </span>
           </div>
@@ -190,7 +190,7 @@
       <article class="card span-4 tone-violet reveal">
         <div class="feature-head"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19l4.2-12L12.4 19"/><path d="M5.8 14.6h4.8"/><path d="M15 13.6h5"/><path d="M15 16.8h3.4"/></svg></div></div>
         <h3>文字识别与翻译</h3>
-        <p>识别选区文字并可直接翻译，结果窗口左右对照原文与译文；识别使用 Windows 自带引擎，完全离线，无需安装语言包；翻译已内置默认接口，开箱即用。</p>
+        <p>识别选区文字并可直接翻译，结果窗口左右对照原文与译文；识别使用 Windows 自带引擎，完全离线，无需安装语言包；翻译默认使用内置的百度翻译接口，开箱即用，也可切换到 DeepL API 并填写自己的 API Key。</p>
         <div class="card-visual ocr-visual"><span class="ocr-card">文</span><span class="ocr-swap">⇄</span><span class="ocr-card latin-card">EN</span><i class="ocr-scan"></i></div>
       </article>
 
@@ -215,7 +215,7 @@
         <div class="card-visual hotspot-visual"><span class="hotspot-rope"></span><span class="hotspot-card"><i></i><i></i></span><span class="hotspot-cursor"></span></div>
       </article>
 
-      <article class="card span-5 tone-green reveal">
+      <article class="card span-3 tone-green reveal">
         <div class="feature-head"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-5 4 4 3-3 4 4"/></svg></div></div>
         <h3>图片篮子</h3>
         <p>暂时不用的图片收进篮子，按文件名搜索、拖框多选、右键复制 / 编辑 / 重命名；双击用内置查看器打开，方向键翻页、滚轮缩放。</p>
@@ -229,7 +229,17 @@
         <div class="card-visual notes-visual"><span></span><span></span><span></span><b>✓</b></div>
       </article>
 
-      <article class="card span-4 tone-pink reveal">
+      <article class="card span-3 tone-mint reveal">
+        <div class="feature-head"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.5l4 4M13 7l4 4-7.4 7.4-4.8.8.8-4.8z"/><path d="M15.5 4.5a2.8 2.8 0 014 4"/></svg></div></div>
+        <h3>取色器</h3>
+        <p>从挂绳菜单一键打开全屏取色，屏幕保持原亮度，像素放大镜实时显示光标颜色；左键选中后在屏幕右下角弹出可拖动结果卡片，分别复制 HEX 与 RGB，Esc 或右键可取消取色。</p>
+        <div class="card-visual picker-visual">
+          <span class="picker-mag"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+          <span class="picker-read"><b>#42B5EF</b><i></i></span>
+        </div>
+      </article>
+
+      <article class="card span-3 tone-pink reveal">
         <div class="feature-head"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17.3l-6.2 3.7 1.6-7L2 9.2l7.1-.6L12 2l2.9 6.6 7.1.6-5.4 4.8 1.6 7z"/></svg></div></div>
         <h3>收藏与主题</h3>
         <p>图片、文字与录屏都能收藏，支持多选批量与收藏模式；五套挂绳主题、明暗模式与自定义主题色，界面和卡片一起切换。</p>
@@ -339,10 +349,8 @@
             <div class="rec-bar">
               <span class="rec-dot"></span>
               <span class="rec-time">00:12</span>
-              <span class="rec-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h3l4 3.4V6.6L7 10H4z"/><path d="M15 9.2a4 4 0 010 5.6"/><path d="M17.6 7a7 7 0 010 10"/></svg></span>
-              <span class="rec-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3.4" width="6" height="10" rx="3"/><path d="M5.6 11.4a6.4 6.4 0 0012.8 0"/><path d="M12 17.8v2.8M9.2 20.6h5.6"/></svg></span>
-              <span class="rec-sep"></span>
               <span class="rec-btn"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="7" y="5" width="3.6" height="14" rx="1.2"/><rect x="13.4" y="5" width="3.6" height="14" rx="1.2"/></svg></span>
+              <span class="rec-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M7 7l10 10M17 7L7 17"/></svg></span>
               <span class="rec-btn primary"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="7" y="7" width="10" height="10" rx="2"/></svg></span>
             </div>
           </div>
@@ -359,6 +367,7 @@
     <div class="item"><span class="kbd">Ctrl</span><span class="kbd">Alt</span><span class="kbd">T</span><span>呼出 / 收起挂绳</span></div>
     <div class="item"><span class="kbd">Ctrl</span><span class="kbd">Alt</span><span class="kbd">S</span><span>区域截图 / 标注</span></div>
     <div class="item"><span class="kbd">Ctrl</span><span class="kbd">Alt</span><span class="kbd">R</span><span>开始 / 停止录屏</span></div>
+    <div class="item"><span class="kbd">Ctrl</span><span class="kbd">Alt</span><span class="kbd">1</span><span>打开取色器</span></div>
     <div class="item"><span class="kbd">←</span><span class="kbd">→</span><span>查看器切换图片</span></div>
     <div class="item"><span class="kbd">0</span><span>缩放复位 100%</span></div>
     <div class="item"><span class="kbd">Esc</span><span>关闭查看器</span></div>
@@ -422,12 +431,14 @@
       <ul>
         <li>新增录屏胶卷：挂绳菜单在文字笔记与设置之间新增入口并带数量角标，托盘菜单同步新增；一行 6 个首帧缩略图，支持搜索、多选、双击播放、右键定位与删除，底部显示数量与占用空间；无记录时显示「还没有录制的视频记录哦」</li>
         <li>录屏胶卷支持收藏：右键收藏 / 取消收藏可多选批量，缩略图右上角显示黄色星标，标题栏一键只看已收藏；收藏记录持久化并随数据备份保留</li>
-        <li>录屏控制条新增「取消」按钮：立即停止并删除本次录制产物；同时不再弹出录制成功与失败的系统通知，录制失败仍保留错误提示</li>
+        <li>录屏控制条新增「取消」按钮：立即停止并删除本次录制产物，取消时不弹系统通知；同时不再弹出录制成功与失败的系统通知，录制失败仍保留错误提示</li>
         <li>截图标注可拖动：矩形、椭圆、箭头（以及画笔、马赛克）画好后都能拖动移动，选择工具与当前绘制工具下均可操作，移动范围限制在选区内</li>
-        <li>内置默认翻译接口：开箱即用，appid 与密钥默认以密文圆点显示，界面下方小字提示谨慎替换（替换后无法恢复默认，除非重装软件）</li>
+        <li>内置百度翻译接口并支持 DeepL API：百度账号开箱即用，DeepL 可填写自己的 API Key；百度 appid 与密钥默认以密文显示，页底明确注明内置的是百度翻译接口</li>
         <li>挂绳图片与设置体验：鼠标悬停片刻显示不拦截操作的大图预览；自动上绳与悬停预览收进「挂绳悬挂图片」二级设置，父项关闭时只灰化禁用、不清空原值</li>
-        <li>所有二选一勾选框改为跟随主题色的滑动开关（260ms 平滑动画、整块开关本体可点、无误触焦点外框）</li>
-        <li>挂绳菜单自定义：一级改为「全部显示 / 部分显示 / 全部隐藏」平铺三项，四个细项与一级双向同步；「部分显示」固定只保留「设置」，其余三项关闭</li>
+        <li>挂绳菜单与取色器：新增全屏桌面取色器并默认关闭；一级改为「默认显示 / 自定义 / 全部隐藏」，默认显示图片篮子、文字笔记、录屏胶卷和设置，其他组合自动归为自定义；菜单共 7 项并新增截图、录屏快捷图标，最多同时显示 4 项，打开第 5 项时会弹窗提醒</li>
+        <li>快捷键增强：新增取色器全局快捷键（默认 Ctrl+Alt+1）；显示挂绳、区域截图、录屏、取色器四个可编辑快捷键均支持清空，清空后显示「无」并注销对应热键；开机自启移动到功能页第一项</li>
+        <li>统一主题化弹窗：信息、警告、确认、文本输入与文件选择全部改为自绘或主题化界面，跟随深浅模式和主题色变化；挂绳空状态只保留标题与说明，不再显示底部快捷键小字</li>
+        <li>交互修复：快捷键清空按钮改为自绘内缩边框，修复悬停高亮框顶部显示不全；取色放大镜面板收紧到刚好完整显示 RGB 数值</li>
         <li>自动清理新增录屏胶卷上限（默认 100）；图片、文字笔记、录屏胶卷的收藏内容作为最后删除项，超出上限时优先从最旧的未收藏内容删起</li>
         <li>数据与设置优化：存储空间统计新增录屏文件；新增清除无关视频与清空录屏胶卷；数据页按钮统一 4 个汉字宽度，修复扫描按钮显示不全与挂绳收起按钮背景被裁切</li>
       </ul>
@@ -499,6 +510,6 @@
 </footer>
 
 <script src="site.js?v=1.2.0"></script>
-<script src="i18n.js?v=1.2.0-2"></script>
+<script src="i18n.js?v=1.2.0-7"></script>
 </body>
 </html>

@@ -5,6 +5,7 @@
     "图绳": "PicRope",
     "功能": "Features",
     "篮子": "Basket",
+    "文字": "Text",
     "文档": "Docs",
     "下载": "Download",
     "常见问题": "FAQ",
@@ -644,10 +645,14 @@
       "Favorites in the Recording roll: favorite / unfavorite from the context menu with multi-select batch, a yellow star on thumbnails, and a header toggle to view favorites only; favorites persist and travel with data backups",
     "录屏控制条新增「取消」按钮：立即停止并删除本次录制产物；同时不再弹出录制成功与失败的系统通知，录制失败仍保留错误提示":
       "New Cancel button on the recording bar: stops and deletes the current recording immediately; system notifications for recording success and failure are no longer shown, while failures still display an error dialog",
+    "录屏控制条新增「取消」按钮：立即停止并删除本次录制产物，取消时不弹系统通知；同时不再弹出录制成功与失败的系统通知，录制失败仍保留错误提示":
+      "New Cancel button on the recording bar: stops and deletes the current recording immediately without any system notification; notifications for recording success and failure are also removed, while failures still display an error dialog",
     "截图标注可拖动：矩形、椭圆、箭头（以及画笔、马赛克）画好后都能拖动移动，选择工具与当前绘制工具下均可操作，移动范围限制在选区内":
       "Movable annotations: rectangles, ellipses and arrows (plus brush and mosaic) can be dragged after drawing, both with the Select tool and while the current drawing tool is active, staying within the selection",
     "内置默认翻译接口：开箱即用，appid 与密钥默认以密文圆点显示，界面下方小字提示谨慎替换（替换后无法恢复默认，除非重装软件）":
       "Built-in default translation API: works out of the box; the appid and secret key are shown as masked dots, with a small note below warning that replacing them cannot be undone without reinstalling",
+    "内置百度翻译接口并支持 DeepL API：百度账号开箱即用，DeepL 可填写自己的 API Key；百度 appid 与密钥默认以密文显示，页底明确注明内置的是百度翻译接口":
+      "Built-in Baidu Translate API with DeepL API support: the Baidu account works out of the box, while DeepL uses your own API Key; Baidu appid and secret key are masked by default, and the note at the bottom clearly identifies Baidu as the built-in API",
     "挂绳菜单自定义：「设置 → 功能」新增三态一级开关与图片篮子 / 文字笔记 / 录屏胶卷 / 设置四个细项，全选、半勾选、取消状态自动同步":
       "Rope menu customization: Settings → Features adds a tri-state parent switch with four sub-items — Image basket / Text notes / Recording roll / Settings — that automatically show checked, indeterminate or unchecked",
     "自动清理新增录屏胶卷上限（默认 100）；图片、文字笔记、录屏胶卷的收藏内容作为最后删除项，超出上限时优先从最旧的未收藏内容删起":
@@ -667,6 +672,8 @@
       "to invoke region capture (customizable in Settings → Shortcuts), with multi-monitor support, drag / move / resize selection and a local magnifier; the toolbar offers rectangle, ellipse, arrow, brush, mosaic and text annotation, with undo / redo; finished rectangles, ellipses, arrows and other annotations can be dragged to reposition (hold inside or on a line with Select, or on the same kind of annotation's outline in the drawing tool); on finish it writes to the clipboard and hangs on the rope, or you can save a copy or pin it on top",
     "开始后屏幕上会出现悬浮控制条，显示计时，可随时暂停 / 继续、取消（立即停止并丢弃本次录制、删除文件）或停止，也能拖到任意位置；控制条与录制边框不会被录进画面。录制成功或失败不会再弹出系统通知，录制失败时仍会给出错误提示。":
       "Once recording starts a floating bar appears with elapsed time and pause/resume, cancel (stops immediately, discards the recording and deletes the file) and stop, and you can drag it anywhere; neither the bar nor the recording frame is captured. Recording success and failure no longer raise system notifications; failures still show an error dialog.",
+    "开始后屏幕上会出现悬浮控制条，显示计时，可随时暂停 / 继续、取消（立即停止并丢弃本次录制、删除文件）或停止，也能拖到任意位置；控制条与录制边框不会被录进画面。取消录制以及录制成功或失败都不会再弹出系统通知或托盘气泡，录制失败时仍会给出错误提示。":
+      "Once recording starts a floating bar appears with elapsed time and pause/resume, cancel (stops immediately, discards the recording and deletes the file) and stop, and you can drag it anywhere; neither the bar nor the recording frame is captured. Cancelling, success and failure are all silent with no system notification or tray balloon; failures still show an error dialog.",
     "录屏胶卷": "Recording roll",
     "录好的视频收在「录屏胶卷」里：挂绳右侧竖排按钮中位于文字笔记和设置之间（带数量角标），托盘菜单也有":
       "Finished videos live in the Recording roll: on the rope's right-hand buttons it sits between Text notes and Settings (with a count badge), and the tray menu also has",
@@ -767,14 +774,75 @@
       "A second-level switch under Hang images on the rope; pausing on a rope image shows a large preview that never intercepts input. When off, no preview appears, and the choice is saved. Turning the parent off only grays and disables it while preserving its value",
     "开启后展开图片、文字笔记与录屏胶卷三个上限设置，关闭时隐藏；超出上限时先删除时间最早的未收藏内容，收藏内容作为最后删除项":
       "When on, expands the three limits for images, text notes and the Recording roll; when off, the limits are hidden. Over a limit, the oldest non-favorite items are removed first and favorites are deleted last",
-    "设置页所有二选一勾选框均为跟随主题色的左右滑动开关：只有开关本体响应点击，文字和行空白不会误触；用户点击使用 260ms 平滑滑动，程序同步与联动状态立即对齐。":
-      "Every binary check box in Settings is a theme-colored sliding switch. Only the switch body responds to clicks, so labels and blank row space cannot toggle it; user clicks use a smooth 260 ms animation, while programmatic and linked updates align immediately.",
     "一级为「全部显示 / 部分显示 / 全部隐藏」三项平铺选择，含图片篮子 / 文字笔记 / 录屏胶卷 / 设置四个二级滑动开关；一级与细项双向同步，「部分显示」固定为只保留「设置」，其余三项关闭":
       "The parent is a flat three-choice selector — Show all / Show some / Hide all — with four second-level sliding switches: Image basket / Text notes / Recording roll / Settings. Parent and sub-items stay synchronized both ways; Show some is a fixed preset that keeps only Settings enabled.",
     "没有录制记录时显示「还没有录制的视频记录哦」，不显示快捷键提示":
       "When there are no recordings, shows “No recorded videos yet” instead of a shortcut hint",
     "新增「录屏胶卷」：挂绳菜单在文字笔记与设置之间新增入口并带数量角标，托盘菜单同步新增「录屏胶卷…」；面板沿用图片篮子的一行 6 个缩略图布局并为每个视频自动截取首帧作封面，支持搜索、拖动框选、Ctrl / Shift 多选、双击播放、右键播放 / 定位 / 删除、打开文件夹、总数与占用空间及收藏；没有记录时显示「还没有录制的视频记录哦」；录屏控制条新增「取消」按钮并取消录制成功 / 失败的系统通知；截图标注支持拖动移动；内置默认翻译接口账号并以密文显示；新增挂绳图片悬停预览，预览不接收鼠标输入、不打断复制 / 打开 / 拖拽；设置页所有二选一勾选框改为跟随主题色的 260ms 平滑滑动开关，只有开关本体响应点击且无焦点外框；自动上绳与悬停预览收进「挂绳悬挂图片」二级设置，关闭父项时只灰化禁用而不改写原值；挂绳菜单一级改为「全部显示 / 部分显示 / 全部隐藏」平铺三项，部分显示固定只保留设置，四个细项与一级双向同步；自动清理新增录屏胶卷上限，三个上限在关闭自动清理时隐藏；数据页新增录屏统计、清除无关视频与清空录屏胶卷；修复录屏胶卷预览比例、挂绳菜单联动、开关状态不同步与构建工具链等问题":
       "New Recording roll: an entry with a count badge between Text notes and Settings on the rope menu, plus Recording roll… in the tray menu. The panel keeps the six-per-row first-frame thumbnail grid and adds search, drag selection, Ctrl / Shift multi-select, double-click to play, right-click Play / Locate / Delete, Open folder, total count and size, and favorites; with no recordings it shows “No recorded videos yet”. The recording bar adds Cancel and removes success/failure system notifications; screenshot annotations can be dragged; a built-in default translation API is masked in Settings. Rope images gain an input-transparent hover preview that never blocks copying, opening or dragging. Every binary check box becomes a theme-colored 260 ms sliding switch whose full body is clickable, with no focus outline; Auto-hang and hover preview move under Hang images on the rope and are only grayed and disabled when the parent is off, without changing their values. The Rope menu parent becomes Show all / Show some / Hide all, with Show some fixed to keep only Settings and synchronized both ways with its four sub-items. Auto-clean adds the Recording roll limit and hides all three limits when off. The Data page gains recording stats, Clear unrelated videos and Clear recording roll. Fixes cover Recording roll thumbnail scaling, rope-menu linking, switch state synchronization and the build toolchain.",
+
+    /* ---------- DeepL 翻译服务 ---------- */
+    "识别选区文字并可直接翻译，结果窗口左右对照原文与译文；识别使用 Windows 自带引擎，完全离线，无需安装语言包；翻译默认使用内置的百度翻译接口，开箱即用，也可切换到 DeepL API 并填写自己的 API Key。":
+      "Recognizes the selection and translates it, showing the original and translation side by side; recognition uses Windows' built-in engine, fully offline with no language packs. Translation uses the built-in Baidu Translate API by default and works out of the box, or you can switch to DeepL API with your own API Key.",
+    "百度翻译 / DeepL；百度翻译使用程序内置账号，打开即可用，DeepL 需填写自己的 API Key":
+      "Baidu Translate / DeepL; Baidu uses the account built into the app and works immediately, while DeepL requires your own API Key",
+    "百度翻译 · appid / 密钥": "Baidu Translate · appid / secret key",
+    "默认以圆点密文显示；可替换为自己的百度翻译账号并点":
+      "Shown as masked dots by default; you can replace them with your own Baidu Translate credentials and click",
+    "验证。内置账号被替换后无法恢复默认（除非重装软件）":
+      "to verify. Once the built-in credentials are replaced, the defaults cannot be restored without reinstalling.",
+    "DeepL · API Key": "DeepL · API Key",
+    "选择 DeepL 后显示；填写 DeepL API 账户中的密钥，Free 密钥以":
+      "Shown when DeepL is selected; enter the key from your DeepL API account. Free keys end with",
+    "结尾并自动使用 Free 接口，Pro 密钥自动使用 Pro 接口":
+      "and automatically use the Free endpoint; Pro keys automatically use the Pro endpoint",
+    "程序内置的是百度翻译接口，内置账号仅用于「百度翻译」；切换到 DeepL 后需要填写自己的 API Key。":
+      "The API built into PicRope is Baidu Translate, and its built-in account is only used for Baidu Translate; switching to DeepL requires your own API Key.",
+
+    /* ---------- 取色器与主题弹窗 ---------- */
+    "取色器": "Color picker",
+    "从挂绳菜单一键打开全屏取色，像素放大镜实时显示光标颜色；左键复制 HEX，Esc 或右键取消，取到的颜色不会被重复收进文字笔记。":
+      "Open full-screen color picking from the rope menu; a pixel magnifier shows the color under the cursor, left-click copies its HEX value, and Esc or right-click cancels. Picked colors are not captured into Text notes.",
+    "从挂绳菜单一键打开全屏取色，屏幕保持原亮度，像素放大镜实时显示光标颜色；左键选中后在屏幕右下角弹出可拖动结果卡片，分别复制 HEX 与 RGB，Esc 或右键可取消取色。":
+      "Open full-screen color picking from the rope menu without dimming the screen; a pixel magnifier shows the color under the cursor, and left-click opens a draggable result card at the bottom-right with separate Copy HEX and Copy RGB actions. Esc or right-click cancels picking.",
+    "挂绳菜单与取色器：新增全屏桌面取色器并默认关闭；一级改为「默认显示 / 自定义 / 全部隐藏」，默认显示图片篮子、文字笔记、录屏胶卷和设置，其他组合自动归为自定义；菜单共 7 项并新增截图、录屏快捷图标，最多同时显示 4 项，打开第 5 项时会弹窗提醒":
+      "Rope menu and color picker: a full-screen desktop color picker is added and off by default. The parent options become Default / Custom / Hide all; Default shows Image basket, Text notes, Recording roll and Settings, and any other combination is classified as Custom. The menu has seven items including new Screenshot and Record shortcuts, but at most four may be shown at once; enabling a fifth raises a dialog.",
+    "快捷键增强：新增取色器全局快捷键（默认 Ctrl+Alt+1）；显示挂绳、区域截图、录屏、取色器四个可编辑快捷键均支持清空，清空后显示「无」并注销对应热键；开机自启移动到功能页第一项":
+      "Shortcuts: a global Color picker shortcut is added with default Ctrl+Alt+1. The four editable shortcuts for the rope, region capture, recording and color picker can all be cleared; clearing shows None and unregisters the hotkey. Start at login moves to the first row of Features.",
+    "交互修复：快捷键清空按钮改为自绘内缩边框，修复悬停高亮框顶部显示不全；取色放大镜面板收紧到刚好完整显示 RGB 数值":
+      "Interaction fixes: shortcut clear buttons now use custom inset borders, fixing the clipped hover highlight at the top; the color magnifier panel is tightened to fit the full RGB value without extra space.",
+    "打开取色器": "Open color picker",
+    "统一主题化弹窗：信息、警告、确认、文本输入与文件选择全部改为自绘或主题化界面，跟随深浅模式和主题色变化；挂绳空状态只保留标题与说明，不再显示底部快捷键小字":
+      "Unified themed dialogs: information, warnings, confirmations, text input and file selection all use custom or themed surfaces that follow light/dark mode and the accent color. The rope empty state keeps only its title and description, with the bottom shortcut line removed.",
+    "在「设置 → 功能 → 挂绳菜单」中打开「取色器」后，挂绳右侧会出现吸管图标。点击后进入全屏桌面取色：像素放大镜实时显示光标位置和颜色值，左键单击会把大写 HEX（例如 ":
+      "Enable Color picker under Settings → Features → Rope menu to show the eyedropper button on the rope. Clicking it opens full-screen desktop picking: a pixel magnifier shows the cursor position and color, and left-click copies the uppercase HEX value (for example ",
+    "在「设置 → 功能 → 挂绳菜单」中打开「取色器」后，挂绳右侧会出现吸管图标。点击后进入全屏桌面取色，屏幕不会变暗；像素放大镜实时显示光标位置、HEX 与完整 RGB 数值，左键单击后会在当前屏幕右下角弹出可拖动的取色结果卡片，可分别点击":
+      "Enable Color picker under Settings → Features → Rope menu to show the eyedropper button on the rope. Clicking it opens full-screen desktop picking without dimming the screen; the pixel magnifier shows the cursor position, HEX and complete RGB values, and left-click opens a draggable result card at the bottom-right of the current screen where you can click",
+    "复制 HEX": "Copy HEX",
+    "复制 RGB": "Copy RGB",
+    "。取色阶段按 ": ". Press ",
+    " 或右键取消。结果写入剪贴板时带有图绳自有标记，不会被文字笔记再次收集。":
+      " or right-click to cancel while picking. Copied results carry PicRope's own clipboard marker and are not collected by Text notes again.",
+    "）复制到剪贴板，":
+      ") to the clipboard, ",
+    "或右键取消。取色写入剪贴板时带有图绳自有标记，不会被文字笔记再次收集。":
+      "or right-click to cancel. The copied color carries PicRope's own clipboard marker, so Text notes does not collect it again.",
+    "一级为「默认显示 / 自定义 / 全部隐藏」；二级包含图片篮子 / 文字笔记 / 录屏胶卷 / 设置 / 截图 / 录屏 / 取色器。默认显示 = 原有四项开启，截图、录屏与取色器关闭；其他任意组合自动显示为自定义；全部隐藏 = 七项全关。菜单最多只能同时显示 4 项，打开第 5 项时会弹窗提醒并恢复关闭":
+      "The parent options are Default / Custom / Hide all; sub-items are Image basket / Text notes / Recording roll / Settings / Screenshot / Record / Color picker. Default enables the original four and leaves Screenshot, Record and Color picker off; any other combination is shown as Custom, and Hide all disables all seven. At most four may be shown at once; enabling a fifth shows a dialog and switches it back off.",
+    "功能页第一项；绿色版可直接开启，与安装包写入同一注册表项，安装时勾选的自启也能在这里关闭":
+      "The first item on the Features page; the portable build can enable it directly, and it uses the same registry value as the installer so that choice can also be changed here.",
+    "「显示 / 收起挂绳」「区域截图」「录屏」与「取色器」的热键都可以自定义：点进输入框，按下新的组合键即可，默认分别为":
+      "The shortcuts for Show/Hide rope, Region capture, Recording and Color picker are all editable: click an input and press a new combination. Their defaults are",
+    "每个可编辑热键右侧都有清空按钮；点击后对应全局热键会被注销，输入框显示「无」，重启后仍保持未绑定状态。再次点进输入框并按下组合键即可重新启用。":
+      "Each editable shortcut has a clear button on its right. Clicking it unregisters the hotkey, shows None in the field, and preserves the unbound state across restarts. Click the field and press a new combination to enable it again.",
+    "前四项可在「设置 → 快捷键」中修改或清空：点进输入框按下新的组合键即可，右侧按钮可清空为「无」；其余是截图工具与内置查看器自带的快捷键，只作展示，不能修改。":
+      "The first four can be edited or cleared under Settings → Shortcuts: click a field and press a new combination, or use the button on its right to clear it to None. The rest are built-in capture-tool and viewer shortcuts shown for reference only.",
+    "打开取色器（默认，可在设置 →「快捷键」中修改或清空）":
+      "Open color picker (default; editable or clearable under Settings → Shortcuts)",
+    "跟随系统 / 浅色 / 深色，默认跟随系统（读取 Windows 应用模式）；设置、挂绳、图片篮子、文字笔记、托盘菜单以及信息 / 警告 / 确认 / 输入 / 文件选择弹窗全部使用主题化设计，并随主题色变化":
+      "Follow system / Light / Dark, defaulting to Follow system (reads the Windows app mode). Settings, rope, image basket, text notes, tray menu and all information / warning / confirmation / input / file-selection dialogs use themed designs that follow the accent color.",
+    "新增「录屏胶卷」，支持搜索、多选、收藏、首帧缩略图与空状态；录屏控制条提供暂停 / 取消 / 停止，取消录制静默删除文件且不弹系统通知；截图标注支持拖动；翻译默认使用内置百度翻译并支持切换 DeepL API；新增挂绳图片悬停预览、主题色 260ms 滑动开关和统一自绘主题弹窗；挂绳空状态移除底部快捷键小字；开机自启移动到功能页第一项；挂绳菜单调整为「默认显示 / 自定义 / 全部隐藏」，包含图片篮子、文字笔记、录屏胶卷、设置、截图、录屏和默认关闭的取色器，七项中最多同时显示四项，截图与录屏图标可直接触发对应功能；新增全屏桌面取色器、像素放大镜与可拖动取色结果卡片；新增取色器全局快捷键默认 Ctrl+Alt+1，四个可编辑快捷键均支持清空为「无」；自动清理新增录屏胶卷上限；数据页新增录屏统计与清理操作；修复快捷键清空按钮高亮框裁切、录屏胶卷预览比例、DeepL 迁移、菜单联动、开关状态和构建工具链等问题":
+      "New Recording roll with search, multi-select, favorites, first-frame thumbnails and an empty state; its bar provides pause / cancel / stop, and cancel silently deletes the file with no system notification. Screenshot annotations can be dragged. Translation uses built-in Baidu Translate by default and supports DeepL API. Adds rope image hover preview, theme-colored 260 ms sliding switches and unified custom themed dialogs. Removes the bottom shortcut line from the rope empty state. Start at login moves to the first row of Features. The rope menu becomes Default / Custom / Hide all with Image basket, Text notes, Recording roll, Settings, Screenshot, Record and a default-off Color picker, allowing at most four of seven items at once; the Screenshot and Record icons trigger their actions directly. Adds a full-screen desktop color picker, pixel magnifier and draggable result card. Adds a global Color picker shortcut with default Ctrl+Alt+1, and all four editable shortcuts can be cleared to None. Auto-clean adds a Recording roll limit; the Data page adds recording stats and cleanup actions. Fixes shortcut-clear hover clipping, Recording roll thumbnail scaling, DeepL migration, menu linking, switch states and the build toolchain.",
 
     /* ---------- 补齐既有 1 词标签的英文 ---------- */
     "复制": "Copy",

@@ -295,7 +295,7 @@ html.dark .card:hover{box-shadow:0 24px 52px -24px color-mix(in srgb,var(--tone)
 .tone-red{--tone:#f0646b}.tone-amber{--tone:#e89a3c}.tone-sky{--tone:#3ea8df}
 .tone-indigo{--tone:#6f7de8}.tone-violet{--tone:#9b69df}.tone-teal{--tone:#25ad9c}
 .tone-cyan{--tone:#28b6cf}.tone-sand{--tone:#d39a57}.tone-green{--tone:#45ad72}
-.tone-slate{--tone:#71839d}.tone-pink{--tone:#de6aa0}
+.tone-slate{--tone:#71839d}.tone-mint{--tone:#19a99b}.tone-pink{--tone:#de6aa0}
 .feature-head{position:relative;z-index:2;display:flex;align-items:center;margin-bottom:20px}
 .card .icon{
   width:48px;height:48px;border-radius:15px;display:grid;place-items:center;margin:0;
@@ -418,6 +418,21 @@ html.dark .card:hover{box-shadow:0 24px 52px -24px color-mix(in srgb,var(--tone)
 .notes-visual b{position:absolute;right:13px;width:25px;height:25px;border-radius:8px;display:grid;place-items:center;background:var(--tone);color:#fff;font-size:13px;box-shadow:0 8px 14px -8px color-mix(in srgb,var(--tone) 75%,transparent)}
 
 /* 11 · 收藏与主题 */
+.picker-visual{gap:14px}
+.picker-mag{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:2px;width:54px;height:54px;padding:4px;
+  border-radius:13px;background:var(--c-surface);border:1px solid color-mix(in srgb,var(--tone) 40%,var(--c-border));
+  box-shadow:0 10px 18px -13px color-mix(in srgb,var(--tone) 75%,transparent);
+}
+.picker-mag i{border-radius:3px;background:color-mix(in srgb,var(--tone) 28%,var(--c-surface))}
+.picker-mag i:nth-child(1),.picker-mag i:nth-child(5){background:color-mix(in srgb,var(--tone) 52%,white)}
+.picker-mag i:nth-child(3),.picker-mag i:nth-child(7){background:color-mix(in srgb,var(--tone) 45%,#315278)}
+.picker-mag i:nth-child(9){background:var(--tone)}
+.picker-read{display:grid;gap:7px;min-width:58px}
+.picker-read b{font:800 13px/1 var(--font-mono);letter-spacing:.03em;color:var(--tone)}
+.picker-read i{display:block;width:48px;height:8px;border-radius:6px;background:linear-gradient(90deg,#19a99b,#42b5ef,#9b69df)}
+
+/* 12 · 收藏与主题 */
 .theme-visual{gap:9px}
 .theme-star{display:grid;place-items:center;width:35px;height:35px;border-radius:11px;background:color-mix(in srgb,var(--tone) 17%,var(--c-surface));color:var(--tone);font-size:18px;line-height:1;box-shadow:0 8px 14px -10px color-mix(in srgb,var(--tone) 70%,transparent)}
 .theme-dot{width:13px;height:13px;border-radius:50%;border:2px solid var(--c-surface);box-shadow:0 0 0 1px color-mix(in srgb,var(--tone) 22%,var(--c-border))}
