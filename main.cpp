@@ -10,13 +10,13 @@
 #include <QLockFile>
 #include <QLocale>
 #include <QDir>
-#include <QMessageBox>
 #include <QStandardPaths>
 #include <QTranslator>
 
 #include "app.h"
 #include "state.h"
 #include "themes.h"
+#include "dialog.h"
 
 int main(int argc, char *argv[])
 {

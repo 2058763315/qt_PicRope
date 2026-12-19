@@ -81,6 +81,11 @@ public:
     void unregisterRecordHotkey();
     bool recordAvailable() const { return recordOk_; }
 
+    // 取色器热键（可在设置中自定义，默认 Ctrl+Alt+1）
+    bool registerPickerHotkey(const QString &sequence);
+    void unregisterPickerHotkey();
+    bool pickerAvailable() const { return pickerOk_; }
+
     // 最近一次 RegisterHotKey 失败时的 GetLastError（0 表示成功）
     unsigned lastError() const { return lastErr_; }
 
@@ -88,6 +93,7 @@ signals:
     void toggleRequested();
     void captureRequested();
     void recordRequested();
+    void pickerRequested();
     void exitRequested();
 
 private:
@@ -96,8 +102,10 @@ private:
     int  toggleId_ = 1;
     int  captureId_ = 2;
     int  recordId_ = 3;
+    int  pickerId_ = 4;
     bool toggleOk_ = false;
     bool captureOk_ = false;
     bool recordOk_ = false;
+    bool pickerOk_ = false;
     unsigned lastErr_ = 0;
 };

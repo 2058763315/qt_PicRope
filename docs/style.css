@@ -310,10 +310,10 @@ html.dark .card:hover{box-shadow:0 24px 52px -24px color-mix(in srgb,var(--tone)
 .card h3,.card p{position:relative;z-index:1}
 .card h3{margin:0 0 8px;font-size:18px;font-weight:800;letter-spacing:-.015em}
 .span-7 h3,.span-5 h3{font-size:20px}
-.card p{margin:0;font-size:14px;color:var(--c-text-2);line-height:1.72}
+.card p{margin:0 0 20px;font-size:14px;color:var(--c-text-2);line-height:1.72}
 .span-7 p{max-width:94%}
 .card-visual{
-  position:relative;z-index:1;margin-top:auto;height:94px;margin-top:20px;padding:12px;
+  position:relative;z-index:1;margin-top:auto;height:94px;padding:12px;
   border-radius:15px;overflow:hidden;display:flex;align-items:center;justify-content:center;
   border:1px solid color-mix(in srgb,var(--tone) 18%,var(--c-border));
   background:linear-gradient(145deg,color-mix(in srgb,var(--tone) 10%,var(--c-surface)),color-mix(in srgb,var(--tone) 3%,var(--c-bg)));
@@ -1163,3 +1163,61 @@ html.dark .doc h2::before{color:var(--c-brand-3)}
   .hero-visual::before,.hero-visual::after{animation:none}
   html{scroll-behavior:auto}
 }
+
+/* ============ 英雄区：恢复六图横向悬挂布局（保留现有配色） ============ */
+.hero{padding:88px 0 0;text-align:center}
+.hero-watermark{
+  top:34px;right:auto;left:50%;transform:translateX(-50%);
+  font-size:clamp(72px,15vw,220px);letter-spacing:.12em;
+}
+.hero-inner{display:block}
+.hero-copy{max-width:760px;margin:0 auto;text-align:center}
+.hero h1{margin:22px 0 0;font-size:clamp(56px,10vw,132px);line-height:.98;letter-spacing:-.02em}
+.hero h1 .latin{margin-top:10px;font-size:clamp(22px,3.4vw,40px);line-height:1;letter-spacing:.16em}
+.hero .tagline{margin:18px 0 0;max-width:760px;font-size:clamp(22px,3.2vw,38px);line-height:1.2;letter-spacing:-.01em}
+.hero .lede{max-width:640px;margin:14px auto 0;font-size:16px;line-height:1.75}
+.hero-actions{justify-content:center;margin-top:30px}
+.hero-meta{margin:14px auto 0}
+.hero-visual{width:100%;max-width:none}
+.rope-stage{
+  height:300px;margin:56px 0 0;padding:40px 24px 0;border-radius:18px 18px 0 0;
+  border-bottom:none;display:flex;justify-content:center;align-items:flex-start;
+  gap:12px;overflow:hidden;
+}
+.rope-line{left:6%;right:6%;top:26px}
+.hero .shot{width:160px;border-radius:10px}
+.hero .shot:nth-child(n+5){display:block}
+.hero .shot:nth-child(7){--rot:-1.8deg}
+.hero .shot-art{height:96px}
+.hero .shot-cap{padding:8px 10px;font-size:11px}
+.hero .shot::before{top:-14px;height:14px}
+.hero .shot::after{top:-19px}
+@media (max-width:1120px){
+  .rope-stage{height:300px}
+  .hero .shot:nth-child(7){display:none}
+  .hero .shot{width:168px}
+}
+@media (max-width:900px){
+  .rope-stage{height:300px}
+  .hero .shot:nth-child(6),.hero .shot:nth-child(7){display:none}
+  .hero .shot{width:150px}
+}
+@media (max-width:720px){
+  .rope-stage{height:250px;padding-left:16px;padding-right:16px}
+  .hero .shot:nth-child(3){display:block}
+  .hero .shot:nth-child(4),.hero .shot:nth-child(5),
+  .hero .shot:nth-child(6),.hero .shot:nth-child(7){display:none}
+  .hero .shot{width:136px}
+}
+
+/* ============ 功能区：示例框统一贴底，示例内容全部静态展示 ============ */
+#features .card-visual{margin-top:auto}
+#features .reveal{opacity:1;transform:none;transition:none}
+#features .card,
+#features .card *,
+#features .card::before,
+#features .card::after{animation:none!important;transition:none!important}
+#features .card:hover,
+#features .card:hover .icon,
+#features .card:hover .hover-pop{transform:none}
+#features .card:hover::after{opacity:.25}

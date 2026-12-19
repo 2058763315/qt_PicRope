@@ -241,8 +241,12 @@ QRect topLevelWindowAt(QWindow *overlay)
         const QPointF physOrigin(mi.rcMonitor.left, mi.rcMonitor.top);
         const QPointF logOrigin(d.bounds.left(), d.bounds.top());
         const QPointF tl = logOrigin + (QPointF(r.left, r.top) - physOrigin) / scale;
-        const QPointF br = logOrigin + (QPointF(r.right, r.bottom) - physOrigin) / scale;
-        return QRect(tl.toPoint(), br.toPoint()).normalized();
+        // GetWindowRect 的 right / bottom 是开区间；若直接当成 QRect 的第二个角点，
+        // QRect 会把终点也计入宽高，导致全屏窗口变成 2561×1601。这里改为传宽高。
+        const QSize logicalSize(
+            qMax(0, qRound((r.right - r.left) / scale)),
+            qMax(0, qRound((r.bottom - r.top) / scale)));
+        return QRect(tl.toPoint(), logicalSize);
     }
     // 最终回退：仅按缩放比折算（主屏原点为 0,0 时正确）
     return QRect(qRound(r.left / scale), qRound(r.top / scale),
@@ -313,6 +317,7 @@ SystemEvents::~SystemEvents()
     unregisterToggleHotkey();
     unregisterCaptureHotkey();
     unregisterRecordHotkey();
+    unregisterPickerHotkey();
     qApp->removeNativeEventFilter(this);
 }
 
@@ -326,6 +331,7 @@ bool SystemEvents::nativeEventFilter(const QByteArray &eventType, void *message,
         if (id == toggleId_) { emit toggleRequested(); return true; }
         if (id == captureId_) { emit captureRequested(); return true; }
         if (id == recordId_) { emit recordRequested(); return true; }
+        if (id == pickerId_) { emit pickerRequested(); return true; }
     }
     return false;
 }
@@ -361,6 +367,17 @@ bool SystemEvents::registerRecordHotkey(const QString &sequence)
 void SystemEvents::unregisterRecordHotkey()
 {
     if (recordOk_) { UnregisterHotKey(nullptr, recordId_); recordOk_ = false; }
+}
+
+bool SystemEvents::registerPickerHotkey(const QString &sequence)
+{
+    unregisterPickerHotkey();
+    return registerHotkey(pickerId_, sequence, pickerOk_);
+}
+
+void SystemEvents::unregisterPickerHotkey()
+{
+    if (pickerOk_) { UnregisterHotKey(nullptr, pickerId_); pickerOk_ = false; }
 }
 
 bool SystemEvents::registerHotkey(int id, const QString &sequence, bool &ok)

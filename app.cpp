@@ -1,6 +1,7 @@
 #include "app.h"
 
 #include <QClipboard>
+#include <QColor>
 #include <QApplication>
 #include <QFont>
 #include <QGuiApplication>
@@ -10,11 +11,9 @@
 #include <QUrl>
 #include <QFile>
 #include <QFileInfo>
-#include <QFileDialog>
 #include <QDateTime>
 #include <QDir>
 #include <QProcess>
-#include <QMessageBox>
 #include <QTimer>
 #include <QStringList>
 
@@ -29,10 +28,12 @@
 #include "settings.h"
 #include "screenshot.h"
 #include "viewer.h"
+#include "colorpicker.h"
 #include "tray.h"
 #include "updater.h"
 #include "win32.h"
 #include "clipboard.h"
+#include "dialog.h"
 
 AppController::AppController(StateStore *store, QObject *parent)
     : QObject(parent), store_(store)
@@ -122,27 +123,33 @@ bool AppController::start()
 
     // 全局热键：等事件循环启动后再注册（更稳），并记录 Windows 错误码
     QTimer::singleShot(0, this, [this]{
-        if (!events_->registerToggleHotkey(store_->state.toggleHotkey))
-            store_->logError(QStringLiteral("%1 热键注册失败（错误码 %2），"
-                                            "可能已被其它程序占用")
-                             .arg(store_->state.toggleHotkey)
-                             .arg(events_->lastError()));
-        else
-            activeHotkey_ = store_->state.toggleHotkey;
-        if (!events_->registerCaptureHotkey(store_->state.captureHotkey))
-            store_->logError(QStringLiteral("%1 截图热键注册失败（错误码 %2），"
-                                            "可能已被其它程序占用")
-                             .arg(store_->state.captureHotkey)
-                             .arg(events_->lastError()));
-        else
-            activeCaptureHotkey_ = store_->state.captureHotkey;
-        if (!events_->registerRecordHotkey(store_->state.recordHotkey))
-            store_->logError(QStringLiteral("%1 录屏热键注册失败（错误码 %2），"
-                                            "可能已被其它程序占用")
-                             .arg(store_->state.recordHotkey)
-                             .arg(events_->lastError()));
-        else
-            activeRecordHotkey_ = store_->state.recordHotkey;
+        const QString toggle = store_->state.toggleHotkey.trimmed();
+        if (toggle.isEmpty()) activeHotkey_.clear();
+        else if (!events_->registerToggleHotkey(toggle))
+            store_->logError(QStringLiteral("%1 热键注册失败（错误码 %2），可能已被其它程序占用")
+                             .arg(toggle).arg(events_->lastError()));
+        else activeHotkey_ = toggle;
+
+        const QString capture = store_->state.captureHotkey.trimmed();
+        if (capture.isEmpty()) activeCaptureHotkey_.clear();
+        else if (!events_->registerCaptureHotkey(capture))
+            store_->logError(QStringLiteral("%1 截图热键注册失败（错误码 %2），可能已被其它程序占用")
+                             .arg(capture).arg(events_->lastError()));
+        else activeCaptureHotkey_ = capture;
+
+        const QString record = store_->state.recordHotkey.trimmed();
+        if (record.isEmpty()) activeRecordHotkey_.clear();
+        else if (!events_->registerRecordHotkey(record))
+            store_->logError(QStringLiteral("%1 录屏热键注册失败（错误码 %2），可能已被其它程序占用")
+                             .arg(record).arg(events_->lastError()));
+        else activeRecordHotkey_ = record;
+
+        const QString picker = store_->state.pickerHotkey.trimmed();
+        if (picker.isEmpty()) activePickerHotkey_.clear();
+        else if (!events_->registerPickerHotkey(picker))
+            store_->logError(QStringLiteral("%1 取色器热键注册失败（错误码 %2），可能已被其它程序占用")
+                             .arg(picker).arg(events_->lastError()));
+        else activePickerHotkey_ = picker;
     });
 
     running_ = true;
@@ -157,12 +164,15 @@ void AppController::stop()
     events_->unregisterToggleHotkey();
     events_->unregisterCaptureHotkey();
     events_->unregisterRecordHotkey();
+    events_->unregisterPickerHotkey();
     if (recorder_) {
         recorder_->requestStop();
         recorder_->wait(5000);
     }
     cleanupRecording();
     if (recordOverlay_) { recordOverlay_->close(); recordOverlay_ = nullptr; }
+    if (colorPicker_) { colorPicker_->close(); colorPicker_->deleteLater(); colorPicker_ = nullptr; }
+    if (colorResult_) { colorResult_->close(); colorResult_->deleteLater(); colorResult_ = nullptr; }
     if (screenshot_) { screenshot_->close(); screenshot_ = nullptr; }
     if (basket_) { basket_->hide(); basket_->deleteLater(); basket_ = nullptr; }
     if (textsWin_) { textsWin_->hide(); textsWin_->deleteLater(); textsWin_ = nullptr; }
@@ -201,6 +211,9 @@ void AppController::connectAll()
     connect(shelf_, &ShelfWindow::basketRequested, this, &AppController::onBasket);
     connect(shelf_, &ShelfWindow::textsRequested, this, &AppController::onTexts);
     connect(shelf_, &ShelfWindow::recordingsRequested, this, &AppController::onRecordings);
+    connect(shelf_, &ShelfWindow::captureRequested, this, &AppController::onCaptureShortcut);
+    connect(shelf_, &ShelfWindow::recordRequested, this, &AppController::onRecordShortcut);
+    connect(shelf_, &ShelfWindow::colorPickerRequested, this, &AppController::onColorPicker);
     connect(shelf_, &ShelfWindow::settingsRequested, this, &AppController::onSettings);
     // 绳子收起时面板随之隐藏，避免面板悬空
     connect(shelf_, &ShelfWindow::retracted, this, [this]{
@@ -217,6 +230,7 @@ void AppController::connectAll()
             this, &AppController::onCaptureShortcut);
     connect(events_, &SystemEvents::recordRequested,
             this, &AppController::onRecordShortcut);
+    connect(events_, &SystemEvents::pickerRequested, this, &AppController::onColorPicker);
 
     // 托盘
     connect(tray_, &TrayController::toggleRequested, this, [this]{
@@ -400,7 +414,7 @@ void AppController::enforceLimits()
 
 void AppController::onSave(CaptureItem *item)
 {
-    const QString dest = QFileDialog::getSaveFileName(
+    const QString dest = AppDialog::getSaveFileName(
         nullptr, tr("保存图片副本"),
         QFileInfo(item->path).fileName(),
         tr("图片 (*.png *.jpg *.jpeg *.bmp);;所有文件 (*)"));
@@ -434,6 +448,36 @@ void AppController::onRecordings()
     ensurePanels();
     recordingsWin_->refresh();
     showPanelBesideDock(recordingsWin_);
+}
+
+void AppController::onColorPicker()
+{
+    if (colorPicker_ && colorPicker_->isVisible()) return;
+    resumeColorResult_ = colorResult_ && colorResult_->isVisible();
+    if (resumeColorResult_) colorResult_->hide();
+    if (!colorPicker_) {
+        colorPicker_ = new ColorPickerOverlay;
+        connect(colorPicker_, &ColorPickerOverlay::colorPicked, this,
+                [this](const QColor &color, const QPoint &globalPos){
+            resumeColorResult_ = false;
+            if (!colorResult_) {
+                colorResult_ = new ColorPickerResult;
+                connect(colorResult_, &ColorPickerResult::closed, this, [this]{
+                    if (shelf_) shelf_->slideIn(600);
+                });
+            }
+            colorResult_->showColor(color, globalPos);
+        });
+        connect(colorPicker_, &ColorPickerOverlay::cancelled, this, [this]{
+            if (resumeColorResult_ && colorResult_) colorResult_->reopen();
+            resumeColorResult_ = false;
+            if (shelf_) shelf_->slideIn(600);
+        });
+    }
+    if (shelf_) shelf_->forceHidden();
+    QTimer::singleShot(80, this, [this]{
+        if (colorPicker_) colorPicker_->start();
+    });
 }
 
 // 设置界面：仅从托盘右键菜单打开，显示在屏幕正中间
@@ -541,6 +585,11 @@ void AppController::onSettings()
         });
         // 显示/收起挂绳的全局热键：重新注册；失败（多半被别的程序占用）则回滚
         connect(settings_, &SettingsDialog::toggleHotkeyChanged, this, [this](const QString &seq){
+            if (seq.trimmed().isEmpty()) {
+                events_->unregisterToggleHotkey();
+                activeHotkey_.clear();
+                return;
+            }
             if (events_->registerToggleHotkey(seq)) {
                 activeHotkey_ = seq;
                 return;
@@ -548,38 +597,67 @@ void AppController::onSettings()
             QMessageBox::warning(nullptr, tr("快捷键"),
                 tr("快捷键 %1 注册失败，可能已被其它程序占用。").arg(seq));
             // 回滚到上一个可用热键，避免设置里显示成功、实际却唤不出挂绳
-            store_->state.toggleHotkey = activeHotkey_.isEmpty()
-                ? QStringLiteral("Ctrl+Alt+T") : activeHotkey_;
+            store_->state.toggleHotkey = activeHotkey_;
             store_->save();
-            events_->registerToggleHotkey(store_->state.toggleHotkey);
+            if (activeHotkey_.isEmpty()) events_->unregisterToggleHotkey();
+            else events_->registerToggleHotkey(activeHotkey_);
             if (settings_) settings_->syncFromState();
         });
         // 区域截图热键与挂绳热键独立注册，冲突或失败时恢复上一次可用值
         connect(settings_, &SettingsDialog::captureHotkeyChanged, this, [this](const QString &seq){
+            if (seq.trimmed().isEmpty()) {
+                events_->unregisterCaptureHotkey();
+                activeCaptureHotkey_.clear();
+                return;
+            }
             if (events_->registerCaptureHotkey(seq)) {
                 activeCaptureHotkey_ = seq;
                 return;
             }
             QMessageBox::warning(nullptr, tr("快捷键"),
                 tr("快捷键 %1 注册失败，可能已被其它程序占用。").arg(seq));
-            store_->state.captureHotkey = activeCaptureHotkey_.isEmpty()
-                ? QStringLiteral("Ctrl+Alt+S") : activeCaptureHotkey_;
+            store_->state.captureHotkey = activeCaptureHotkey_;
             store_->save();
-            events_->registerCaptureHotkey(store_->state.captureHotkey);
+            if (activeCaptureHotkey_.isEmpty()) events_->unregisterCaptureHotkey();
+            else events_->registerCaptureHotkey(activeCaptureHotkey_);
             if (settings_) settings_->syncFromState();
         });
         // 录屏热键：与截图热键同一套注册 / 回滚逻辑
         connect(settings_, &SettingsDialog::recordHotkeyChanged, this, [this](const QString &seq){
+            if (seq.trimmed().isEmpty()) {
+                events_->unregisterRecordHotkey();
+                activeRecordHotkey_.clear();
+                return;
+            }
             if (events_->registerRecordHotkey(seq)) {
                 activeRecordHotkey_ = seq;
                 return;
             }
             QMessageBox::warning(nullptr, tr("快捷键"),
                 tr("快捷键 %1 注册失败，可能已被其它程序占用。").arg(seq));
-            store_->state.recordHotkey = activeRecordHotkey_.isEmpty()
-                ? QStringLiteral("Ctrl+Alt+R") : activeRecordHotkey_;
+            store_->state.recordHotkey = activeRecordHotkey_;
             store_->save();
-            events_->registerRecordHotkey(store_->state.recordHotkey);
+            if (activeRecordHotkey_.isEmpty()) events_->unregisterRecordHotkey();
+            else events_->registerRecordHotkey(activeRecordHotkey_);
+            if (settings_) settings_->syncFromState();
+        });
+        // 取色器热键：支持清空；失败时回滚到上一个可用值
+        connect(settings_, &SettingsDialog::pickerHotkeyChanged, this, [this](const QString &seq){
+            if (seq.trimmed().isEmpty()) {
+                events_->unregisterPickerHotkey();
+                activePickerHotkey_.clear();
+                return;
+            }
+            if (events_->registerPickerHotkey(seq)) {
+                activePickerHotkey_ = seq;
+                return;
+            }
+            QMessageBox::warning(nullptr, tr("快捷键"),
+                tr("快捷键 %1 注册失败，可能已被其它程序占用。").arg(seq));
+            store_->state.pickerHotkey = activePickerHotkey_;
+            store_->save();
+            if (activePickerHotkey_.isEmpty()) events_->unregisterPickerHotkey();
+            else events_->registerPickerHotkey(activePickerHotkey_);
             if (settings_) settings_->syncFromState();
         });
     }
@@ -901,9 +979,8 @@ void AppController::startRecording(const QRect &globalLogical, const QString &sc
         recordCancelled_ = false;
         cleanupRecording();
         if (cancelled) {
-            // 取消录制：编码线程收尾后会留下文件，这里删掉，不保留任何产物
+            // 取消录制：编码线程收尾后会留下文件，这里静默删掉，不保留产物也不弹系统通知
             if (!path.isEmpty()) QFile::remove(path);
-            if (tray_) tray_->notify(tr("录屏已取消"), tr("本次录制已丢弃，没有保存文件"));
             return;
         }
         if (!error.isEmpty()) {

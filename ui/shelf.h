@@ -69,6 +69,9 @@ signals:
     void basketRequested();
     void textsRequested();
     void recordingsRequested();
+    void captureRequested();
+    void recordRequested();
+    void colorPickerRequested();
     void settingsRequested();
     void retracted();                   // 绳子收起（手动/热键/让位），面板应一并隐藏
 
@@ -103,6 +106,9 @@ private:
     ShelfButton *basketBtn_ = nullptr;
     ShelfButton *textsBtn_ = nullptr;
     ShelfButton *recordingsBtn_ = nullptr;
+    ShelfButton *captureBtn_ = nullptr;
+    ShelfButton *recordBtn_ = nullptr;
+    ShelfButton *pickerBtn_ = nullptr;
     ShelfButton *settingsBtn_ = nullptr;
     ShelfButton *hideBtn_ = nullptr;
     QPropertyAnimation *anim_ = nullptr;

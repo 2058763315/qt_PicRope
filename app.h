@@ -29,6 +29,8 @@ class Recorder;
 class RecordOverlay;
 class RecordBar;
 class RecordFrame;
+class ColorPickerOverlay;
+class ColorPickerResult;
 
 class AppController : public QObject
 {
@@ -58,6 +60,7 @@ private:
     void onBasket();
     void onTexts();
     void onRecordings();
+    void onColorPicker();
     void onSettings();
     void applyTheme(const QString &id);
     void ensurePanels();
@@ -82,9 +85,12 @@ private:
     SettingsDialog *settings_ = nullptr;
     UpdateChecker *updater_ = nullptr;
     ImageViewer *viewer_ = nullptr;
+    ColorPickerOverlay *colorPicker_ = nullptr;
+    ColorPickerResult *colorResult_ = nullptr;
     QString activeHotkey_;      // 当前已成功注册的显示/收起热键（注册失败时用于回滚）
     QString activeCaptureHotkey_; // 当前已成功注册的区域截图热键
     QString activeRecordHotkey_;  // 当前已成功注册的录屏热键
+    QString activePickerHotkey_;  // 当前已成功注册的取色器热键
     ScreenshotOverlay *screenshot_ = nullptr;
     Recorder *recorder_ = nullptr;
     RecordOverlay *recordOverlay_ = nullptr;
@@ -92,6 +98,7 @@ private:
     RecordFrame *recordFrame_ = nullptr;
     QRect recordRegion_;        // 正在录制/刚录制的区域（全局逻辑坐标）
     bool recordCancelled_ = false;  // 用户在控制条点「取消」：停止后丢弃文件
+    bool resumeColorResult_ = false; // 重新取色时临时隐藏结果卡，取消后恢复
     bool running_ = false;
     bool trimming_ = false;     // 自动清理进行中，避免 changed 信号递归
 };

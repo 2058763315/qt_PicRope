@@ -102,6 +102,7 @@ QJsonObject toJson(const SavedState &s)
     o["ToggleHotkey"] = s.toggleHotkey;
     o["CaptureHotkey"] = s.captureHotkey;
     o["RecordHotkey"] = s.recordHotkey;
+    o["PickerHotkey"] = s.pickerHotkey;
     o["RecordFps"] = s.recordFps;
     o["RecordQuality"] = s.recordQuality;
     o["RecordCursor"] = s.recordCursor;
@@ -113,6 +114,7 @@ QJsonObject toJson(const SavedState &s)
     o["TranslateProvider"] = s.translateProvider;
     o["TranslateAppId"] = s.translateAppId;
     o["TranslateKey"] = s.translateKey;
+    o["TranslateDeeplKey"] = s.translateDeeplKey;
     o["AutoClean"] = s.autoClean;
     o["ImageLimit"] = s.imageLimit;
     o["TextLimit"] = s.textLimit;
@@ -124,6 +126,9 @@ QJsonObject toJson(const SavedState &s)
     o["RopeShowTexts"] = s.ropeShowTexts;
     o["RopeShowRecordings"] = s.ropeShowRecordings;
     o["RopeShowSettings"] = s.ropeShowSettings;
+    o["RopeShowCapture"] = s.ropeShowCapture;
+    o["RopeShowRecord"] = s.ropeShowRecord;
+    o["RopeShowColorPicker"] = s.ropeShowColorPicker;
 
     QJsonArray imgs;
     for (const QString &p : s.images) imgs.append(p);
@@ -167,14 +172,9 @@ bool fromJson(const QJsonObject &o, SavedState &s)
     s.hideDelayMs = o["HideDelayMs"].toInt(1200);
     s.showDelayMs = qBound(0, o["ShowDelayMs"].toInt(300), 5000);
     s.toggleHotkey = o["ToggleHotkey"].toString(QStringLiteral("Ctrl+Alt+T"));
-    if (s.toggleHotkey.trimmed().isEmpty())
-        s.toggleHotkey = QStringLiteral("Ctrl+Alt+T");
     s.captureHotkey = o["CaptureHotkey"].toString(QStringLiteral("Ctrl+Alt+S"));
-    if (s.captureHotkey.trimmed().isEmpty())
-        s.captureHotkey = QStringLiteral("Ctrl+Alt+S");
     s.recordHotkey = o["RecordHotkey"].toString(QStringLiteral("Ctrl+Alt+R"));
-    if (s.recordHotkey.trimmed().isEmpty())
-        s.recordHotkey = QStringLiteral("Ctrl+Alt+R");
+    s.pickerHotkey = o["PickerHotkey"].toString(QStringLiteral("Ctrl+Alt+1"));
     s.recordFps = 30;
     {
         const int fps = o["RecordFps"].toInt(30);
@@ -193,8 +193,11 @@ bool fromJson(const QJsonObject &o, SavedState &s)
     s.recordFolder = o["RecordFolder"].toString();
     s.ocrLanguage = qBound(0, o["OcrLanguage"].toInt(0), 2);
     s.translateProvider = o["TranslateProvider"].toString(QStringLiteral("baidu"));
+    // 旧版其余选项是占位项，升级后迁移到实际接入的 DeepL。
+    if (s.translateProvider == QLatin1String("other"))
+        s.translateProvider = QStringLiteral("deepl");
     if (s.translateProvider != QLatin1String("baidu")
-        && s.translateProvider != QLatin1String("other")) {
+        && s.translateProvider != QLatin1String("deepl")) {
         s.translateProvider = QStringLiteral("baidu");
     }
     // 旧配置没有填写过 appid / 密钥时使用内置默认账号；填写过则保留用户的值
@@ -202,6 +205,7 @@ bool fromJson(const QJsonObject &o, SavedState &s)
     if (s.translateAppId.trimmed().isEmpty()) s.translateAppId = builtinTranslateAppId();
     s.translateKey = o["TranslateKey"].toString();
     if (s.translateKey.trimmed().isEmpty()) s.translateKey = builtinTranslateKey();
+    s.translateDeeplKey = o["TranslateDeeplKey"].toString();
     s.autoClean = o["AutoClean"].toBool(false);
     s.imageLimit = qBound(1, o["ImageLimit"].toInt(200), 99999);
     s.textLimit = qBound(1, o["TextLimit"].toInt(500), 99999);
@@ -216,6 +220,20 @@ bool fromJson(const QJsonObject &o, SavedState &s)
     s.ropeShowTexts = o["RopeShowTexts"].toBool(true);
     s.ropeShowRecordings = o["RopeShowRecordings"].toBool(true);
     s.ropeShowSettings = o["RopeShowSettings"].toBool(true);
+    s.ropeShowCapture = o["RopeShowCapture"].toBool(false);
+    s.ropeShowRecord = o["RopeShowRecord"].toBool(false);
+    s.ropeShowColorPicker = o["RopeShowColorPicker"].toBool(false);
+    // 挂绳菜单最多同时显示 4 项；若异常配置超过上限，优先关闭新增快捷项。
+    int ropeMenuCount = int(s.ropeShowBasket) + int(s.ropeShowTexts)
+        + int(s.ropeShowRecordings) + int(s.ropeShowSettings)
+        + int(s.ropeShowCapture) + int(s.ropeShowRecord) + int(s.ropeShowColorPicker);
+    bool *optional[] = { &s.ropeShowColorPicker, &s.ropeShowRecord, &s.ropeShowCapture,
+                         &s.ropeShowSettings, &s.ropeShowRecordings, &s.ropeShowTexts,
+                         &s.ropeShowBasket };
+    for (bool *flag : optional) {
+        if (ropeMenuCount <= 4) break;
+        if (*flag) { *flag = false; --ropeMenuCount; }
+    }
 
     s.images.clear();
     for (const QJsonValue &v : o["Images"].toArray()) s.images.append(v.toString());

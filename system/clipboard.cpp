@@ -109,6 +109,14 @@ void writeImage(const QString &filePath, const QImage &img)
     QGuiApplication::clipboard()->setMimeData(m, QClipboard::Clipboard);
 }
 
+void writeText(const QString &text)
+{
+    auto *m = new QMimeData;
+    m->setText(text);
+    m->setData(QLatin1String(kOwnFormat), QByteArrayLiteral("1"));
+    QGuiApplication::clipboard()->setMimeData(m, QClipboard::Clipboard);
+}
+
 void resetOwnState()
 {
     // 暂无状态，保留占位

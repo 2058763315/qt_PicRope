@@ -16,7 +16,6 @@
 #include <QRegularExpression>
 #include <QEvent>
 #include <QFile>
-#include <QFileDialog>
 #include <QFrame>
 #include <QFileInfo>
 #include <QFontMetrics>
@@ -29,7 +28,6 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QLinearGradient>
-#include <QMessageBox>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
@@ -61,6 +59,7 @@
 #include "themes.h"
 #include "translate.h"
 #include "updater.h"
+#include "dialog.h"
 
 namespace {
 
@@ -204,6 +203,55 @@ private:
     qreal progress_ = 0.0;
     qreal target_ = 0.0;
     bool userToggling_ = false;
+};
+
+// 快捷键清空按钮：自绘内缩的圆角边框，避免 QToolButton 平台样式把顶部描边裁掉。
+class ShortcutClearButton : public QAbstractButton
+{
+public:
+    explicit ShortcutClearButton(QWidget *parent = nullptr)
+        : QAbstractButton(parent)
+    {
+        setFixedSize(30, 30);
+        setCursor(Qt::PointingHandCursor);
+        setAttribute(Qt::WA_Hover, true);
+        setFocusPolicy(Qt::NoFocus);
+    }
+
+protected:
+    bool event(QEvent *e) override
+    {
+        if (e->type() == QEvent::HoverEnter || e->type() == QEvent::HoverLeave
+            || e->type() == QEvent::EnabledChange)
+            update();
+        return QAbstractButton::event(e);
+    }
+
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        const bool hot = underMouse() && isEnabled();
+        const QRectF box = QRectF(rect()).adjusted(1.2, 1.2, -1.2, -1.2);
+        const QColor border = hot
+            ? QColor("#E5484D")
+            : UiMode::color("#DCE2EC", "#434B5C");
+        const QColor fill = isDown()
+            ? UiMode::color("#FFE7E8", "#4A2B32")
+            : (hot ? UiMode::color("#FFF3F3", "#3A2A31")
+                   : UiMode::color("#FFFFFF", "#2C323F"));
+        const QColor ink = hot
+            ? QColor("#E5484D")
+            : UiMode::color("#6B7788", "#9AA5B8");
+        p.setPen(QPen(border, 1.2));
+        p.setBrush(fill);
+        p.drawRoundedRect(box, 8.0, 8.0);
+
+        p.setPen(QPen(ink, 2.0, Qt::SolidLine, Qt::RoundCap));
+        const QPointF c = box.center();
+        p.drawLine(QPointF(c.x() - 4.2, c.y() - 4.2), QPointF(c.x() + 4.2, c.y() + 4.2));
+        p.drawLine(QPointF(c.x() + 4.2, c.y() - 4.2), QPointF(c.x() - 4.2, c.y() + 4.2));
+    }
 };
 
 // 设置页滑块不接收滚轮改值：忽略后事件继续向父级传播，由滚动区处理页面滚动
@@ -791,6 +839,9 @@ void SettingsDialog::syncFromState()
     syncCheck(ropeTextsCheck_, store_->state.ropeShowTexts);
     syncCheck(ropeRecordingsCheck_, store_->state.ropeShowRecordings);
     syncCheck(ropeSettingsCheck_, store_->state.ropeShowSettings);
+    syncCheck(ropeCaptureCheck_, store_->state.ropeShowCapture);
+    syncCheck(ropeRecordCheck_, store_->state.ropeShowRecord);
+    syncCheck(ropeColorPickerCheck_, store_->state.ropeShowColorPicker);
     updateRopeMenuGroupState();
 
     syncSegmented(sizeGroup_, store_->state.cardSize);
@@ -811,9 +862,14 @@ void SettingsDialog::syncFromState()
         const QSignalBlocker b(recordHotkeyEdit_);
         recordHotkeyEdit_->setKeySequence(QKeySequence(store_->state.recordHotkey));
     }
+    if (pickerHotkeyEdit_) {
+        const QSignalBlocker b(pickerHotkeyEdit_);
+        pickerHotkeyEdit_->setKeySequence(QKeySequence(store_->state.pickerHotkey));
+    }
     applyHotkeyPlaceholder(hotkeyEdit_);
     applyHotkeyPlaceholder(captureHotkeyEdit_);
     applyHotkeyPlaceholder(recordHotkeyEdit_);
+    applyHotkeyPlaceholder(pickerHotkeyEdit_);
 
     if (cleanCheck_) {
         const QSignalBlocker b(cleanCheck_);
@@ -834,6 +890,10 @@ void SettingsDialog::syncFromState()
     if (translateKeyEdit_) {
         const QSignalBlocker b(translateKeyEdit_);
         translateKeyEdit_->setText(store_->state.translateKey);
+    }
+    if (translateDeeplKeyEdit_) {
+        const QSignalBlocker b(translateDeeplKeyEdit_);
+        translateDeeplKeyEdit_->setText(store_->state.translateDeeplKey);
     }
 }
 
@@ -901,6 +961,22 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
         rows.append(container);
         return container;
     };
+
+    // 开机自启：状态以注册表 Run 项为准，作为功能页第一项。
+    auto *startRow = new QHBoxLayout;
+    startRow->setContentsMargins(0, 0, 0, 0);
+    auto *startLabel = new QLabel(tr("开机时自动启动图绳"), this);
+    startLabel->setObjectName(QStringLiteral("rowLabel"));
+    startRow->addWidget(startLabel);
+    startRow->addStretch(1);
+    auto *startCheck = new ToggleSwitch(this);
+    startCheck_ = startCheck;
+    startCheck->setChecked(autoStartEnabled());
+    startRow->addWidget(startCheck);
+    connect(startCheck, &QCheckBox::toggled, this, [](bool on){
+        setAutoStartEnabled(on);
+    });
+    addRow(startRow);
 
     // 挂绳悬挂图片：关闭后挂绳不再挂图片（也不显示空状态提示），并关闭新图片自动上绳。
     // 新图片自动上绳是它的二级设置，视觉上缩进并随总开关禁用。
@@ -1016,8 +1092,8 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
         emit collectTextClipboardChanged(on);
     });
 
-    // 挂绳菜单（一级设置）：用平铺三项代替半选状态。
-    // 全部显示 = 四项全开；部分显示 = 固定只保留「设置」；全部隐藏 = 四项全关。
+    // 挂绳菜单：默认显示 = 原有四项开启、新增快捷项关闭；自定义 = 任意其他组合；全部隐藏 = 全部关闭。
+    // 所有细项中最多只能同时开启 4 项。
     {
         auto *row = new QHBoxLayout;
         row->setContentsMargins(0, 0, 0, 0);
@@ -1026,16 +1102,8 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
         row->addWidget(lab);
         row->addStretch(1);
 
-        const bool currentMenu[4] = {
-            store_->state.ropeShowBasket, store_->state.ropeShowTexts,
-            store_->state.ropeShowRecordings, store_->state.ropeShowSettings
-        };
-        int initialOn = 0;
-        for (bool on : currentMenu) if (on) ++initialOn;
-        const int initialMode = initialOn == 4 ? 0 : (initialOn == 0 ? 2 : 1);
         ropeMenuGroup_ = makeSegmented(row, this,
-            {{tr("全部显示"), 0}, {tr("部分显示"), 1}, {tr("全部隐藏"), 2}},
-            initialMode);
+            {{tr("默认显示"), 0}, {tr("自定义"), 1}, {tr("全部隐藏"), 2}}, -1);
         addRow(row);
 
         // 细项作为二级设置收进来，左侧缩进与麦克风设备列表一致
@@ -1064,16 +1132,43 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
         ropeTextsCheck_ = addSubRow(tr("文字笔记"), store_->state.ropeShowTexts);
         ropeRecordingsCheck_ = addSubRow(tr("录屏胶卷"), store_->state.ropeShowRecordings);
         ropeSettingsCheck_ = addSubRow(tr("设置"), store_->state.ropeShowSettings);
+        ropeCaptureCheck_ = addSubRow(tr("截图"), store_->state.ropeShowCapture);
+        ropeRecordCheck_ = addSubRow(tr("录屏"), store_->state.ropeShowRecord);
+        ropeColorPickerCheck_ = addSubRow(tr("取色器"), store_->state.ropeShowColorPicker);
 
         auto menuBoxes = [this]{
             return QVector<QCheckBox *>{ ropeBasketCheck_, ropeTextsCheck_,
-                                         ropeRecordingsCheck_, ropeSettingsCheck_ };
+                                         ropeRecordingsCheck_, ropeSettingsCheck_,
+                                         ropeCaptureCheck_, ropeRecordCheck_,
+                                         ropeColorPickerCheck_ };
         };
-        auto bindSub = [this](QCheckBox *box, bool SavedState::*field) {
-            connect(box, &QCheckBox::toggled, this,
-                    [this, field](bool v){
+        auto bindSub = [this, menuBoxes](QCheckBox *box, bool SavedState::*field) {
+            connect(box, &QCheckBox::clicked, this,
+                    [this, field, box, menuBoxes](bool v){
+                if (v) {
+                    int on = 0;
+                    for (QCheckBox *item : menuBoxes())
+                        if (item && item->isChecked()) ++on;
+                    if (on > 4) {
+                        const QSignalBlocker blocker(box);
+                        box->setChecked(false);
+                        QMessageBox::warning(this, tr("挂绳菜单"),
+                            tr("挂绳菜单最多只能显示 4 项，请先关闭一个已显示的项目。"));
+                        updateRopeMenuGroupState();
+                        return;
+                    }
+                }
                 store_->state.*field = v;
                 store_->save();
+                const QVector<QCheckBox *> items = menuBoxes();
+                bool values[7] = { false, false, false, false, false, false, false };
+                for (int i = 0; i < items.size() && i < 7; ++i)
+                    values[i] = items[i] && items[i]->isChecked();
+                const bool isDefault = values[0] && values[1] && values[2] && values[3]
+                    && !values[4] && !values[5] && !values[6];
+                const bool isHidden = !values[0] && !values[1] && !values[2] && !values[3]
+                    && !values[4] && !values[5] && !values[6];
+                ropeMenuCustomSelected_ = !isDefault && !isHidden;
                 emit ropeMenuChanged();
                 updateRopeMenuGroupState();
             });
@@ -1082,20 +1177,31 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
         bindSub(ropeTextsCheck_, &SavedState::ropeShowTexts);
         bindSub(ropeRecordingsCheck_, &SavedState::ropeShowRecordings);
         bindSub(ropeSettingsCheck_, &SavedState::ropeShowSettings);
+        bindSub(ropeCaptureCheck_, &SavedState::ropeShowCapture);
+        bindSub(ropeRecordCheck_, &SavedState::ropeShowRecord);
+        bindSub(ropeColorPickerCheck_, &SavedState::ropeShowColorPicker);
 
         connect(ropeMenuGroup_, &QButtonGroup::idClicked, this,
                 [this, menuBoxes](int id){
             const QVector<QCheckBox *> boxes = menuBoxes();
             bool SavedState::*fields[] = { &SavedState::ropeShowBasket, &SavedState::ropeShowTexts,
-                                           &SavedState::ropeShowRecordings, &SavedState::ropeShowSettings };
-            bool values[4] = { false, false, false, false };
+                                           &SavedState::ropeShowRecordings, &SavedState::ropeShowSettings,
+                                           &SavedState::ropeShowCapture, &SavedState::ropeShowRecord,
+                                           &SavedState::ropeShowColorPicker };
+            bool values[7] = { false, false, false, false, false, false, false };
             if (id == 0) {
-                for (bool &v : values) v = true;
+                values[0] = values[1] = values[2] = values[3] = true;
+                values[4] = values[5] = values[6] = false;
+                ropeMenuCustomSelected_ = false;
             } else if (id == 1) {
-                // 固定只保留「设置」，其余三项全部关闭。
-                values[3] = true;
+                // 自定义保留当前细项组合，只切换一级状态并允许继续调整。
+                ropeMenuCustomSelected_ = true;
+                updateRopeMenuGroupState();
+                return;
+            } else {
+                ropeMenuCustomSelected_ = false;
             }
-            for (int i = 0; i < 4; ++i) {
+            for (int i = 0; i < 7; ++i) {
                 if (!boxes[i]) continue;
                 const QSignalBlocker block(boxes[i]);
                 boxes[i]->setChecked(values[i]);
@@ -1109,24 +1215,6 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
         root->addWidget(ropeDetail);
         updateRopeMenuGroupState();
     }
-
-    // 开机自启：状态以注册表 Run 项为准，因此安装版在安装向导里勾选的自启
-    // 在这里会显示为已勾选，取消勾选即可关闭；绿色版也能直接用这里开启。
-    auto *startRow = new QHBoxLayout;
-    startRow->setContentsMargins(0, 0, 0, 0);
-    auto *startLabel = new QLabel(tr("开机时自动启动图绳"), this);
-    startLabel->setObjectName(QStringLiteral("rowLabel"));
-    startRow->addWidget(startLabel);
-    startRow->addStretch(1);
-
-    auto *startCheck = new ToggleSwitch(this);
-    startCheck_ = startCheck;
-    startCheck->setChecked(autoStartEnabled());
-    startRow->addWidget(startCheck);
-    connect(startCheck, &QCheckBox::toggled, this, [](bool on){
-        setAutoStartEnabled(on);
-    });
-    addRow(startRow);
 
     // 文字渲染：平滑（默认，无 hinting + 灰度抗锯齿）/ 清晰（全 hinting，笔画对齐像素）
     {
@@ -1308,13 +1396,18 @@ void SettingsDialog::updateRopeMenuGroupState()
 {
     if (!ropeMenuGroup_) return;
     const QVector<QCheckBox *> boxes = {
-        ropeBasketCheck_, ropeTextsCheck_, ropeRecordingsCheck_, ropeSettingsCheck_
+        ropeBasketCheck_, ropeTextsCheck_, ropeRecordingsCheck_, ropeSettingsCheck_,
+        ropeCaptureCheck_, ropeRecordCheck_, ropeColorPickerCheck_
     };
-    int on = 0;
-    for (QCheckBox *box : boxes) {
-        if (box && box->isChecked()) ++on;
-    }
-    const int mode = on == 4 ? 0 : (on == 0 ? 2 : 1);
+    bool values[7] = { false, false, false, false, false, false, false };
+    for (int i = 0; i < boxes.size() && i < 7; ++i)
+        values[i] = boxes[i] && boxes[i]->isChecked();
+    const bool isDefault = values[0] && values[1] && values[2] && values[3]
+        && !values[4] && !values[5] && !values[6];
+    const bool isHidden = !values[0] && !values[1] && !values[2] && !values[3]
+        && !values[4] && !values[5] && !values[6];
+    const bool isCustom = ropeMenuCustomSelected_ || (!isDefault && !isHidden);
+    const int mode = isCustom ? 1 : (isDefault ? 0 : 2);
     syncSegmented(ropeMenuGroup_, mode);
 }
 
@@ -1481,7 +1574,7 @@ void SettingsDialog::buildRecord(QVBoxLayout *root)
             QDesktopServices::openUrl(QUrl::fromLocalFile(dir));
         });
         connect(browseButton, &QPushButton::clicked, this, [this, folderPath]{
-            const QString dir = QFileDialog::getExistingDirectory(
+            const QString dir = AppDialog::getExistingDirectory(
                 this, tr("选择录像保存目录"), folderPath());
             if (dir.isEmpty()) return;
             store_->state.recordFolder = QDir::fromNativeSeparators(dir);
@@ -1682,6 +1775,7 @@ bool SettingsDialog::eventFilter(QObject *watched, QEvent *event)
     if (watched == hotkeyEdit_) hotkeyEdit = hotkeyEdit_;
     else if (watched == captureHotkeyEdit_) hotkeyEdit = captureHotkeyEdit_;
     else if (watched == recordHotkeyEdit_) hotkeyEdit = recordHotkeyEdit_;
+    else if (watched == pickerHotkeyEdit_) hotkeyEdit = pickerHotkeyEdit_;
 
     if (hotkeyEdit && event->type() == QEvent::FocusIn) {
         // 点击聚焦后清空，仅清空当前编辑器并居中提示等待用户按下新键
@@ -1695,11 +1789,12 @@ bool SettingsDialog::eventFilter(QObject *watched, QEvent *event)
     } else if (watched == recordPathLabel_ && event->type() == QEvent::Resize) {
         refreshRecordPathLabel();
     } else if ((watched == hotkeyLine_ || watched == captureHotkeyLine_
-                || watched == recordHotkeyLine_)
+                || watched == recordHotkeyLine_ || watched == pickerHotkeyLine_)
                && event->type() == QEvent::Resize) {
         auto *line = static_cast<QLineEdit *>(watched);
         QLabel *hint = watched == hotkeyLine_ ? hotkeyHint_
-            : watched == captureHotkeyLine_ ? captureHotkeyHint_ : recordHotkeyHint_;
+            : watched == captureHotkeyLine_ ? captureHotkeyHint_
+            : watched == recordHotkeyLine_ ? recordHotkeyHint_ : pickerHotkeyHint_;
         if (hint) hint->setGeometry(line->rect());
     } else if (hotkeyEdit
                && (event->type() == QEvent::KeyPress
@@ -1723,7 +1818,8 @@ bool SettingsDialog::eventFilter(QObject *watched, QEvent *event)
                 modifiers &= ~modifier;
             QTimer::singleShot(0, hotkeyEdit, [this, hotkeyEdit, modifiers]{
                 QLineEdit *line = hotkeyEdit == captureHotkeyEdit_ ? captureHotkeyLine_
-                    : hotkeyEdit == recordHotkeyEdit_ ? recordHotkeyLine_ : hotkeyLine_;
+                    : hotkeyEdit == recordHotkeyEdit_ ? recordHotkeyLine_
+                    : hotkeyEdit == pickerHotkeyEdit_ ? pickerHotkeyLine_ : hotkeyLine_;
                 if (!line || !hotkeyEdit->hasFocus()
                     || !hotkeyEdit->keySequence().isEmpty()) return;
                 QStringList keys;
@@ -1751,6 +1847,7 @@ void SettingsDialog::applyHotkeyPlaceholder(QKeySequenceEdit *edit)
     if (edit == hotkeyEdit_) { lineSlot = &hotkeyLine_; hintSlot = &hotkeyHint_; }
     else if (edit == captureHotkeyEdit_) { lineSlot = &captureHotkeyLine_; hintSlot = &captureHotkeyHint_; }
     else if (edit == recordHotkeyEdit_) { lineSlot = &recordHotkeyLine_; hintSlot = &recordHotkeyHint_; }
+    else if (edit == pickerHotkeyEdit_) { lineSlot = &pickerHotkeyLine_; hintSlot = &pickerHotkeyHint_; }
     if (!lineSlot || !hintSlot) return;
 
     QLineEdit *&line = *lineSlot;
@@ -1764,7 +1861,7 @@ void SettingsDialog::applyHotkeyPlaceholder(QKeySequenceEdit *edit)
 
     if (!hint) {
         // Qt 在聚焦且居中对齐时不绘制 QLineEdit 占位提示，因此用透明子标签绘制。
-        hint = new QLabel(tr("请按下快捷键…"), line);
+        hint = new QLabel(line);
         hint->setAlignment(Qt::AlignCenter);
         hint->setFocusPolicy(Qt::NoFocus);
         hint->setAttribute(Qt::WA_TransparentForMouseEvents);
@@ -1775,9 +1872,16 @@ void SettingsDialog::applyHotkeyPlaceholder(QKeySequenceEdit *edit)
     line->setAlignment(Qt::AlignCenter);
     hint->setFont(line->font());
     hint->setGeometry(line->rect());
-    const bool showHint = line->text().isEmpty() && edit->hasFocus();
-    hint->setVisible(showHint);
-    if (showHint) hint->raise();
+    const bool empty = edit->keySequence().isEmpty();
+    const bool focused = edit->hasFocus();
+    const bool showHint = empty && (!focused || line->text().isEmpty());
+    if (showHint) {
+        hint->setText(focused ? tr("请按下快捷键…") : tr("无"));
+        hint->setVisible(true);
+        hint->raise();
+    } else {
+        hint->setVisible(false);
+    }
 }
 
 void SettingsDialog::buildTextTools(QVBoxLayout *root)
@@ -1807,7 +1911,7 @@ void SettingsDialog::buildTextTools(QVBoxLayout *root)
         });
     }
 
-    // 翻译服务：目前仅接入百度翻译，「其他」为占位项
+    // 翻译服务：内置百度翻译，另可切换到 DeepL API
     {
         auto *row = new QHBoxLayout;
         row->setContentsMargins(0, 0, 0, 0);
@@ -1817,7 +1921,7 @@ void SettingsDialog::buildTextTools(QVBoxLayout *root)
         row->addStretch(1);
         translateGroup_ = makeSegmented(row, this,
             {{tr("百度翻译"), QStringLiteral("baidu")},
-             {tr("其他"), QStringLiteral("other")}},
+             {QStringLiteral("DeepL"), QStringLiteral("deepl")}},
             store_->state.translateProvider);
         root->addLayout(row);
         connect(translateGroup_, &QButtonGroup::idClicked, this, [this](int id){
@@ -1830,14 +1934,14 @@ void SettingsDialog::buildTextTools(QVBoxLayout *root)
         });
     }
 
-    // appid 与密钥属于「翻译服务」的二级设置，整体往里收
+    // 每个翻译服务显示各自需要的二级凭证字段，整体往里收
     auto *detailBox = new QWidget(this);
     auto *detailLayout = new QVBoxLayout(detailBox);
     detailLayout->setContentsMargins(16, 0, 0, 0);
     detailLayout->setSpacing(10);
 
-    auto makeFieldRow = [this, detailLayout](const QString &name, const QString &value,
-                                             const QString &placeholder) -> QLineEdit * {
+    auto makeFieldRow = [this](QVBoxLayout *layout, const QString &name, const QString &value,
+                               const QString &placeholder) -> QLineEdit * {
         auto *row = new QHBoxLayout;
         row->setContentsMargins(0, 0, 0, 0);
         auto *lab = new QLabel(name, this);
@@ -1849,16 +1953,33 @@ void SettingsDialog::buildTextTools(QVBoxLayout *root)
         edit->setPlaceholderText(placeholder);
         edit->setMinimumWidth(260);
         row->addWidget(edit);
-        detailLayout->addLayout(row);
+        layout->addLayout(row);
         return edit;
     };
 
-    translateAppIdEdit_ = makeFieldRow(tr("appid"), store_->state.translateAppId,
+    auto *baiduBox = new QWidget(detailBox);
+    auto *baiduLayout = new QVBoxLayout(baiduBox);
+    baiduLayout->setContentsMargins(0, 0, 0, 0);
+    baiduLayout->setSpacing(10);
+    translateBaiduBox_ = baiduBox;
+    translateAppIdEdit_ = makeFieldRow(baiduLayout, tr("appid"), store_->state.translateAppId,
                                        tr("百度翻译开放平台的 APP ID"));
-    translateKeyEdit_ = makeFieldRow(tr("密钥"), store_->state.translateKey,
+    translateKeyEdit_ = makeFieldRow(baiduLayout, tr("密钥"), store_->state.translateKey,
                                      tr("百度翻译的密钥"));
+    detailLayout->addWidget(baiduBox);
 
-    // 用当前填写的 appid / 密钥直接发一次短翻译，把服务端结论原样显示出来
+    auto *deeplBox = new QWidget(detailBox);
+    auto *deeplLayout = new QVBoxLayout(deeplBox);
+    deeplLayout->setContentsMargins(0, 0, 0, 0);
+    deeplLayout->setSpacing(10);
+    translateDeeplBox_ = deeplBox;
+    translateDeeplKeyEdit_ = makeFieldRow(deeplLayout, tr("API Key"),
+        store_->state.translateDeeplKey, tr("DeepL API Key"));
+    translateDeeplKeyEdit_->setToolTip(
+        tr("在 DeepL API 账户中获取；Free 密钥以 :fx 结尾，Pro 密钥可直接使用"));
+    detailLayout->addWidget(deeplBox);
+
+    // 用当前选中服务及其凭证直接发一次短翻译，把服务端结论原样显示出来
     auto *testRow = new QHBoxLayout;
     testRow->setContentsMargins(0, 0, 0, 0);
     testRow->addStretch(1);
@@ -1868,8 +1989,9 @@ void SettingsDialog::buildTextTools(QVBoxLayout *root)
     testRow->addWidget(testBtn);
     detailLayout->addLayout(testRow);
 
-    auto *hint = new QLabel(tr("程序已默认内置翻译接口，请谨慎替换 appid 与密钥，"
-                               "替换后无法恢复默认（除非重装软件）。"),
+    auto *hint = new QLabel(tr("程序内置的是百度翻译接口，默认账号仅用于「百度翻译」；"
+                               "切换到 DeepL 需填写自己的 API Key。替换百度翻译的 appid 与密钥后"
+                               "无法恢复默认（除非重装软件）。"),
                             this);
     hint->setWordWrap(true);
     hint->setStyleSheet(QStringLiteral("QLabel{font-size:12px;color:%1;}")
@@ -1898,11 +2020,21 @@ void SettingsDialog::buildTextTools(QVBoxLayout *root)
             store_->save();
         });
     }
+    if (translateDeeplKeyEdit_) {
+        connect(translateDeeplKeyEdit_, &QLineEdit::textChanged, this, [this](const QString &text){
+            store_->state.translateDeeplKey = text.trimmed();
+        });
+        connect(translateDeeplKeyEdit_, &QLineEdit::editingFinished, this, [this]{
+            store_->save();
+        });
+    }
 
     connect(testBtn, &QPushButton::clicked, this, [this, testBtn]{
         // 以输入框当前内容为准（可能还没失焦落盘）
         if (translateAppIdEdit_) store_->state.translateAppId = translateAppIdEdit_->text().trimmed();
         if (translateKeyEdit_) store_->state.translateKey = translateKeyEdit_->text().trimmed();
+        if (translateDeeplKeyEdit_)
+            store_->state.translateDeeplKey = translateDeeplKeyEdit_->text().trimmed();
         store_->save();
 
         auto *tester = new Translator(store_, this);
@@ -1928,10 +2060,9 @@ void SettingsDialog::buildTextTools(QVBoxLayout *root)
 
 void SettingsDialog::updateTranslateFieldsEnabled()
 {
-    // 「其他」为占位项，选中时禁用百度专有的 appid 与密钥
     const bool baidu = store_->state.translateProvider == QLatin1String("baidu");
-    if (translateAppIdEdit_) translateAppIdEdit_->setEnabled(baidu);
-    if (translateKeyEdit_) translateKeyEdit_->setEnabled(baidu);
+    if (translateBaiduBox_) translateBaiduBox_->setVisible(baidu);
+    if (translateDeeplBox_) translateDeeplBox_->setVisible(!baidu);
 }
 
 void SettingsDialog::buildShortcuts(QVBoxLayout *root)
@@ -1972,7 +2103,7 @@ void SettingsDialog::buildShortcuts(QVBoxLayout *root)
         lab->setStyleSheet(boxStyle);
         auto *lock = new QLabel(QStringLiteral("\U0001F512"), wrap);
         lock->setAlignment(Qt::AlignCenter);
-        lock->setFixedWidth(22);   // 锁位固定宽，可编辑行用同宽占位对齐
+        lock->setFixedWidth(30);   // 与可编辑行的清空按钮同宽
         lock->setStyleSheet(QStringLiteral("color:#9AA4B2;"));
         h->addWidget(lab);
         h->addWidget(lock);
@@ -1982,12 +2113,13 @@ void SettingsDialog::buildShortcuts(QVBoxLayout *root)
         return wrap;
     };
 
-    // 可修改热键：三个编辑器共用创建与提交逻辑，状态和提示层彼此独立
-    // which：0 显示/收起挂绳、1 区域截图、2 录屏
+    // 可修改热键：四个编辑器共用创建、清空与提交逻辑
+    // which：0 显示/收起挂绳、1 区域截图、2 录屏、3 取色器
     auto makeHotkeyBox = [this](const QString &sequence, int which) -> QWidget * {
         auto *edit = new QKeySequenceEdit(this);
         if (which == 1) captureHotkeyEdit_ = edit;
         else if (which == 2) recordHotkeyEdit_ = edit;
+        else if (which == 3) pickerHotkeyEdit_ = edit;
         else hotkeyEdit_ = edit;
         edit->setMaximumSequenceLength(1);
         edit->setClearButtonEnabled(false);
@@ -1997,28 +2129,31 @@ void SettingsDialog::buildShortcuts(QVBoxLayout *root)
         applyHotkeyPlaceholder(edit);
         edit->installEventFilter(this);
 
-        // 与只读行同构：按键框 + 锁位宽度的空白占位，保证各行按键框左右缘完全对齐
+        // 与只读行同构：按键框 + 清空按钮（与锁标同宽），保证各按键框左右对齐
         auto *editWrap = new QWidget(this);
         auto *eh = new QHBoxLayout(editWrap);
         eh->setContentsMargins(0, 0, 0, 0);
         eh->setSpacing(6);
         eh->addWidget(edit);
-        auto *lockSpace = new QWidget(editWrap);
-        lockSpace->setFixedWidth(22);
-        eh->addWidget(lockSpace);
+        auto *clearBtn = new ShortcutClearButton(editWrap);
+        clearBtn->setToolTip(tr("清空快捷键"));
+        clearBtn->setAccessibleName(tr("清空快捷键"));
+        eh->addWidget(clearBtn);
 
-        connect(edit, &QKeySequenceEdit::editingFinished, this, [this, edit, which]{
+        auto currentField = [this, which]() -> QString & {
+            if (which == 1) return store_->state.captureHotkey;
+            if (which == 2) return store_->state.recordHotkey;
+            if (which == 3) return store_->state.pickerHotkey;
+            return store_->state.toggleHotkey;
+        };
+
+        connect(edit, &QKeySequenceEdit::editingFinished, this, [this, edit, which, currentField]{
             edit->clearFocus();   // 完整组合键或取消录入后均退出编辑，避免继续捕获按键
             const QKeySequence seq = edit->keySequence();
-            QString &saved = which == 1 ? store_->state.captureHotkey
-                           : which == 2 ? store_->state.recordHotkey
-                                        : store_->state.toggleHotkey;
-            auto restore = [this, edit, which]{
+            QString &saved = currentField();
+            auto restore = [this, edit, currentField]{
                 const QSignalBlocker b(edit);
-                edit->setKeySequence(QKeySequence(
-                    which == 1 ? store_->state.captureHotkey
-                  : which == 2 ? store_->state.recordHotkey
-                               : store_->state.toggleHotkey));
+                edit->setKeySequence(QKeySequence(currentField()));
                 applyHotkeyPlaceholder(edit);
             };
             if (seq.isEmpty()) { restore(); return; }   // 清空视为取消，保持原热键可用
@@ -2035,8 +2170,25 @@ void SettingsDialog::buildShortcuts(QVBoxLayout *root)
             store_->save();
             if (which == 1) emit captureHotkeyChanged(text);
             else if (which == 2) emit recordHotkeyChanged(text);
+            else if (which == 3) emit pickerHotkeyChanged(text);
             else emit toggleHotkeyChanged(text);
             applyHotkeyPlaceholder(edit);
+        });
+        connect(clearBtn, &QAbstractButton::clicked, this, [this, edit, which, currentField]{
+            QString &saved = currentField();
+            if (saved.isEmpty()) return;
+            saved.clear();
+            store_->save();
+            {
+                const QSignalBlocker b(edit);
+                edit->setKeySequence(QKeySequence());
+            }
+            edit->clearFocus();
+            applyHotkeyPlaceholder(edit);
+            if (which == 1) emit captureHotkeyChanged(QString());
+            else if (which == 2) emit recordHotkeyChanged(QString());
+            else if (which == 3) emit pickerHotkeyChanged(QString());
+            else emit toggleHotkeyChanged(QString());
         });
         return editWrap;
     };
@@ -2044,6 +2196,7 @@ void SettingsDialog::buildShortcuts(QVBoxLayout *root)
     addRow(tr("显示 / 收起挂绳"), makeHotkeyBox(store_->state.toggleHotkey, 0));
     addRow(tr("区域截图"), makeHotkeyBox(store_->state.captureHotkey, 1));
     addRow(tr("录屏"), makeHotkeyBox(store_->state.recordHotkey, 2));
+    addRow(tr("取色器"), makeHotkeyBox(store_->state.pickerHotkey, 3));
 
     // 区域截图工具的内置快捷键：只展示，不可修改
     const QString shotTip = tr("截图工具内置快捷键，无法在此修改。");
@@ -2175,8 +2328,8 @@ void SettingsDialog::refreshAccentStyles()
         .arg(Accent::softHex())
         .arg(Accent::softTextHex())
         .arg(Accent::strongHex());
-    // 三个热键输入框同时刷新主题色，避免截图 / 录屏热键沿用旧样式
-    for (QLineEdit *line : {hotkeyLine_, captureHotkeyLine_, recordHotkeyLine_})
+    // 四个热键输入框同时刷新主题色，避免截图 / 录屏 / 取色器热键沿用旧样式
+    for (QLineEdit *line : {hotkeyLine_, captureHotkeyLine_, recordHotkeyLine_, pickerHotkeyLine_})
         if (line) line->setStyleSheet(hotkeyStyle);
 
     for (QAbstractButton *dot : accentDots_) {
@@ -2802,7 +2955,7 @@ void SettingsDialog::buildData(QVBoxLayout *root)
         if (exportProc_) return;
         const QString defName = QStringLiteral("PicRope-backup-%1.zip")
             .arg(QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss")));
-        const QString dest = QFileDialog::getSaveFileName(
+        const QString dest = AppDialog::getSaveFileName(
             this, tr("导出数据备份"), defName, tr("Zip 压缩包 (*.zip)"));
         if (dest.isEmpty()) return;
 
@@ -2880,7 +3033,7 @@ void SettingsDialog::buildData(QVBoxLayout *root)
     // 兼容本应用导出的包（内容直接在根）与带顶层文件夹的压缩包
     connect(importBtn_, &QPushButton::clicked, this, [this]{
         if (importProc_) return;
-        const QString src = QFileDialog::getOpenFileName(
+        const QString src = AppDialog::getOpenFileName(
             this, tr("导入数据备份"), QString(), tr("Zip 压缩包 (*.zip)"));
         if (src.isEmpty()) return;
 

@@ -19,7 +19,6 @@
 #include <QGuiApplication>
 #include <QIcon>
 #include <QImageReader>
-#include <QKeySequence>
 #include <QScreen>
 #include <cmath>
 
@@ -81,6 +80,39 @@ QIcon glyphIcon(const QString &kind)
         p.drawPath(play);
         p.setBrush(Qt::NoBrush);
         p.setPen(QPen(ink, 3.4));
+    } else if (kind == QLatin1String("screenshot")) {
+        // 截图：取景框四角 + 中心圆点
+        p.drawLine(QPointF(7, 13), QPointF(7, 7));
+        p.drawLine(QPointF(7, 7), QPointF(13, 7));
+        p.drawLine(QPointF(27, 7), QPointF(33, 7));
+        p.drawLine(QPointF(33, 7), QPointF(33, 13));
+        p.drawLine(QPointF(7, 27), QPointF(7, 33));
+        p.drawLine(QPointF(7, 33), QPointF(13, 33));
+        p.drawLine(QPointF(27, 33), QPointF(33, 33));
+        p.drawLine(QPointF(33, 33), QPointF(33, 27));
+        p.drawEllipse(QPointF(20, 20), 4.0, 4.0);
+    } else if (kind == QLatin1String("record")) {
+        // 录屏：圆角视频框 + 实心录制圆点
+        p.drawRoundedRect(QRectF(7, 9, 26, 22), 5.0, 5.0);
+        p.setPen(Qt::NoPen);
+        p.setBrush(ink);
+        p.drawEllipse(QPointF(20, 20), 5.2, 5.2);
+        p.setPen(QPen(ink, 3.4));
+        p.setBrush(Qt::NoBrush);
+    } else if (kind == QLatin1String("picker")) {
+        // 取色器：倾斜的吸管轮廓
+        p.save();
+        p.translate(20, 20);
+        p.rotate(45);
+        p.setPen(QPen(ink, 3.0, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.drawRoundedRect(QRectF(-4.6, -10.5, 9.2, 18.0), 4.4, 4.4);
+        p.drawLine(QPointF(0, -15.5), QPointF(0, -10.5));
+        p.drawLine(QPointF(-3.2, 7.5), QPointF(-1.4, 15.0));
+        p.drawLine(QPointF(3.2, 7.5), QPointF(1.4, 15.0));
+        p.setBrush(ink);
+        p.setPen(Qt::NoPen);
+        p.drawEllipse(QPointF(0, -15.5), 3.2, 3.2);
+        p.restore();
     } else if (kind == QLatin1String("gear")) {
         // 设置：圆盘 + 八颗齿 + 中心孔
         p.setPen(QPen(ink, 3.0));
@@ -287,7 +319,7 @@ ShelfWindow::ShelfWindow(Gallery *gallery, StateStore *store, QWidget *parent)
 
     // 应用持久化的卡片尺寸 / 不透明度 / 自动收起延迟
     ShotCard::setCardSize(store->state.cardSize);
-    // 右侧菜单最多 5 个按钮（篮子 / 笔记 / 录屏胶卷 / 设置 / 收起）：
+    // 右侧菜单最多 5 个按钮（4 个可选功能 + 收起；取色器与其他项最多同时显示 4 项）：
     // 上边距 14 + 托板留空 34 + 5×38 + 6×6 间距 + 下边距 18 = 292，留一点余量避免收起按钮被裁切
     shelfH_ = qMax(qMax(kShelfH, ShotCard::cardH + 34), 296);
     setWindowOpacity(store->state.shelfOpacity / 100.0);
@@ -352,6 +384,15 @@ ShelfWindow::ShelfWindow(Gallery *gallery, StateStore *store, QWidget *parent)
     settingsBtn_ = new ShelfButton(btnCol);
     settingsBtn_->setIcon(glyphIcon(QStringLiteral("gear")));
     settingsBtn_->setToolTip(tr("设置"));
+    captureBtn_ = new ShelfButton(btnCol);
+    captureBtn_->setIcon(glyphIcon(QStringLiteral("screenshot")));
+    captureBtn_->setToolTip(tr("区域截图"));
+    recordBtn_ = new ShelfButton(btnCol);
+    recordBtn_->setIcon(glyphIcon(QStringLiteral("record")));
+    recordBtn_->setToolTip(tr("录屏"));
+    pickerBtn_ = new ShelfButton(btnCol);
+    pickerBtn_->setIcon(glyphIcon(QStringLiteral("picker")));
+    pickerBtn_->setToolTip(tr("取色器"));
     hideBtn_ = new ShelfButton(btnCol);
     hideBtn_->setIcon(glyphIcon(QStringLiteral("hide")));
     hideBtn_->setToolTip(tr("收起绳子"));
@@ -359,6 +400,9 @@ ShelfWindow::ShelfWindow(Gallery *gallery, StateStore *store, QWidget *parent)
     col->addWidget(textsBtn_, 0, Qt::AlignHCenter);
     col->addWidget(recordingsBtn_, 0, Qt::AlignHCenter);
     col->addWidget(settingsBtn_, 0, Qt::AlignHCenter);
+    col->addWidget(captureBtn_, 0, Qt::AlignHCenter);
+    col->addWidget(recordBtn_, 0, Qt::AlignHCenter);
+    col->addWidget(pickerBtn_, 0, Qt::AlignHCenter);
     col->addWidget(hideBtn_, 0, Qt::AlignHCenter);
     col->addStretch(1);
     btnCol->installEventFilter(this);
@@ -368,6 +412,9 @@ ShelfWindow::ShelfWindow(Gallery *gallery, StateStore *store, QWidget *parent)
     connect(textsBtn_, &QToolButton::clicked, this, &ShelfWindow::textsRequested);
     connect(recordingsBtn_, &QToolButton::clicked, this, &ShelfWindow::recordingsRequested);
     connect(settingsBtn_, &QToolButton::clicked, this, &ShelfWindow::settingsRequested);
+    connect(captureBtn_, &QToolButton::clicked, this, &ShelfWindow::captureRequested);
+    connect(recordBtn_, &QToolButton::clicked, this, &ShelfWindow::recordRequested);
+    connect(pickerBtn_, &QToolButton::clicked, this, &ShelfWindow::colorPickerRequested);
     connect(hideBtn_, &QToolButton::clicked, this, &ShelfWindow::slideOut);
 
     anim_ = new QPropertyAnimation(this, "pos", this);
@@ -426,6 +473,9 @@ void ShelfWindow::refreshMenuButtons()
     if (textsBtn_) textsBtn_->setVisible(s.ropeShowTexts);
     if (recordingsBtn_) recordingsBtn_->setVisible(s.ropeShowRecordings);
     if (settingsBtn_) settingsBtn_->setVisible(s.ropeShowSettings);
+    if (captureBtn_) captureBtn_->setVisible(s.ropeShowCapture);
+    if (recordBtn_) recordBtn_->setVisible(s.ropeShowRecord);
+    if (pickerBtn_) pickerBtn_->setVisible(s.ropeShowColorPicker);
     update();
 }
 
@@ -433,7 +483,8 @@ QRect ShelfWindow::dockRect() const
 {
     QWidget *self = const_cast<ShelfWindow *>(this);
     QRect r;
-    for (ShelfButton *btn : { basketBtn_, textsBtn_, recordingsBtn_, settingsBtn_, hideBtn_ }) {
+    for (ShelfButton *btn : { basketBtn_, textsBtn_, recordingsBtn_, settingsBtn_,
+                              captureBtn_, recordBtn_, pickerBtn_, hideBtn_ }) {
         if (!btn || btn->isHidden()) continue;
         const QRect b(btn->mapTo(self, QPoint(0, 0)), btn->size());
         r = r.isNull() ? b : r.united(b);
@@ -640,6 +691,9 @@ bool ShelfWindow::overInteractive() const
                         static_cast<QWidget *>(textsBtn_),
                         static_cast<QWidget *>(recordingsBtn_),
                         static_cast<QWidget *>(settingsBtn_),
+                        static_cast<QWidget *>(captureBtn_),
+                        static_cast<QWidget *>(recordBtn_),
+                        static_cast<QWidget *>(pickerBtn_),
                         static_cast<QWidget *>(hideBtn_) }) {
         if (w && w->isVisible()
             && QRect(w->mapTo(this, QPoint(0, 0)), w->size()).contains(local))
@@ -837,6 +891,9 @@ void ShelfWindow::refreshUiMode()
     if (textsBtn_) { textsBtn_->setIcon(glyphIcon(QStringLiteral("texts"))); textsBtn_->applyHoverStyle(); }
     if (recordingsBtn_) { recordingsBtn_->setIcon(glyphIcon(QStringLiteral("recordings"))); recordingsBtn_->applyHoverStyle(); }
     if (settingsBtn_) { settingsBtn_->setIcon(glyphIcon(QStringLiteral("gear"))); settingsBtn_->applyHoverStyle(); }
+    if (captureBtn_) { captureBtn_->setIcon(glyphIcon(QStringLiteral("screenshot"))); captureBtn_->applyHoverStyle(); }
+    if (recordBtn_) { recordBtn_->setIcon(glyphIcon(QStringLiteral("record"))); recordBtn_->applyHoverStyle(); }
+    if (pickerBtn_) { pickerBtn_->setIcon(glyphIcon(QStringLiteral("picker"))); pickerBtn_->applyHoverStyle(); }
     if (hideBtn_) { hideBtn_->setIcon(glyphIcon(QStringLiteral("hide"))); hideBtn_->applyHoverStyle(); }
     if (preview_) preview_->update();
     update();   // dock / 空状态 / 卡片自绘颜色由 paintEvent 按 UiMode 重绘
@@ -962,21 +1019,15 @@ void ShelfWindow::paintEvent(QPaintEvent *)
         titleFont.setBold(true);
         QFont descFont = font();
         descFont.setPixelSize(14);
-        QFont hintFont = font();
-        hintFont.setPixelSize(13);
 
         const QString desc = tr("截图或复制图片后，会自动挂到这里");
-        const QString keys = tr("%1 截图 · 单击图片即复制")
-            .arg(QKeySequence(store_->state.captureHotkey)
-                     .toString(QKeySequence::NativeText));
 
         // 文案长度随语言变化很大（英文明显更长）：按实际文字宽度决定卡片宽度，
         // 避免居中对齐时被裁掉两端；最宽 372，可用宽度不足时再收缩。
-        const int need = qMax(QFontMetrics(descFont).horizontalAdvance(desc),
-                              QFontMetrics(hintFont).horizontalAdvance(keys));
+        const int need = QFontMetrics(descFont).horizontalAdvance(desc);
         const qreal cw = qMin<qreal>(qMax<qreal>(372, need + 56),
                                      qMax<qreal>(220, area.width() - 40));
-        const QRectF hint(area.left() + (area.width() - cw) / 2.0, 50, cw, 92);
+        const QRectF hint(area.left() + (area.width() - cw) / 2.0, 58, cw, 76);
 
         for (int i = 6; i >= 1; --i) {
             QColor c(18, 26, 42);
@@ -992,17 +1043,12 @@ void ShelfWindow::paintEvent(QPaintEvent *)
 
         p.setFont(titleFont);
         p.setPen(UiMode::color("#2B3240", "#E8ECF4"));
-        p.drawText(QRectF(hint.left(), hint.top() + 17, hint.width(), 20),
+        p.drawText(QRectF(hint.left(), hint.top() + 15, hint.width(), 20),
                    Qt::AlignHCenter | Qt::AlignVCenter, tr("当前没有图片"));
 
         p.setFont(descFont);
         p.setPen(UiMode::color("#6E7886", "#9AA5B8"));
-        p.drawText(QRectF(hint.left(), hint.top() + 42, hint.width(), 18),
+        p.drawText(QRectF(hint.left(), hint.top() + 40, hint.width(), 18),
                    Qt::AlignHCenter | Qt::AlignVCenter, desc);
-
-        p.setFont(hintFont);
-        p.setPen(UiMode::color("#9AA4B2", "#7E8AA0"));
-        p.drawText(QRectF(hint.left(), hint.top() + 63, hint.width(), 18),
-                   Qt::AlignHCenter | Qt::AlignVCenter, keys);
     }
 }

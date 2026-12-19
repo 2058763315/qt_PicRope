@@ -43,6 +43,7 @@ struct SavedState {
     QString toggleHotkey          = QStringLiteral("Ctrl+Alt+T");  // 显示/收起挂绳的全局热键
     QString captureHotkey         = QStringLiteral("Ctrl+Alt+S");  // 区域截图的全局热键
     QString recordHotkey          = QStringLiteral("Ctrl+Alt+R");  // 录屏的全局热键
+    QString pickerHotkey          = QStringLiteral("Ctrl+Alt+1");  // 取色器的全局热键
     int     recordFps             = 30;       // 录屏帧率上限：15 / 24 / 30 / 60
     int     recordQuality         = 1;        // 录屏画质：0 标准 / 1 高清 / 2 超清
     bool    recordCursor          = true;     // 录屏时绘制鼠标指针
@@ -51,9 +52,10 @@ struct SavedState {
     QString recordMicDeviceId;                // 麦克风设备 ID（空 = 自动用系统默认）
     QString recordFolder;                     // 录像保存目录（空 = data/Recordings）
     int    ocrLanguage            = 0;        // 文字识别语言：0 自动（跟随系统）/ 1 中文 / 2 英文
-    QString translateProvider     = QStringLiteral("baidu");  // 翻译服务：baidu 百度 / other 其他（占位）
+    QString translateProvider     = QStringLiteral("baidu");  // 翻译服务：baidu 百度 / deepl DeepL
     QString translateAppId        = builtinTranslateAppId();  // 百度翻译开放平台 appid（默认内置）
     QString translateKey          = builtinTranslateKey();    // 百度翻译密钥（默认内置）
+    QString translateDeeplKey;                                // DeepL API Key（用户自行填写）
     bool   autoClean              = false;  // 自动清理：超出上限时移除最早的图片 / 文字
     int    imageLimit             = 200;    // 图片上限（挂绳 + 篮子合计）
     int    textLimit              = 500;    // 文字笔记上限
@@ -66,6 +68,9 @@ struct SavedState {
     bool   ropeShowTexts           = true;
     bool   ropeShowRecordings      = true;
     bool   ropeShowSettings        = true;
+    bool   ropeShowCapture         = false;
+    bool   ropeShowRecord          = false;
+    bool   ropeShowColorPicker     = false;
     QStringList images;                    // 挂绳的图片路径（最近 50）
     QStringList collection;                // 已收集的全部图片路径
     QStringList favoriteImages;            // 已收藏的图片路径

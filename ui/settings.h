@@ -60,6 +60,7 @@ signals:
     void toggleHotkeyChanged(const QString &seq);  // 显示/收起挂绳的全局热键
     void captureHotkeyChanged(const QString &seq); // 区域截图的全局热键
     void recordHotkeyChanged(const QString &seq);  // 录屏的全局热键
+    void pickerHotkeyChanged(const QString &seq);  // 取色器的全局热键
     void cleanupRequested();                       // 自动清理：用户确认立即按上限裁剪
     void clearImagesRequested();                   // 清空挂绳与图片篮子的全部图片
     void clearTextsRequested();                    // 清空全部文字笔记
@@ -119,11 +120,15 @@ private:
     QCheckBox *clipCheck_ = nullptr;     // 剪贴板收集 · 图片
     QCheckBox *textCheck_ = nullptr;     // 剪贴板收集 · 文字
     QCheckBox *hangCheck_ = nullptr;     // 新图片自动上绳
-    QButtonGroup *ropeMenuGroup_ = nullptr;    // 挂绳菜单一级：全部显示 / 部分显示 / 全部隐藏
+    QButtonGroup *ropeMenuGroup_ = nullptr;    // 挂绳菜单一级：默认显示 / 自定义 / 全部隐藏
     QCheckBox *ropeBasketCheck_ = nullptr;     // 细项：图片篮子
     QCheckBox *ropeTextsCheck_ = nullptr;      // 细项：文字笔记
     QCheckBox *ropeRecordingsCheck_ = nullptr; // 细项：录屏胶卷
     QCheckBox *ropeSettingsCheck_ = nullptr;   // 细项：设置
+    QCheckBox *ropeCaptureCheck_ = nullptr;    // 细项：截图快捷图标
+    QCheckBox *ropeRecordCheck_ = nullptr;     // 细项：录屏快捷图标
+    QCheckBox *ropeColorPickerCheck_ = nullptr; // 细项：取色器
+    bool ropeMenuCustomSelected_ = false;       // 一级当前为「自定义」
     void updateRopeMenuGroupState();           // 按细项同步一级分段选择
     QCheckBox *cleanCheck_ = nullptr;    // 自动清理
     QWidget *limitBox_ = nullptr;        // 上限设置容器（勾选自动清理后显示）
@@ -145,16 +150,22 @@ private:
     QKeySequenceEdit *recordHotkeyEdit_ = nullptr;  // 录屏热键
     QLineEdit *recordHotkeyLine_ = nullptr;         // 录屏热键编辑器内部的输入框
     QLabel *recordHotkeyHint_ = nullptr;            // 录屏热键独立的等待提示层
+    QKeySequenceEdit *pickerHotkeyEdit_ = nullptr;  // 取色器热键
+    QLineEdit *pickerHotkeyLine_ = nullptr;         // 取色器热键编辑器内部的输入框
+    QLabel *pickerHotkeyHint_ = nullptr;            // 取色器热键独立的提示层
     QLabel *recordPathLabel_ = nullptr;             // 录像保存目录（二级设置行）
     QString recordPathFull_;                        // 未省略的完整路径
     QWidget *micDeviceBox_ = nullptr;               // 麦克风设备列表（二级设置）
     QVBoxLayout *micDeviceLayout_ = nullptr;
     QButtonGroup *micDeviceGroup_ = nullptr;
     QButtonGroup *ocrLangGroup_ = nullptr;          // 文字识别语言
-    QButtonGroup *translateGroup_ = nullptr;        // 翻译服务：百度 / 其他
+    QButtonGroup *translateGroup_ = nullptr;        // 翻译服务：百度 / DeepL
+    QWidget *translateBaiduBox_ = nullptr;
+    QWidget *translateDeeplBox_ = nullptr;
     QLineEdit *translateAppIdEdit_ = nullptr;
     QLineEdit *translateKeyEdit_ = nullptr;
-    void updateTranslateFieldsEnabled();            // 「其他」时禁用 appid 与密钥
+    QLineEdit *translateDeeplKeyEdit_ = nullptr;
+    void updateTranslateFieldsEnabled();            // 按服务显示对应二级设置
     QPushButton *checkBtn_ = nullptr;
     QProgressBar *progress_ = nullptr;
     QLabel *percent_ = nullptr;

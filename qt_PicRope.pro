@@ -40,6 +40,8 @@ SOURCES += \
     ui/record.cpp \
     ui/texttools.cpp \
     ui/viewer.cpp \
+    ui/dialog.cpp \
+    ui/colorpicker.cpp \
     ui/tray.cpp
 
 HEADERS += \
@@ -67,6 +69,8 @@ HEADERS += \
     ui/record.h \
     ui/texttools.h \
     ui/viewer.h \
+    ui/dialog.h \
+    ui/colorpicker.h \
     ui/tray.h
 
 RESOURCES += resources.qrc

@@ -59,6 +59,12 @@ QString baiduErrorText(const QString &code)
     return Translator::tr("翻译失败（错误码 %1）。").arg(code);
 }
 
+QString deeplTargetCode(const QString &target)
+{
+    return target == QLatin1String("zh") ? QStringLiteral("ZH-HANS")
+                                         : QStringLiteral("EN-US");
+}
+
 } // namespace
 
 Translator::Translator(StateStore *store, QObject *parent)
@@ -70,6 +76,8 @@ Translator::Translator(StateStore *store, QObject *parent)
 bool Translator::isConfigured() const
 {
     if (!store_) return false;
+    if (store_->state.translateProvider == QLatin1String("deepl"))
+        return !store_->state.translateDeeplKey.trimmed().isEmpty();
     if (store_->state.translateProvider != QLatin1String("baidu")) return false;
     return !store_->state.translateAppId.trimmed().isEmpty()
         && !store_->state.translateKey.trimmed().isEmpty();
@@ -77,8 +85,8 @@ bool Translator::isConfigured() const
 
 QString Translator::missingConfigHint() const
 {
-    if (store_ && store_->state.translateProvider != QLatin1String("baidu"))
-        return tr("其他翻译服务暂未接入，请在「设置 → 文字工具」中选择百度翻译。");
+    if (store_ && store_->state.translateProvider == QLatin1String("deepl"))
+        return tr("尚未配置 DeepL API Key，请在「设置 → 文字工具」中填写。");
     return tr("尚未配置百度翻译的 appid 与密钥，请在「设置 → 文字工具」中填写。");
 }
 
@@ -98,6 +106,7 @@ void Translator::translate(const QString &text, const QString &targetLanguage)
     translated_.clear();
     target_ = (targetLanguage == QLatin1String("zh")) ? QStringLiteral("zh")
                                                      : QStringLiteral("en");
+    provider_ = store_->state.translateProvider;
     running_ = true;
     sendNext();
 }
@@ -110,7 +119,8 @@ void Translator::sendNext()
         return;
     }
     const QString chunk = pending_.takeFirst();
-    const bool ok = requestBaidu(chunk, target_);
+    const bool ok = provider_ == QLatin1String("deepl")
+        ? requestDeepl(chunk, target_) : requestBaidu(chunk, target_);
     if (!ok) {
         running_ = false;
         emit failed(tr("无法发起翻译请求。"));
@@ -125,6 +135,36 @@ void Translator::handleReply()
     reply_ = nullptr;
 
     const QByteArray body = reply->readAll();
+    const QJsonDocument doc = QJsonDocument::fromJson(body);
+
+    if (provider_ == QLatin1String("deepl")) {
+        const QJsonObject obj = doc.isObject() ? doc.object() : QJsonObject();
+        if (reply->error() != QNetworkReply::NoError || !doc.isObject()) {
+            const QString message = obj.value(QStringLiteral("message")).toString().trimmed();
+            running_ = false;
+            pending_.clear();
+            emit failed(message.isEmpty()
+                ? tr("DeepL 翻译失败：%1").arg(reply->errorString())
+                : tr("DeepL 翻译失败：%1").arg(message));
+            return;
+        }
+        const QJsonArray items = obj.value(QStringLiteral("translations")).toArray();
+        QString joined;
+        for (int i = 0; i < items.size(); ++i) {
+            if (i > 0) joined += QLatin1Char('\n');
+            joined += items.at(i).toObject().value(QStringLiteral("text")).toString();
+        }
+        if (joined.isEmpty()) {
+            running_ = false;
+            pending_.clear();
+            emit failed(tr("DeepL 翻译失败：返回内容为空。"));
+            return;
+        }
+        translated_.append(joined);
+        sendNext();
+        return;
+    }
+
     if (reply->error() != QNetworkReply::NoError) {
         running_ = false;
         pending_.clear();
@@ -132,7 +172,6 @@ void Translator::handleReply()
         return;
     }
 
-    const QJsonDocument doc = QJsonDocument::fromJson(body);
     if (!doc.isObject()) {
         running_ = false;
         pending_.clear();
@@ -191,6 +230,27 @@ bool Translator::requestBaidu(const QString &chunk, const QString &target)
     request.setHeader(QNetworkRequest::ContentTypeHeader,
                       QStringLiteral("application/x-www-form-urlencoded"));
     reply_ = network_->get(request);
+    connect(reply_, &QNetworkReply::finished, this, &Translator::handleReply);
+    return true;
+}
+
+bool Translator::requestDeepl(const QString &chunk, const QString &target)
+{
+    const QString key = store_->state.translateDeeplKey.trimmed();
+    const QUrl url(key.endsWith(QLatin1String(":fx"), Qt::CaseInsensitive)
+        ? QStringLiteral("https://api-free.deepl.com/v2/translate")
+        : QStringLiteral("https://api.deepl.com/v2/translate"));
+
+    QNetworkRequest request(url);
+    request.setRawHeader("Authorization",
+                         QByteArrayLiteral("DeepL-Auth-Key ") + key.toUtf8());
+    request.setHeader(QNetworkRequest::ContentTypeHeader,
+                      QStringLiteral("application/x-www-form-urlencoded"));
+
+    QUrlQuery form;
+    form.addQueryItem(QStringLiteral("text"), chunk);
+    form.addQueryItem(QStringLiteral("target_lang"), deeplTargetCode(target));
+    reply_ = network_->post(request, form.toString(QUrl::FullyEncoded).toUtf8());
     connect(reply_, &QNetworkReply::finished, this, &Translator::handleReply);
     return true;
 }

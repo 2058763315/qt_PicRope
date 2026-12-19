@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#f3f6fa">
 <link rel="icon" href="./app.ico" type="image/x-icon">
 <link rel="apple-touch-icon" href="./app.ico">
-<link rel="stylesheet" href="style.css?v=1.2.0-5">
+<link rel="stylesheet" href="style.css?v=1.2.0-7">
 </head>
 <body id="top">
 
@@ -125,6 +125,19 @@
           </svg>
           <div class="shot-cap"><b>图标素材</b><span>PNG</span></div>
         </div>
+
+        <div class="shot">
+          <svg class="shot-art" viewBox="0 0 168 96" preserveAspectRatio="none">
+            <defs><linearGradient id="g6" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#d7def7"/><stop offset="1" stop-color="#8e9fd2"/></linearGradient></defs>
+            <rect width="168" height="96" fill="url(#g6)"/>
+            <rect x="18" y="16" width="132" height="7" rx="3.5" fill="#fff" opacity=".82"/>
+            <rect x="18" y="31" width="110" height="7" rx="3.5" fill="#fff" opacity=".62"/>
+            <rect x="18" y="46" width="88" height="7" rx="3.5" fill="#fff" opacity=".45"/>
+            <circle cx="132" cy="72" r="14" fill="#fff" opacity=".64"/>
+          </svg>
+          <div class="shot-cap"><b>网页长图</b><span>已拼接</span></div>
+        </div>
       </div>
     </div>
   </div>
@@ -174,7 +187,7 @@
       <article class="card span-4 tone-sky reveal">
         <div class="feature-head"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 012-2h2"/><path d="M16 4h2a2 2 0 012 2v2"/><path d="M20 16v2a2 2 0 01-2 2h-2"/><path d="M8 20H6a2 2 0 01-2-2v-2"/><circle cx="12" cy="12" r="3.2"/></svg></div></div>
         <h3>截图与标注</h3>
-        <p>Ctrl + Alt + S 调出区域截图，支持多屏、选区拖动缩放与放大镜；内置矩形、椭圆、箭头、画笔、马赛克与文字标注，截完直接上绳或贴图置顶。画好的标注还能拖动调整位置。</p>
+        <p>Ctrl + Alt + S 调出区域截图，支持多屏、选区拖动缩放与放大镜；矩形、椭圆、箭头、画笔、文字与贴画均可移动、缩放、旋转，单击即可生成默认对象。马赛克提供矩形、圆形、连续涂抹与多种效果，截完直接上绳或贴图置顶。</p>
         <div class="card-visual capture-visual">
           <div class="capture-frame"><i></i><i></i><i></i><i></i><span class="capture-arrow">↗</span><span class="capture-label">T</span></div>
         </div>
@@ -183,7 +196,7 @@
       <article class="card span-4 tone-indigo reveal">
         <div class="feature-head"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="12" height="18" rx="2.4"/><path d="M12 7.4v9.2"/><path d="M9.8 9.6L12 7.4l2.2 2.2"/><path d="M9.8 14.4L12 16.6l2.2-2.2"/></svg></div></div>
         <h3>长截图</h3>
-        <p>确认选区后滚动窗口即可自动拼接，选区外有取景框、右侧实时预览；以已拼接长图为锚点，快速滚动也不会错位。</p>
+        <p>确认选区后滚动窗口即可自动拼接，选区外有取景框、右侧实时预览；以已拼接长图为锚点，快速滚动也不会错位。完成后进入长截图编辑画布，可继续裁剪与标注，并按原始分辨率导出。</p>
         <div class="card-visual scroll-visual"><span class="scroll-page"><i></i><i></i><i></i></span><span class="scroll-stitch"></span><span class="scroll-rail"><i></i></span></div>
       </article>
 
@@ -232,7 +245,7 @@
       <article class="card span-3 tone-mint reveal">
         <div class="feature-head"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.5l4 4M13 7l4 4-7.4 7.4-4.8.8.8-4.8z"/><path d="M15.5 4.5a2.8 2.8 0 014 4"/></svg></div></div>
         <h3>取色器</h3>
-        <p>从挂绳菜单一键打开全屏取色，屏幕保持原亮度，像素放大镜实时显示光标颜色；左键选中后在屏幕右下角弹出可拖动结果卡片，分别复制 HEX 与 RGB，Esc 或右键可取消取色。</p>
+        <p>从挂绳菜单一键打开全屏取色，屏幕保持原亮度，像素放大镜实时显示光标颜色；左键选中后在屏幕右下角弹出固定尺寸、可拖动的结果卡片，颜色会即时刷新，分别复制 HEX 与 RGB，Esc 或右键可取消取色。</p>
         <div class="card-visual picker-visual">
           <span class="picker-mag"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
           <span class="picker-read"><b>#42B5EF</b><i></i></span>
@@ -429,6 +442,9 @@
         <a class="link-btn log-more" href="https://github.com/2058763315/qt_PicRope/releases" target="_blank" rel="noreferrer">全部更新记录 →</a>
       </div>
       <ul>
+        <li>截图编辑增强：矩形、椭圆、箭头、画笔与文字统一支持四角缩放、顶部旋转和拖动移动，单击可生成默认对象；贴画提供 12 个内置图案及「我的贴画」导入 / 删除，自动放置且可自由变换</li>
+        <li>马赛克与长截图：马赛克独立菜单改为矩形 / 圆形 / 连续涂抹，以及小格 / 大格 / 模糊 / 波点 / 晶体 / 砖纹 / 全黑效果；长截图完成后进入编辑画布，可裁剪、标注并保留原始分辨率导出</li>
+        <li>取色器与交互修复：固定取色结果窗口尺寸并改善颜色即时刷新，文件选择改用系统原生对话框，修复贴画选中残留边框与缩放指针方向</li>
         <li>新增录屏胶卷：挂绳菜单在文字笔记与设置之间新增入口并带数量角标，托盘菜单同步新增；一行 6 个首帧缩略图，支持搜索、多选、双击播放、右键定位与删除，底部显示数量与占用空间；无记录时显示「还没有录制的视频记录哦」</li>
         <li>录屏胶卷支持收藏：右键收藏 / 取消收藏可多选批量，缩略图右上角显示黄色星标，标题栏一键只看已收藏；收藏记录持久化并随数据备份保留</li>
         <li>录屏控制条新增「取消」按钮：立即停止并删除本次录制产物，取消时不弹系统通知；同时不再弹出录制成功与失败的系统通知，录制失败仍保留错误提示</li>
@@ -437,7 +453,7 @@
         <li>挂绳图片与设置体验：鼠标悬停片刻显示不拦截操作的大图预览；自动上绳与悬停预览收进「挂绳悬挂图片」二级设置，父项关闭时只灰化禁用、不清空原值</li>
         <li>挂绳菜单与取色器：新增全屏桌面取色器并默认关闭；一级改为「默认显示 / 自定义 / 全部隐藏」，默认显示图片篮子、文字笔记、录屏胶卷和设置，其他组合自动归为自定义；菜单共 7 项并新增截图、录屏快捷图标，最多同时显示 4 项，打开第 5 项时会弹窗提醒</li>
         <li>快捷键增强：新增取色器全局快捷键（默认 Ctrl+Alt+1）；显示挂绳、区域截图、录屏、取色器四个可编辑快捷键均支持清空，清空后显示「无」并注销对应热键；开机自启移动到功能页第一项</li>
-        <li>统一主题化弹窗：信息、警告、确认、文本输入与文件选择全部改为自绘或主题化界面，跟随深浅模式和主题色变化；挂绳空状态只保留标题与说明，不再显示底部快捷键小字</li>
+        <li>统一主题化弹窗：信息、警告、确认与文本输入改为自绘主题化界面，跟随深浅模式和主题色变化；文件选择调用系统原生对话框；挂绳空状态只保留标题与说明，不再显示底部快捷键小字</li>
         <li>交互修复：快捷键清空按钮改为自绘内缩边框，修复悬停高亮框顶部显示不全；取色放大镜面板收紧到刚好完整显示 RGB 数值</li>
         <li>自动清理新增录屏胶卷上限（默认 100）；图片、文字笔记、录屏胶卷的收藏内容作为最后删除项，超出上限时优先从最旧的未收藏内容删起</li>
         <li>数据与设置优化：存储空间统计新增录屏文件；新增清除无关视频与清空录屏胶卷；数据页按钮统一 4 个汉字宽度，修复扫描按钮显示不全与挂绳收起按钮背景被裁切</li>
@@ -510,6 +526,6 @@
 </footer>
 
 <script src="site.js?v=1.2.0"></script>
-<script src="i18n.js?v=1.2.0-7"></script>
+<script src="i18n.js?v=1.2.0-8"></script>
 </body>
 </html>

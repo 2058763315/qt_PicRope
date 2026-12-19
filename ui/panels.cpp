@@ -9,8 +9,6 @@
 #include <QLineEdit>
 #include <QAction>
 #include <QMenu>
-#include <QInputDialog>
-#include <QMessageBox>
 #include <QFile>
 #include <QPlainTextEdit>
 #include <QLabel>
@@ -30,6 +28,7 @@
 #include <QFileInfo>
 #include <QDir>
 #include <QDateTime>
+#include "dialog.h"
 
 // 录屏胶卷缩略图：用 Media Foundation 解码视频首帧
 #define WIN32_LEAN_AND_MEAN
@@ -728,7 +727,7 @@ void BasketWindow::renameItem(QListWidgetItem *item)
     const QFileInfo info(path);
 
     bool ok = false;
-    const QString input = QInputDialog::getText(
+    const QString input = AppDialog::getText(
         this, tr("重命名"),
         tr("新的文件名（不含扩展名）："), QLineEdit::Normal,
         info.completeBaseName(), &ok);

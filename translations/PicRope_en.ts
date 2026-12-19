@@ -4,12 +4,12 @@
 <context>
     <name>AppController</name>
     <message>
-        <location filename="../app.cpp" line="91"/>
+        <location filename="../app.cpp" line="92"/>
         <source>发现新版本</source>
         <translation>New Version Available</translation>
     </message>
     <message>
-        <location filename="../app.cpp" line="92"/>
+        <location filename="../app.cpp" line="93"/>
         <source>检测到新版本 %1，是否下载并自动安装？</source>
         <translation>A new version %1 is available. Download and install automatically?</translation>
     </message>
@@ -22,68 +22,68 @@
         <translation type="vanished">No</translation>
     </message>
     <message>
-        <location filename="../app.cpp" line="97"/>
+        <location filename="../app.cpp" line="98"/>
         <source>下载完成后会自动启动安装程序，安装期间本软件将退出。</source>
         <translation>The installer will launch automatically after download. The app will exit during installation.</translation>
     </message>
     <message>
-        <location filename="../app.cpp" line="549"/>
-        <location filename="../app.cpp" line="564"/>
-        <location filename="../app.cpp" line="578"/>
+        <location filename="../app.cpp" line="592"/>
+        <location filename="../app.cpp" line="612"/>
+        <location filename="../app.cpp" line="631"/>
+        <location filename="../app.cpp" line="650"/>
         <source>快捷键</source>
         <translation>Shortcuts</translation>
     </message>
     <message>
-        <location filename="../app.cpp" line="550"/>
-        <location filename="../app.cpp" line="565"/>
-        <location filename="../app.cpp" line="579"/>
+        <location filename="../app.cpp" line="593"/>
+        <location filename="../app.cpp" line="613"/>
+        <location filename="../app.cpp" line="632"/>
+        <location filename="../app.cpp" line="651"/>
         <source>快捷键 %1 注册失败，可能已被其它程序占用。</source>
         <translation>Failed to register hotkey %1. It may already be in use by another program.</translation>
     </message>
     <message>
-        <location filename="../app.cpp" line="794"/>
+        <location filename="../app.cpp" line="866"/>
         <source>区域截图</source>
         <translation>Region Capture</translation>
     </message>
     <message>
-        <location filename="../app.cpp" line="794"/>
+        <location filename="../app.cpp" line="866"/>
         <source>截图保存失败，请检查数据目录是否可写。</source>
         <translation>Failed to save the screenshot. Check that the data directory is writable.</translation>
     </message>
     <message>
-        <location filename="../app.cpp" line="839"/>
-        <location filename="../app.cpp" line="863"/>
         <location filename="../app.cpp" line="911"/>
+        <location filename="../app.cpp" line="935"/>
+        <location filename="../app.cpp" line="982"/>
         <source>录屏</source>
         <translation>Record</translation>
     </message>
     <message>
-        <location filename="../app.cpp" line="840"/>
+        <location filename="../app.cpp" line="912"/>
         <source>无法创建录像目录：%1</source>
         <translation>Cannot create the recording folder: %1</translation>
     </message>
     <message>
-        <location filename="../app.cpp" line="847"/>
+        <location filename="../app.cpp" line="919"/>
         <source>录屏_%1.mp4</source>
         <translation>Record_%1.mp4</translation>
     </message>
     <message>
-        <location filename="../app.cpp" line="863"/>
+        <location filename="../app.cpp" line="935"/>
         <source>无法确定录制区域，请重试。</source>
         <translation>Could not determine the recording area. Please try again.</translation>
     </message>
     <message>
-        <location filename="../app.cpp" line="907"/>
         <source>录屏已取消</source>
-        <translation>Recording cancelled</translation>
+        <translation type="vanished">Recording cancelled</translation>
     </message>
     <message>
-        <location filename="../app.cpp" line="907"/>
         <source>本次录制已丢弃，没有保存文件</source>
-        <translation>This recording was discarded; no file was saved</translation>
+        <translation type="vanished">This recording was discarded; no file was saved</translation>
     </message>
     <message>
-        <location filename="../app.cpp" line="911"/>
+        <location filename="../app.cpp" line="982"/>
         <source>录制失败：%1</source>
         <translation>Recording failed: %1</translation>
     </message>
@@ -96,207 +96,264 @@
         <translation type="vanished">%1 · %2 s</translation>
     </message>
     <message>
-        <location filename="../app.cpp" line="404"/>
+        <location filename="../app.cpp" line="418"/>
         <source>保存图片副本</source>
         <translation>Save Image Copy</translation>
     </message>
     <message>
-        <location filename="../app.cpp" line="406"/>
+        <location filename="../app.cpp" line="420"/>
         <source>图片 (*.png *.jpg *.jpeg *.bmp);;所有文件 (*)</source>
         <translation>Images (*.png *.jpg *.jpeg *.bmp);;All files (*)</translation>
     </message>
 </context>
 <context>
+    <name>AppDialog</name>
+    <message>
+        <location filename="../ui/dialog.cpp" line="251"/>
+        <location filename="../ui/dialog.cpp" line="258"/>
+        <source>确定</source>
+        <translation>OK</translation>
+    </message>
+    <message>
+        <location filename="../ui/dialog.cpp" line="254"/>
+        <source>取消</source>
+        <translation>Cancel</translation>
+    </message>
+    <message>
+        <location filename="../ui/dialog.cpp" line="256"/>
+        <source>关闭</source>
+        <translation>Close</translation>
+    </message>
+</context>
+<context>
     <name>BasketWindow</name>
     <message>
-        <location filename="../ui/panels.cpp" line="412"/>
+        <location filename="../ui/panels.cpp" line="411"/>
         <source>图片篮子</source>
         <translation>Image Basket</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="418"/>
+        <location filename="../ui/panels.cpp" line="417"/>
         <source>搜索图片文件名…</source>
         <translation>Search image file names…</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="426"/>
+        <location filename="../ui/panels.cpp" line="425"/>
         <source>清空搜索</source>
         <translation>Clear search</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="441"/>
+        <location filename="../ui/panels.cpp" line="440"/>
         <source>待挂</source>
         <translation>To Hang</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="442"/>
+        <location filename="../ui/panels.cpp" line="441"/>
         <source>已挂</source>
         <translation>Hung</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="458"/>
+        <location filename="../ui/panels.cpp" line="457"/>
         <source>打开文件夹</source>
         <translation>Open Folder</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="461"/>
+        <location filename="../ui/panels.cpp" line="460"/>
         <source>在资源管理器中打开图片所在文件夹</source>
         <translation>Open the folder containing images in File Explorer</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="497"/>
-        <location filename="../ui/panels.cpp" line="653"/>
+        <location filename="../ui/panels.cpp" line="496"/>
+        <location filename="../ui/panels.cpp" line="652"/>
         <source>挂上绳子</source>
         <translation>Hang on Rope</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="502"/>
+        <location filename="../ui/panels.cpp" line="501"/>
         <source>删除所选</source>
         <translation>Delete Selected</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="601"/>
+        <location filename="../ui/panels.cpp" line="600"/>
         <source>待挂 %1</source>
         <translation>To Hang: %1</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="602"/>
+        <location filename="../ui/panels.cpp" line="601"/>
         <source>已挂 %1</source>
         <translation>Hung: %1</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="633"/>
+        <location filename="../ui/panels.cpp" line="632"/>
         <source>没有匹配的图片</source>
         <translation>No matching images</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="634"/>
+        <location filename="../ui/panels.cpp" line="633"/>
         <source>篮子里的图片都已挂上绳子</source>
         <translation>All images in the basket are on the rope</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="635"/>
+        <location filename="../ui/panels.cpp" line="634"/>
         <source>还没有已挂上绳子的图片</source>
         <translation>No images on the rope yet</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="654"/>
+        <location filename="../ui/panels.cpp" line="653"/>
         <source>取下绳子</source>
         <translation>Take off Rope</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="663"/>
+        <location filename="../ui/panels.cpp" line="662"/>
         <source>双击预览图片；鼠标拖动可框选，或 Ctrl / Shift 点击多选</source>
         <translation>Double-click to preview; drag to marquee-select, or Ctrl/Shift-click to multi-select</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="672"/>
+        <location filename="../ui/panels.cpp" line="671"/>
         <source>已选择 %1 张</source>
         <translation>%1 selected</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="674"/>
+        <location filename="../ui/panels.cpp" line="673"/>
         <source>共 0 张</source>
         <translation>0 images</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="676"/>
+        <location filename="../ui/panels.cpp" line="675"/>
         <source>共 %1 张</source>
         <translation>%1 images</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="700"/>
+        <location filename="../ui/panels.cpp" line="699"/>
         <source>复制</source>
         <translation>Copy</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="701"/>
+        <location filename="../ui/panels.cpp" line="700"/>
         <source>编辑</source>
         <translation>Edit</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="702"/>
+        <location filename="../ui/panels.cpp" line="701"/>
         <source>重命名…</source>
         <translation>Rename…</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="732"/>
-        <location filename="../ui/panels.cpp" line="744"/>
-        <location filename="../ui/panels.cpp" line="754"/>
-        <location filename="../ui/panels.cpp" line="759"/>
+        <location filename="../ui/panels.cpp" line="731"/>
+        <location filename="../ui/panels.cpp" line="743"/>
+        <location filename="../ui/panels.cpp" line="753"/>
+        <location filename="../ui/panels.cpp" line="758"/>
         <source>重命名</source>
         <translation>Rename</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="733"/>
+        <location filename="../ui/panels.cpp" line="732"/>
         <source>新的文件名（不含扩展名）：</source>
         <translation>New file name (without extension):</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="745"/>
+        <location filename="../ui/panels.cpp" line="744"/>
         <source>文件名不能包含 \ / : * ? &quot; &lt; &gt; | 等字符。</source>
         <translation>File name cannot contain \ / : * ? &quot; &lt; &gt; | etc.</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="755"/>
+        <location filename="../ui/panels.cpp" line="754"/>
         <source>同名文件已存在，请换一个名字。</source>
         <translation>A file with the same name already exists. Please choose another name.</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="760"/>
+        <location filename="../ui/panels.cpp" line="759"/>
         <source>重命名失败，文件可能正被其他程序占用。</source>
         <translation>Rename failed. The file may be in use by another program.</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="462"/>
-        <location filename="../ui/panels.cpp" line="558"/>
+        <location filename="../ui/panels.cpp" line="461"/>
+        <location filename="../ui/panels.cpp" line="557"/>
         <source>进入收藏</source>
         <translation>View Favorites</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="558"/>
+        <location filename="../ui/panels.cpp" line="557"/>
         <source>退出收藏</source>
         <translation>Exit Favorites</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="466"/>
+        <location filename="../ui/panels.cpp" line="465"/>
         <source>只显示已收藏的图片</source>
         <translation>Show favorite images only</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="620"/>
+        <location filename="../ui/panels.cpp" line="619"/>
         <source>已收藏</source>
         <translation>Favorited</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="629"/>
+        <location filename="../ui/panels.cpp" line="628"/>
         <source>没有匹配的收藏图片</source>
         <translation>No matching favorite images</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="630"/>
+        <location filename="../ui/panels.cpp" line="629"/>
         <source>还没有收藏的图片</source>
         <translation>No favorite images yet</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="631"/>
+        <location filename="../ui/panels.cpp" line="630"/>
         <source>没有待挂的收藏图片</source>
         <translation>No favorite images to hang</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="632"/>
+        <location filename="../ui/panels.cpp" line="631"/>
         <source>没有已挂的收藏图片</source>
         <translation>No favorite images on the rope</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="710"/>
+        <location filename="../ui/panels.cpp" line="709"/>
         <source>收藏</source>
         <translation>Add to Favorites</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="710"/>
+        <location filename="../ui/panels.cpp" line="709"/>
         <source>取消收藏</source>
         <translation>Remove from Favorites</translation>
+    </message>
+</context>
+<context>
+    <name>ColorPickerOverlay</name>
+    <message>
+        <location filename="../ui/colorpicker.cpp" line="203"/>
+        <source>单击复制颜色 · Esc / 右键取消</source>
+        <translation>Click to copy color · Esc / Right-click to cancel</translation>
+    </message>
+</context>
+<context>
+    <name>ColorPickerResult</name>
+    <message>
+        <location filename="../ui/colorpicker.cpp" line="309"/>
+        <source>取色结果</source>
+        <translation>Picked color</translation>
+    </message>
+    <message>
+        <location filename="../ui/colorpicker.cpp" line="318"/>
+        <source>关闭</source>
+        <translation>Close</translation>
+    </message>
+    <message>
+        <location filename="../ui/colorpicker.cpp" line="351"/>
+        <location filename="../ui/colorpicker.cpp" line="414"/>
+        <source>复制 HEX</source>
+        <translation>Copy HEX</translation>
+    </message>
+    <message>
+        <location filename="../ui/colorpicker.cpp" line="352"/>
+        <location filename="../ui/colorpicker.cpp" line="414"/>
+        <source>复制 RGB</source>
+        <translation>Copy RGB</translation>
+    </message>
+    <message>
+        <location filename="../ui/colorpicker.cpp" line="415"/>
+        <source>已复制</source>
+        <translation>Copied</translation>
     </message>
 </context>
 <context>
@@ -397,7 +454,7 @@
 <context>
     <name>PanelWindow</name>
     <message>
-        <location filename="../ui/panels.cpp" line="282"/>
+        <location filename="../ui/panels.cpp" line="281"/>
         <source>关闭</source>
         <translation>Close</translation>
     </message>
@@ -421,49 +478,265 @@
         <translation>Failed to start PicRope. See data/error.log.</translation>
     </message>
     <message>
-        <location filename="../ui/screenshot.cpp" line="86"/>
+        <location filename="../ui/screenshot.cpp" line="85"/>
         <source>截图_%1.png</source>
         <translation>Screenshot_%1.png</translation>
     </message>
     <message>
-        <location filename="../ui/screenshot.cpp" line="560"/>
+        <location filename="../ui/screenshot.cpp" line="559"/>
         <source>截图贴图</source>
         <translation>Pinned Screenshot</translation>
     </message>
     <message>
-        <location filename="../ui/screenshot.cpp" line="634"/>
+        <location filename="../ui/screenshot.cpp" line="633"/>
         <source>复制图片</source>
         <translation>Copy Image</translation>
     </message>
     <message>
-        <location filename="../ui/screenshot.cpp" line="635"/>
+        <location filename="../ui/screenshot.cpp" line="634"/>
         <source>另存为 PNG…</source>
         <translation>Save as PNG…</translation>
     </message>
     <message>
-        <location filename="../ui/screenshot.cpp" line="637"/>
+        <location filename="../ui/screenshot.cpp" line="636"/>
         <source>关闭贴图</source>
         <translation>Close Pinned Image</translation>
     </message>
     <message>
-        <location filename="../ui/screenshot.cpp" line="642"/>
+        <location filename="../ui/screenshot.cpp" line="641"/>
         <source>保存贴图</source>
         <translation>Save Pinned Image</translation>
     </message>
     <message>
-        <location filename="../ui/screenshot.cpp" line="643"/>
+        <location filename="../ui/screenshot.cpp" line="642"/>
         <source>PNG 图像 (*.png)</source>
         <translation>PNG Images (*.png)</translation>
     </message>
     <message>
-        <location filename="../ui/screenshot.cpp" line="647"/>
+        <location filename="../ui/screenshot.cpp" line="646"/>
         <source>保存失败</source>
         <translation>Save Failed</translation>
     </message>
     <message>
-        <location filename="../ui/screenshot.cpp" line="647"/>
+        <location filename="../ui/screenshot.cpp" line="646"/>
         <source>无法写入所选文件。</source>
         <translation>Unable to write the selected file.</translation>
+    </message>
+    <message>
+        <source>贴图</source>
+        <translation>Sticker</translation>
+    </message>
+    <message>
+        <source>选中后在截图选区内单击放置</source>
+        <translation>Click inside the capture region to place it</translation>
+    </message>
+    <message>
+        <source>系统自带贴图</source>
+        <translation>Built-in stickers</translation>
+    </message>
+    <message>
+        <source>笑脸</source>
+        <translation>Smile</translation>
+    </message>
+    <message>
+        <source>爱心</source>
+        <translation>Heart</translation>
+    </message>
+    <message>
+        <source>星星</source>
+        <translation>Star</translation>
+    </message>
+    <message>
+        <source>点赞</source>
+        <translation>Thumbs up</translation>
+    </message>
+    <message>
+        <source>完成</source>
+        <translation>Done</translation>
+    </message>
+    <message>
+        <source>问号</source>
+        <translation>Question</translation>
+    </message>
+    <message>
+        <source>感叹号</source>
+        <translation>Exclamation</translation>
+    </message>
+    <message>
+        <source>箭头</source>
+        <translation>Arrow</translation>
+    </message>
+    <message>
+        <source>惊讶</source>
+        <translation>Surprised</translation>
+    </message>
+    <message>
+        <source>小花</source>
+        <translation>Flower</translation>
+    </message>
+    <message>
+        <source>自定义贴图</source>
+        <translation>Custom stickers</translation>
+    </message>
+    <message>
+        <source>支持 PNG、JPG、BMP、WebP，最多保留 10 张</source>
+        <translation>Supports PNG, JPG, BMP and WebP; keeps up to 10 images</translation>
+    </message>
+    <message>
+        <source>选择本地图片…</source>
+        <translation>Choose Local Image…</translation>
+    </message>
+    <message>
+        <source>选择自定义贴图</source>
+        <translation>Choose Custom Sticker</translation>
+    </message>
+    <message>
+        <source>图片文件 (*.png *.jpg *.jpeg *.bmp *.webp)</source>
+        <translation>Image Files (*.png *.jpg *.jpeg *.bmp *.webp)</translation>
+    </message>
+    <message>
+        <source>无法读取贴图</source>
+        <translation>Cannot Read Sticker</translation>
+    </message>
+    <message>
+        <source>所选文件不是可读取的图片，请换一张图片重试。</source>
+        <translation>The selected file is not a readable image. Try another image.</translation>
+    </message>
+    <message>
+        <source>选择贴画</source>
+        <translation>Choose a Sticker</translation>
+    </message>
+    <message>
+        <source>内置贴画</source>
+        <translation>Built-in Stickers</translation>
+    </message>
+    <message>
+        <source>我的贴画</source>
+        <translation>My Stickers</translation>
+    </message>
+    <message>
+        <source>导入图片…</source>
+        <translation>Import Image…</translation>
+    </message>
+    <message>
+        <source>还没有自定义贴画，点击右上角导入图片</source>
+        <translation>No custom stickers yet. Import an image from the top right.</translation>
+    </message>
+    <message>
+        <source>支持多选，保留透明背景</source>
+        <translation>Multi-select supported; transparency is preserved</translation>
+    </message>
+    <message>
+        <source>单选，保留透明背景</source>
+        <translation>Single-select; transparency is preserved</translation>
+    </message>
+    <message>
+        <source>删除贴图</source>
+        <translation>Delete Sticker</translation>
+    </message>
+    <message>
+        <source>要从「我的贴画」中删除这张图片吗？原文件不会被删除。</source>
+        <translation>Remove this image from My Stickers? The original file will not be deleted.</translation>
+    </message>
+    <message>
+        <source>＋ 导入 PNG</source>
+        <translation>＋ Import PNG</translation>
+    </message>
+    <message>
+        <source>导入贴图</source>
+        <translation>Import Sticker</translation>
+    </message>
+    <message>
+        <source>还没有我的贴画，点击右上角导入 PNG</source>
+        <translation>No stickers here yet. Import a PNG from the top right.</translation>
+    </message>
+    <message>
+        <source>还没有我的贴画，点击右上角导入贴图</source>
+        <translation>No stickers here yet. Import a sticker from the top right.</translation>
+    </message>
+    <message>
+        <source>双击贴画，或选中后点击使用</source>
+        <translation>Double-click a sticker, or select it and click Use</translation>
+    </message>
+    <message>
+        <source>上一页</source>
+        <translation>Previous</translation>
+    </message>
+    <message>
+        <source>下一页</source>
+        <translation>Next</translation>
+    </message>
+    <message>
+        <source>使用贴画</source>
+        <translation>Use Sticker</translation>
+    </message>
+    <message>
+        <source>心动</source>
+        <translation>Heartbeat</translation>
+    </message>
+    <message>
+        <source>小星星</source>
+        <translation>Little Star</translation>
+    </message>
+    <message>
+        <source>棉花糖</source>
+        <translation>Marshmallow</translation>
+    </message>
+    <message>
+        <source>墨镜酷仔</source>
+        <translation>Cool Shades</translation>
+    </message>
+    <message>
+        <source>闪电</source>
+        <translation>Lightning</translation>
+    </message>
+    <message>
+        <source>神秘特工</source>
+        <translation>Secret Agent</translation>
+    </message>
+    <message>
+        <source>橘子猫</source>
+        <translation>Orange Cat</translation>
+    </message>
+    <message>
+        <source>糯米兔</source>
+        <translation>Mochi Bunny</translation>
+    </message>
+    <message>
+        <source>小棕熊</source>
+        <translation>Little Bear</translation>
+    </message>
+    <message>
+        <source>小柴犬</source>
+        <translation>Shiba</translation>
+    </message>
+    <message>
+        <source>团子熊猫</source>
+        <translation>Dumpling Panda</translation>
+    </message>
+    <message>
+        <source>青蛙王子</source>
+        <translation>Frog Prince</translation>
+    </message>
+    <message>
+        <source>内置贴画 %1</source>
+        <translation>Built-in Sticker %1</translation>
+    </message>
+    <message>
+        <source>%1 / %2</source>
+        <translation>%1 / %2</translation>
+    </message>
+    <message>
+        <source>未选择贴画</source>
+        <translation>No Sticker Selected</translation>
+    </message>
+    <message>
+        <source>内置贴画 · %1 × %2 px</source>
+        <translation>Built-in sticker · %1 × %2 px</translation>
+    </message>
+    <message>
+        <source>我的贴画 · %1 × %2 px</source>
+        <translation>My sticker · %1 × %2 px</translation>
     </message>
 </context>
 <context>
@@ -555,12 +828,12 @@
         <translation type="vanished">Recording box</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="1289"/>
+        <location filename="../ui/panels.cpp" line="1288"/>
         <source>搜索录屏文件名…</source>
         <translation>Search recording file name…</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="1297"/>
+        <location filename="../ui/panels.cpp" line="1296"/>
         <source>清空搜索</source>
         <translation>Clear search</translation>
     </message>
@@ -569,17 +842,17 @@
         <translation type="vanished">Double-click to play; right-click to locate or delete</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="1336"/>
+        <location filename="../ui/panels.cpp" line="1335"/>
         <source>双击播放视频；鼠标拖动可框选，右键可定位或删除</source>
         <translation>Double-click to play; drag to box-select, right-click to locate or delete</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="1341"/>
+        <location filename="../ui/panels.cpp" line="1340"/>
         <source>删除所选</source>
         <translation>Delete Selected</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="1345"/>
+        <location filename="../ui/panels.cpp" line="1344"/>
         <source>打开文件夹</source>
         <translation>Open Folder</translation>
     </message>
@@ -590,33 +863,33 @@
 %2 · %3</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="1284"/>
+        <location filename="../ui/panels.cpp" line="1283"/>
         <source>录屏胶卷</source>
         <translation>Recording roll</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="1308"/>
-        <location filename="../ui/panels.cpp" line="1456"/>
+        <location filename="../ui/panels.cpp" line="1307"/>
+        <location filename="../ui/panels.cpp" line="1455"/>
         <source>进入收藏</source>
         <translation>View Favorites</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="1312"/>
+        <location filename="../ui/panels.cpp" line="1311"/>
         <source>只显示已收藏的录屏</source>
         <translation>Show only favorite recordings</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="1412"/>
+        <location filename="../ui/panels.cpp" line="1411"/>
         <source>已收藏</source>
         <translation>Favorited</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="1420"/>
+        <location filename="../ui/panels.cpp" line="1419"/>
         <source>还没有收藏的录屏</source>
         <translation>No favorite recordings yet</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="1421"/>
+        <location filename="../ui/panels.cpp" line="1420"/>
         <source>没有匹配的收藏录屏</source>
         <translation>No matching favorite recordings</translation>
     </message>
@@ -625,57 +898,57 @@
         <translation type="vanished">No recordings yet — press Ctrl+Alt+R to start</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="1423"/>
+        <location filename="../ui/panels.cpp" line="1422"/>
         <source>还没有录制的视频记录哦</source>
         <translation>No recorded videos yet</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="1424"/>
+        <location filename="../ui/panels.cpp" line="1423"/>
         <source>没有匹配的录屏</source>
         <translation>No matching recordings</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="1456"/>
+        <location filename="../ui/panels.cpp" line="1455"/>
         <source>退出收藏</source>
         <translation>Exit Favorites</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="1469"/>
+        <location filename="../ui/panels.cpp" line="1468"/>
         <source>已选择 %1 个</source>
         <translation>%1 selected</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="1471"/>
+        <location filename="../ui/panels.cpp" line="1470"/>
         <source>共 0 个录屏</source>
         <translation>0 recordings</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="1477"/>
+        <location filename="../ui/panels.cpp" line="1476"/>
         <source>共 %1 个录屏 · %2</source>
         <translation>%1 recordings · %2</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="1508"/>
+        <location filename="../ui/panels.cpp" line="1507"/>
         <source>取消收藏</source>
         <translation>Remove from Favorites</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="1508"/>
+        <location filename="../ui/panels.cpp" line="1507"/>
         <source>收藏</source>
         <translation>Add to Favorites</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="1509"/>
+        <location filename="../ui/panels.cpp" line="1508"/>
         <source>播放</source>
         <translation>Play</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="1510"/>
+        <location filename="../ui/panels.cpp" line="1509"/>
         <source>在文件夹中显示</source>
         <translation>Show in Folder</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="1512"/>
+        <location filename="../ui/panels.cpp" line="1511"/>
         <source>删除（移入回收站）</source>
         <translation>Delete (Move to Recycle Bin)</translation>
     </message>
@@ -683,286 +956,346 @@
 <context>
     <name>ScreenshotOverlay</name>
     <message>
-        <location filename="../ui/screenshot.cpp" line="670"/>
+        <location filename="../ui/screenshot.cpp" line="669"/>
         <source>区域截图</source>
         <translation>Region Capture</translation>
     </message>
     <message>
-        <location filename="../ui/screenshot.cpp" line="757"/>
+        <location filename="../ui/screenshot.cpp" line="756"/>
         <source>选择 / 移动选区 (V)</source>
         <translation>Select / Move Region (V)</translation>
     </message>
     <message>
-        <location filename="../ui/screenshot.cpp" line="758"/>
+        <location filename="../ui/screenshot.cpp" line="757"/>
         <source>矩形标注 (R)</source>
         <translation>Rectangle (R)</translation>
     </message>
     <message>
-        <location filename="../ui/screenshot.cpp" line="759"/>
+        <location filename="../ui/screenshot.cpp" line="758"/>
         <source>椭圆标注 (E)</source>
         <translation>Ellipse (E)</translation>
     </message>
     <message>
-        <location filename="../ui/screenshot.cpp" line="760"/>
+        <location filename="../ui/screenshot.cpp" line="759"/>
         <source>箭头标注 (A)</source>
         <translation>Arrow (A)</translation>
     </message>
     <message>
-        <location filename="../ui/screenshot.cpp" line="761"/>
+        <location filename="../ui/screenshot.cpp" line="760"/>
         <source>自由画笔 (F)</source>
         <translation>Freehand Pen (F)</translation>
     </message>
     <message>
-        <location filename="../ui/screenshot.cpp" line="762"/>
+        <location filename="../ui/screenshot.cpp" line="761"/>
         <source>马赛克 (M)</source>
         <translation>Mosaic (M)</translation>
     </message>
     <message>
-        <location filename="../ui/screenshot.cpp" line="763"/>
+        <location filename="../ui/screenshot.cpp" line="762"/>
         <source>点击输入文字 (T)</source>
         <translation>Click to Add Text (T)</translation>
     </message>
     <message>
-        <location filename="../ui/screenshot.cpp" line="767"/>
+        <location filename="../ui/screenshot.cpp" line="766"/>
         <source>长截图：滚动窗口自动拼接</source>
         <translation>Long screenshot: scroll the window to stitch automatically</translation>
     </message>
     <message>
-        <location filename="../ui/screenshot.cpp" line="769"/>
+        <location filename="../ui/screenshot.cpp" line="768"/>
         <source>文字识别：识别选区内文字</source>
         <translation>Text recognition: recognize text in the selection</translation>
     </message>
     <message>
-        <location filename="../ui/screenshot.cpp" line="771"/>
+        <location filename="../ui/screenshot.cpp" line="770"/>
         <source>翻译：识别并翻译选区文字</source>
         <translation>Translate: recognize and translate the selected text</translation>
     </message>
     <message>
-        <location filename="../ui/screenshot.cpp" line="775"/>
+        <location filename="../ui/screenshot.cpp" line="774"/>
         <source>撤销 (Ctrl+Z)</source>
         <translation>Undo (Ctrl+Z)</translation>
     </message>
     <message>
-        <location filename="../ui/screenshot.cpp" line="777"/>
+        <location filename="../ui/screenshot.cpp" line="776"/>
         <source>恢复 (Ctrl+Y / Ctrl+Shift+Z)</source>
         <translation>Redo (Ctrl+Y / Ctrl+Shift+Z)</translation>
     </message>
     <message>
-        <location filename="../ui/screenshot.cpp" line="781"/>
+        <location filename="../ui/screenshot.cpp" line="780"/>
         <source>另存为 PNG (Ctrl+S)</source>
         <translation>Save as PNG (Ctrl+S)</translation>
     </message>
     <message>
-        <location filename="../ui/screenshot.cpp" line="783"/>
+        <location filename="../ui/screenshot.cpp" line="782"/>
         <source>贴图置顶</source>
         <translation>Pin to Screen</translation>
     </message>
     <message>
-        <location filename="../ui/screenshot.cpp" line="785"/>
+        <location filename="../ui/screenshot.cpp" line="784"/>
         <source>取消截图 (Esc)</source>
         <translation>Cancel Capture (Esc)</translation>
     </message>
     <message>
-        <location filename="../ui/screenshot.cpp" line="787"/>
+        <location filename="../ui/screenshot.cpp" line="786"/>
         <source>完成截图 (Enter / 双击选区)</source>
         <translation>Finish (Enter / Double-click Region)</translation>
     </message>
     <message>
-        <location filename="../ui/screenshot.cpp" line="810"/>
+        <location filename="../ui/screenshot.cpp" line="809"/>
         <source>红色</source>
         <translation>Red</translation>
     </message>
     <message>
-        <location filename="../ui/screenshot.cpp" line="810"/>
+        <location filename="../ui/screenshot.cpp" line="809"/>
         <source>橙色</source>
         <translation>Orange</translation>
     </message>
     <message>
-        <location filename="../ui/screenshot.cpp" line="810"/>
+        <location filename="../ui/screenshot.cpp" line="809"/>
         <source>黄色</source>
         <translation>Yellow</translation>
     </message>
     <message>
-        <location filename="../ui/screenshot.cpp" line="810"/>
+        <location filename="../ui/screenshot.cpp" line="809"/>
         <source>绿色</source>
         <translation>Green</translation>
     </message>
     <message>
-        <location filename="../ui/screenshot.cpp" line="811"/>
+        <location filename="../ui/screenshot.cpp" line="810"/>
         <source>蓝色</source>
         <translation>Blue</translation>
     </message>
     <message>
-        <location filename="../ui/screenshot.cpp" line="811"/>
+        <location filename="../ui/screenshot.cpp" line="810"/>
         <source>紫色</source>
         <translation>Purple</translation>
     </message>
     <message>
-        <location filename="../ui/screenshot.cpp" line="811"/>
+        <location filename="../ui/screenshot.cpp" line="810"/>
         <source>白色</source>
         <translation>White</translation>
     </message>
     <message>
-        <location filename="../ui/screenshot.cpp" line="811"/>
+        <location filename="../ui/screenshot.cpp" line="810"/>
         <source>黑色</source>
         <translation>Black</translation>
     </message>
     <message>
-        <location filename="../ui/screenshot.cpp" line="816"/>
+        <location filename="../ui/screenshot.cpp" line="815"/>
         <source>标注颜色：%1</source>
         <translation>Annotation color: %1</translation>
     </message>
     <message>
-        <location filename="../ui/screenshot.cpp" line="830"/>
+        <location filename="../ui/screenshot.cpp" line="829"/>
         <source>细</source>
         <translation>Thin</translation>
     </message>
     <message>
-        <location filename="../ui/screenshot.cpp" line="830"/>
+        <location filename="../ui/screenshot.cpp" line="829"/>
         <source>中</source>
         <translation>Medium</translation>
     </message>
     <message>
-        <location filename="../ui/screenshot.cpp" line="830"/>
+        <location filename="../ui/screenshot.cpp" line="829"/>
         <source>粗</source>
         <translation>Thick</translation>
     </message>
     <message>
-        <location filename="../ui/screenshot.cpp" line="833"/>
+        <location filename="../ui/screenshot.cpp" line="832"/>
         <source>线宽：%1</source>
         <translation>Stroke width: %1</translation>
     </message>
     <message>
-        <location filename="../ui/screenshot.cpp" line="1322"/>
+        <location filename="../ui/screenshot.cpp" line="1321"/>
         <source>输入文字，Enter 提交</source>
         <translation>Enter text, press Enter to apply</translation>
     </message>
     <message>
-        <location filename="../ui/screenshot.cpp" line="1635"/>
+        <location filename="../ui/screenshot.cpp" line="1634"/>
         <source>%1 × %2    点击确认 · 拖动自定义选区</source>
         <translation>%1 × %2    Click to confirm · Drag to customize</translation>
     </message>
     <message>
-        <location filename="../ui/screenshot.cpp" line="1639"/>
+        <location filename="../ui/screenshot.cpp" line="1638"/>
         <source>%1 × %2    Shift 正方形</source>
         <translation>%1 × %2    Shift: Square</translation>
     </message>
     <message>
-        <location filename="../ui/screenshot.cpp" line="1642"/>
+        <location filename="../ui/screenshot.cpp" line="1641"/>
         <source>%1 × %2    双击 / Enter 完成</source>
         <translation>%1 × %2    Double-click / Enter to Finish</translation>
     </message>
     <message>
-        <location filename="../ui/screenshot.cpp" line="1657"/>
+        <location filename="../ui/screenshot.cpp" line="1656"/>
         <source>移动鼠标识别窗口 · 拖拽创建选区 · Shift 正方形 · Esc 取消</source>
         <translation>Hover to detect window · Drag to select · Shift: Square · Esc: Cancel</translation>
     </message>
     <message>
-        <location filename="../ui/screenshot.cpp" line="2104"/>
+        <location filename="../ui/screenshot.cpp" line="2103"/>
         <source>保存截图</source>
         <translation>Save Screenshot</translation>
     </message>
     <message>
-        <location filename="../ui/screenshot.cpp" line="2105"/>
+        <location filename="../ui/screenshot.cpp" line="2104"/>
         <source>PNG 图像 (*.png)</source>
         <translation>PNG Images (*.png)</translation>
     </message>
     <message>
-        <location filename="../ui/screenshot.cpp" line="2109"/>
+        <location filename="../ui/screenshot.cpp" line="2108"/>
         <source>保存失败</source>
         <translation>Save Failed</translation>
     </message>
     <message>
-        <location filename="../ui/screenshot.cpp" line="2109"/>
+        <location filename="../ui/screenshot.cpp" line="2108"/>
         <source>无法写入所选文件。</source>
         <translation>Unable to write the selected file.</translation>
     </message>
     <message>
-        <location filename="../ui/screenshot.cpp" line="2386"/>
+        <location filename="../ui/screenshot.cpp" line="2385"/>
         <source>滚动截图中：请用滚轮上下滚动窗口</source>
         <translation>Scroll capture: scroll the window with the wheel</translation>
     </message>
     <message>
-        <location filename="../ui/screenshot.cpp" line="2389"/>
+        <location filename="../ui/screenshot.cpp" line="2388"/>
         <source>完成</source>
         <translation>Done</translation>
     </message>
     <message>
-        <location filename="../ui/screenshot.cpp" line="2391"/>
+        <location filename="../ui/screenshot.cpp" line="2390"/>
         <source>取消</source>
         <translation>Cancel</translation>
     </message>
     <message>
-        <location filename="../ui/screenshot.cpp" line="2557"/>
+        <location filename="../ui/screenshot.cpp" line="2556"/>
         <source>已拼接 %1 像素，滚动到底后点「完成」</source>
         <translation>Stitched %1 px; scroll to the end and click Done</translation>
+    </message>
+    <message>
+        <source>长截图编辑 · 拖动选区边缘可裁剪，完成后双击选区或按 Enter</source>
+        <translation>Long screenshot editor · Drag selection edges to crop, then double-click the selection or press Enter</translation>
+    </message>
+    <message>
+        <source>矩形</source>
+        <translation>Rectangle</translation>
+    </message>
+    <message>
+        <source>圆形</source>
+        <translation>Circle</translation>
+    </message>
+    <message>
+        <source>涂抹</source>
+        <translation>Smudge</translation>
+    </message>
+    <message>
+        <source>马赛克范围：%1</source>
+        <translation>Mosaic area: %1</translation>
+    </message>
+    <message>
+        <source>小格</source>
+        <translation>Fine Grid</translation>
+    </message>
+    <message>
+        <source>大格</source>
+        <translation>Coarse Grid</translation>
+    </message>
+    <message>
+        <source>模糊</source>
+        <translation>Blur</translation>
+    </message>
+    <message>
+        <source>波点</source>
+        <translation>Dots</translation>
+    </message>
+    <message>
+        <source>晶体</source>
+        <translation>Crystal</translation>
+    </message>
+    <message>
+        <source>砖纹</source>
+        <translation>Bricks</translation>
+    </message>
+    <message>
+        <source>全黑</source>
+        <translation>Solid Black</translation>
+    </message>
+    <message>
+        <source>马赛克效果：%1</source>
+        <translation>Mosaic effect: %1</translation>
+    </message>
+    <message>
+        <source>贴图</source>
+        <translation>Sticker</translation>
+    </message>
+    <message>
+        <source>选择系统自带贴图或本地自定义图片</source>
+        <translation>Choose a built-in sticker or a local custom image</translation>
     </message>
 </context>
 <context>
     <name>SettingsDialog</name>
     <message>
-        <location filename="../ui/settings.cpp" line="531"/>
-        <location filename="../ui/settings.cpp" line="1019"/>
+        <location filename="../ui/settings.cpp" line="586"/>
+        <location filename="../ui/settings.cpp" line="1085"/>
         <source>设置</source>
         <translation>Settings</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="628"/>
-        <location filename="../ui/settings.cpp" line="632"/>
+        <location filename="../ui/settings.cpp" line="683"/>
+        <location filename="../ui/settings.cpp" line="687"/>
         <source>当前已是最新版</source>
         <translation>You&apos;re up to date</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="638"/>
-        <location filename="../ui/settings.cpp" line="3052"/>
-        <location filename="../ui/settings.cpp" line="3123"/>
-        <location filename="../ui/settings.cpp" line="3135"/>
+        <location filename="../ui/settings.cpp" line="693"/>
+        <location filename="../ui/settings.cpp" line="3190"/>
+        <location filename="../ui/settings.cpp" line="3261"/>
+        <location filename="../ui/settings.cpp" line="3273"/>
         <source>检查更新</source>
         <translation>Check for Updates</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="645"/>
+        <location filename="../ui/settings.cpp" line="700"/>
         <source>发现新版本</source>
         <translation>New Version Available</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="646"/>
+        <location filename="../ui/settings.cpp" line="701"/>
         <source>发现新版本 %1，但该版本没有可自动安装的安装包，请前往发布页下载。</source>
         <translation>Version %1 is available, but there&apos;s no auto-installable package. Please download from the release page.</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="656"/>
+        <location filename="../ui/settings.cpp" line="711"/>
         <source>%1%</source>
         <translation>%1%</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="798"/>
-        <location filename="../ui/settings.cpp" line="837"/>
+        <location filename="../ui/settings.cpp" line="865"/>
+        <location filename="../ui/settings.cpp" line="904"/>
         <source>功能</source>
         <translation>Features</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="857"/>
+        <location filename="../ui/settings.cpp" line="941"/>
         <source>仅影响挂图</source>
         <translation>Hung images only</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="876"/>
+        <location filename="../ui/settings.cpp" line="960"/>
         <source>关闭后新图片先收进图片篮子，需要时再挂上绳子</source>
         <translation>When off, new images stay in the Image basket until you hang them</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="906"/>
+        <location filename="../ui/settings.cpp" line="972"/>
         <source>鼠标指向图片时预览</source>
         <translation>Preview images on hover</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="908"/>
+        <location filename="../ui/settings.cpp" line="974"/>
         <source>鼠标在挂绳图片上停留片刻后显示大图预览</source>
         <translation>Pause the pointer over a rope image to show a larger preview</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="927"/>
+        <location filename="../ui/settings.cpp" line="1005"/>
         <source>鼠标移到屏幕顶部自动弹出挂绳</source>
         <translation>Auto-show rope at screen top</translation>
     </message>
@@ -975,8 +1308,8 @@
         <translation type="vanished">No</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1223"/>
-        <location filename="../ui/settings.cpp" line="1618"/>
+        <location filename="../ui/settings.cpp" line="1289"/>
+        <location filename="../ui/settings.cpp" line="1685"/>
         <source>自动清理</source>
         <translation>Auto cleanup</translation>
     </message>
@@ -985,7 +1318,7 @@
         <translation type="vanished">Image limit (rope + basket combined)</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1261"/>
+        <location filename="../ui/settings.cpp" line="1327"/>
         <source>文字笔记上限</source>
         <translation>Text note limit</translation>
     </message>
@@ -998,24 +1331,23 @@
         <translation type="vanished">%1 text notes are stored, exceeding the new limit of %2. Clean up now?</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="798"/>
-        <location filename="../ui/settings.cpp" line="1916"/>
-        <location filename="../ui/settings.cpp" line="2004"/>
+        <location filename="../ui/settings.cpp" line="865"/>
+        <location filename="../ui/settings.cpp" line="2021"/>
+        <location filename="../ui/settings.cpp" line="2123"/>
         <source>快捷键</source>
         <translation>Shortcuts</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1744"/>
+        <location filename="../ui/settings.cpp" line="1830"/>
         <source>请按下快捷键…</source>
         <translation>Press a shortcut…</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1848"/>
         <source>程序已默认内置翻译接口，请谨慎替换 appid 与密钥，替换后无法恢复默认（除非重装软件）。</source>
-        <translation>A translation API is built in by default; replace the appid and secret key with care — once replaced, the default cannot be restored without reinstalling.</translation>
+        <translation type="vanished">A translation API is built in by default; replace the appid and secret key with care — once replaced, the default cannot be restored without reinstalling.</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2021"/>
+        <location filename="../ui/settings.cpp" line="2157"/>
         <source>显示 / 收起挂绳</source>
         <translation>Show / hide rope</translation>
     </message>
@@ -1024,95 +1356,115 @@
         <translation type="vanished">Click the key box for &quot;Show / Hide Shelf&quot; and press a new combination to change it. Items with a lock icon on the right are built into the system or viewer and cannot be modified here.</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2005"/>
+        <location filename="../ui/settings.cpp" line="2124"/>
         <source>全局热键需要包含 Ctrl、Alt、Shift 或 Win 修饰键。</source>
         <translation>The global hotkey must include Ctrl, Alt, Shift or Win.</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="958"/>
+        <location filename="../ui/settings.cpp" line="1036"/>
         <source>剪贴板收集 · 图片</source>
         <translation>Clipboard Capture · Images</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="963"/>
+        <location filename="../ui/settings.cpp" line="1041"/>
         <source>剪贴板收集 · 文字</source>
         <translation>Clipboard Capture · Text</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="874"/>
+        <location filename="../ui/settings.cpp" line="958"/>
         <source>新图片自动上绳</source>
         <translation>Auto-hang new images</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="973"/>
+        <location filename="../ui/settings.cpp" line="1051"/>
+        <location filename="../ui/settings.cpp" line="1106"/>
         <source>挂绳菜单</source>
         <translation>Rope menu</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="990"/>
         <source>全部显示</source>
-        <translation>Show all</translation>
+        <translation type="vanished">Show all</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="990"/>
         <source>部分显示</source>
-        <translation>Show some</translation>
+        <translation type="vanished">Show some</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="990"/>
+        <location filename="../ui/settings.cpp" line="1057"/>
         <source>全部隐藏</source>
         <translation>Hide all</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1016"/>
-        <location filename="../ui/settings.cpp" line="2490"/>
+        <location filename="../ui/settings.cpp" line="1057"/>
+        <source>默认显示</source>
+        <translation>Default</translation>
+    </message>
+    <message>
+        <location filename="../ui/settings.cpp" line="1082"/>
+        <location filename="../ui/settings.cpp" line="2627"/>
         <source>图片篮子</source>
         <translation>Image Basket</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1018"/>
-        <location filename="../ui/settings.cpp" line="2490"/>
+        <location filename="../ui/settings.cpp" line="1084"/>
+        <location filename="../ui/settings.cpp" line="2627"/>
         <source>录屏胶卷</source>
         <translation>Recording roll</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1128"/>
+        <location filename="../ui/settings.cpp" line="1086"/>
+        <source>截图</source>
+        <translation>Screenshot</translation>
+    </message>
+    <message>
+        <location filename="../ui/settings.cpp" line="1088"/>
+        <location filename="../ui/settings.cpp" line="2160"/>
+        <source>取色器</source>
+        <translation>Color picker</translation>
+    </message>
+    <message>
+        <location filename="../ui/settings.cpp" line="1107"/>
+        <source>挂绳菜单最多只能显示 4 项，请先关闭一个已显示的项目。</source>
+        <translation>The rope menu can show at most 4 items. Turn off an enabled item first.</translation>
+    </message>
+    <message>
+        <location filename="../ui/settings.cpp" line="1194"/>
         <source>搜索清空后</source>
         <translation>After clearing search</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1130"/>
+        <location filename="../ui/settings.cpp" line="1196"/>
         <source>同时应用于图片篮子和文字笔记</source>
         <translation>Applies to both Image Basket and Text Notes</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1134"/>
+        <location filename="../ui/settings.cpp" line="1200"/>
         <source>回到顶部</source>
         <translation>Return to top</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1134"/>
+        <location filename="../ui/settings.cpp" line="1200"/>
         <source>保持选中</source>
         <translation>Keep selection</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1090"/>
+        <location filename="../ui/settings.cpp" line="919"/>
         <source>开机时自动启动图绳</source>
         <translation>Start PicRope at login</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1147"/>
-        <location filename="../ui/settings.cpp" line="1162"/>
+        <location filename="../ui/settings.cpp" line="1213"/>
+        <location filename="../ui/settings.cpp" line="1228"/>
         <source>界面语言</source>
         <translation>Interface Language</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1154"/>
+        <location filename="../ui/settings.cpp" line="1220"/>
         <source>简体中文</source>
         <translation>简体中文</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1163"/>
+        <location filename="../ui/settings.cpp" line="1229"/>
         <source>界面语言将在重启后生效，是否立即重启图绳？</source>
         <translation>The interface language will take effect after restart. Restart PicRope now?</translation>
     </message>
@@ -1125,7 +1477,7 @@
         <translation type="vanished">Click and press a new key combination (must include Ctrl / Alt / Shift / Win)</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2022"/>
+        <location filename="../ui/settings.cpp" line="2158"/>
         <source>区域截图</source>
         <translation>Screenshot</translation>
     </message>
@@ -1134,47 +1486,46 @@
         <translation type="vanished">System default screenshot shortcut. Cannot be changed here; modify it in Windows Settings.</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2038"/>
+        <location filename="../ui/settings.cpp" line="2175"/>
         <source>图片查看器 · 切换图片</source>
         <translation>Image Viewer · Previous/Next</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2039"/>
-        <location filename="../ui/settings.cpp" line="2041"/>
-        <location filename="../ui/settings.cpp" line="2043"/>
+        <location filename="../ui/settings.cpp" line="2176"/>
+        <location filename="../ui/settings.cpp" line="2178"/>
+        <location filename="../ui/settings.cpp" line="2180"/>
         <source>图片查看器内置快捷键，无法在此修改。</source>
         <translation>Built-in shortcut of the image viewer; cannot be modified here.</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2040"/>
+        <location filename="../ui/settings.cpp" line="2177"/>
         <source>图片查看器 · 缩放复位</source>
         <translation>Image Viewer · Reset Zoom</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2042"/>
+        <location filename="../ui/settings.cpp" line="2179"/>
         <source>图片查看器 · 关闭</source>
         <translation>Image Viewer · Close</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="798"/>
-        <location filename="../ui/settings.cpp" line="2170"/>
+        <location filename="../ui/settings.cpp" line="865"/>
+        <location filename="../ui/settings.cpp" line="2307"/>
         <source>外观</source>
         <translation>Appearance</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="799"/>
-        <location filename="../ui/settings.cpp" line="1797"/>
-        <location filename="../ui/settings.cpp" line="2939"/>
+        <location filename="../ui/settings.cpp" line="866"/>
+        <location filename="../ui/settings.cpp" line="3076"/>
         <source>其他</source>
         <translation>Other</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1611"/>
+        <location filename="../ui/settings.cpp" line="1678"/>
         <source>当前已存储 %1 张图片，超过新的上限 %2。是否确定修改？</source>
         <translation>%1 images are already stored, exceeding the new limit of %2. Apply this change?</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1614"/>
+        <location filename="../ui/settings.cpp" line="1681"/>
         <source>当前已存储 %1 条文字，超过新的上限 %2。是否确定修改？</source>
         <translation>%1 text notes are already stored, exceeding the new limit of %2. Apply this change?</translation>
     </message>
@@ -1187,32 +1538,32 @@
         <translation type="vanished">Current color</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2234"/>
+        <location filename="../ui/settings.cpp" line="2371"/>
         <source>色相</source>
         <translation>Hue</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2234"/>
+        <location filename="../ui/settings.cpp" line="2371"/>
         <source>饱和度</source>
         <translation>Saturation</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2234"/>
+        <location filename="../ui/settings.cpp" line="2371"/>
         <source>亮度</source>
         <translation>Brightness</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2178"/>
+        <location filename="../ui/settings.cpp" line="2315"/>
         <source>主题</source>
         <translation>Theme</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2183"/>
+        <location filename="../ui/settings.cpp" line="2320"/>
         <source>浅色</source>
         <translation>Light</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2183"/>
+        <location filename="../ui/settings.cpp" line="2320"/>
         <source>深色</source>
         <translation>Dark</translation>
     </message>
@@ -1221,48 +1572,48 @@
         <translation type="vanished">The interface theme takes effect after restart. Restart PicRope now?</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2330"/>
+        <location filename="../ui/settings.cpp" line="2467"/>
         <source>卡片尺寸</source>
         <translation>Card Size</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2331"/>
+        <location filename="../ui/settings.cpp" line="2468"/>
         <source>小</source>
         <translation>Small</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2331"/>
+        <location filename="../ui/settings.cpp" line="2468"/>
         <source>中</source>
         <translation>Medium</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2331"/>
+        <location filename="../ui/settings.cpp" line="2468"/>
         <source>大</source>
         <translation>Large</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2333"/>
+        <location filename="../ui/settings.cpp" line="2470"/>
         <source>挂绳不透明度</source>
         <translation>Rope Opacity</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1205"/>
+        <location filename="../ui/settings.cpp" line="1271"/>
         <source>收起延迟</source>
         <translation>Auto-hide Delay</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1186"/>
+        <location filename="../ui/settings.cpp" line="1252"/>
         <source>显示延迟</source>
         <translation>Show delay</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1191"/>
-        <location filename="../ui/settings.cpp" line="1210"/>
+        <location filename="../ui/settings.cpp" line="1257"/>
+        <location filename="../ui/settings.cpp" line="1276"/>
         <source>立即</source>
         <translation>0s</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1212"/>
+        <location filename="../ui/settings.cpp" line="1278"/>
         <source>从不</source>
         <translation>Never</translation>
     </message>
@@ -1283,13 +1634,13 @@
         <translation type="vanished">1500 ms</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="799"/>
-        <location filename="../ui/settings.cpp" line="2452"/>
+        <location filename="../ui/settings.cpp" line="866"/>
+        <location filename="../ui/settings.cpp" line="2589"/>
         <source>数据</source>
         <translation>Data</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1260"/>
+        <location filename="../ui/settings.cpp" line="1326"/>
         <source>图片篮子上限</source>
         <translation>Image limit</translation>
     </message>
@@ -1302,7 +1653,7 @@
         <translation type="vanished">Import Data Backup…</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2566"/>
+        <location filename="../ui/settings.cpp" line="2703"/>
         <source>打开数据目录</source>
         <translation>Open Data Folder</translation>
     </message>
@@ -1311,19 +1662,19 @@
         <translation type="vanished">Reset to Defaults…</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2520"/>
-        <location filename="../ui/settings.cpp" line="2783"/>
+        <location filename="../ui/settings.cpp" line="2657"/>
+        <location filename="../ui/settings.cpp" line="2920"/>
         <source>导出数据备份</source>
         <translation>Export Data Backup</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2681"/>
+        <location filename="../ui/settings.cpp" line="2818"/>
         <source>将清空挂绳和图片篮子中的全部图片。软件数据目录内的图片会移入回收站，外部原图不会删除。是否继续？</source>
         <translation>This will clear all images from the rope and Image Basket. Images in the app data directory will be moved to the Recycle Bin; external source images will not be deleted. Continue?</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2783"/>
-        <location filename="../ui/settings.cpp" line="2861"/>
+        <location filename="../ui/settings.cpp" line="2920"/>
+        <location filename="../ui/settings.cpp" line="2998"/>
         <source>Zip 压缩包 (*.zip)</source>
         <translation>Zip Archive (*.zip)</translation>
     </message>
@@ -1338,10 +1689,10 @@
         <translation type="vanished">Backup failed: %1</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2553"/>
-        <location filename="../ui/settings.cpp" line="2861"/>
-        <location filename="../ui/settings.cpp" line="2864"/>
-        <location filename="../ui/settings.cpp" line="2913"/>
+        <location filename="../ui/settings.cpp" line="2690"/>
+        <location filename="../ui/settings.cpp" line="2998"/>
+        <location filename="../ui/settings.cpp" line="3001"/>
+        <location filename="../ui/settings.cpp" line="3050"/>
         <source>导入数据备份</source>
         <translation>Import Data Backup</translation>
     </message>
@@ -1354,22 +1705,22 @@
         <translation type="vanished">Open…</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2798"/>
+        <location filename="../ui/settings.cpp" line="2935"/>
         <source>导出中…</source>
         <translation>Exporting…</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2836"/>
+        <location filename="../ui/settings.cpp" line="2973"/>
         <source>导出完成</source>
         <translation>Export complete</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2836"/>
+        <location filename="../ui/settings.cpp" line="2973"/>
         <source>导出失败</source>
         <translation>Export failed</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2865"/>
+        <location filename="../ui/settings.cpp" line="3002"/>
         <source>导入将用备份中的内容覆盖当前设置与数据（图片、文字笔记等），建议先导出一份当前备份。是否继续？</source>
         <translation>Importing will overwrite current settings and data (images, text notes, etc.) with the backup. It is recommended to export a backup first. Continue?</translation>
     </message>
@@ -1378,40 +1729,40 @@
         <translation type="vanished">Import failed: %1</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2914"/>
+        <location filename="../ui/settings.cpp" line="3051"/>
         <source>数据已导入，需要重启图绳才能完全生效，是否立即重启？</source>
         <translation>Data imported. PicRope must restart for the changes to take full effect. Restart now?</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2947"/>
-        <location filename="../ui/settings.cpp" line="2959"/>
-        <location filename="../ui/settings.cpp" line="2975"/>
+        <location filename="../ui/settings.cpp" line="3084"/>
+        <location filename="../ui/settings.cpp" line="3096"/>
+        <location filename="../ui/settings.cpp" line="3112"/>
         <source>恢复默认设置</source>
         <translation>Reset to Defaults</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2951"/>
+        <location filename="../ui/settings.cpp" line="3088"/>
         <source>恢复默认</source>
         <translation>Reset</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2960"/>
+        <location filename="../ui/settings.cpp" line="3097"/>
         <source>所有设置项将恢复为默认值（图片、文字笔记与收集的文件都会保留），是否继续？</source>
         <translation>All settings will be restored to their defaults (images, text notes, and collected files are kept). Continue?</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2976"/>
+        <location filename="../ui/settings.cpp" line="3113"/>
         <source>已恢复默认设置，重启后完全生效，是否立即重启图绳？</source>
         <translation>Settings have been reset to defaults and take full effect after a restart. Restart PicRope now?</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="799"/>
-        <location filename="../ui/settings.cpp" line="2987"/>
+        <location filename="../ui/settings.cpp" line="866"/>
+        <location filename="../ui/settings.cpp" line="3124"/>
         <source>关于</source>
         <translation>About</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="853"/>
+        <location filename="../ui/settings.cpp" line="937"/>
         <source>挂绳悬挂图片</source>
         <translation>Hang images on the rope</translation>
     </message>
@@ -1420,54 +1771,74 @@
         <translation type="vanished">Only disables hanging images on the rope; image collection and the right-side menu are unaffected.</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1153"/>
-        <location filename="../ui/settings.cpp" line="2183"/>
+        <location filename="../ui/settings.cpp" line="1219"/>
+        <location filename="../ui/settings.cpp" line="2320"/>
         <source>跟随系统</source>
         <translation>System</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1262"/>
+        <location filename="../ui/settings.cpp" line="1328"/>
         <source>录屏胶卷上限</source>
         <translation>Recording roll limit</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1400"/>
+        <location filename="../ui/settings.cpp" line="1467"/>
         <source>选择要录制的麦克风；与系统声音混合后写入同一条音轨</source>
         <translation>Choose the microphone to record; it is mixed with system audio into one track</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1403"/>
+        <location filename="../ui/settings.cpp" line="1470"/>
         <source>检测设备</source>
         <translation>Detect devices</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1432"/>
+        <location filename="../ui/settings.cpp" line="1499"/>
         <source>更改</source>
         <translation>Change</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1508"/>
+        <location filename="../ui/settings.cpp" line="1575"/>
         <source>没有检测到麦克风</source>
         <translation>No microphone detected</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1549"/>
+        <location filename="../ui/settings.cpp" line="1616"/>
         <source>%1（默认）</source>
         <translation>%1 (default)</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1616"/>
+        <location filename="../ui/settings.cpp" line="1683"/>
         <source>当前已存储 %1 个录屏，超过新的上限 %2。是否确定修改？</source>
         <translation>Currently %1 recordings are stored, which exceeds the new limit of %2. Change anyway?</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1836"/>
+        <location filename="../ui/settings.cpp" line="1830"/>
+        <source>无</source>
+        <translation>None</translation>
+    </message>
+    <message>
+        <location filename="../ui/settings.cpp" line="1919"/>
         <source>百度翻译的密钥</source>
         <translation>Baidu Translate secret key</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1842"/>
-        <location filename="../ui/settings.cpp" line="1890"/>
+        <location filename="../ui/settings.cpp" line="1927"/>
+        <source>API Key</source>
+        <translation>API Key</translation>
+    </message>
+    <message>
+        <location filename="../ui/settings.cpp" line="1928"/>
+        <source>DeepL API Key</source>
+        <translation>DeepL API Key</translation>
+    </message>
+    <message>
+        <location filename="../ui/settings.cpp" line="1930"/>
+        <source>在 DeepL API 账户中获取；Free 密钥以 :fx 结尾，Pro 密钥可直接使用</source>
+        <translation>Find it in your DeepL API account; Free keys end with :fx, while Pro keys can be used directly</translation>
+    </message>
+    <message>
+        <location filename="../ui/settings.cpp" line="1937"/>
+        <location filename="../ui/settings.cpp" line="1996"/>
         <source>测试翻译</source>
         <translation>Test translation</translation>
     </message>
@@ -1476,33 +1847,38 @@
         <translation type="vanished">Get an appid and secret key from fanyi-api.baidu.com; the key is stored only in the local data/state.json.</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1887"/>
+        <location filename="../ui/settings.cpp" line="1993"/>
         <source>测试中…</source>
         <translation>Testing…</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1894"/>
-        <location filename="../ui/settings.cpp" line="1899"/>
+        <location filename="../ui/settings.cpp" line="2000"/>
+        <location filename="../ui/settings.cpp" line="2005"/>
         <source>翻译测试</source>
         <translation>Translation test</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1894"/>
+        <location filename="../ui/settings.cpp" line="2000"/>
         <source>连接正常，翻译可用。</source>
         <translation>Connection works, translation is available.</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2026"/>
+        <location filename="../ui/settings.cpp" line="2091"/>
+        <source>清空快捷键</source>
+        <translation>Clear shortcut</translation>
+    </message>
+    <message>
+        <location filename="../ui/settings.cpp" line="2163"/>
         <source>截图工具内置快捷键，无法在此修改。</source>
         <translation>Built-in screenshot shortcut; cannot be changed here.</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2027"/>
+        <location filename="../ui/settings.cpp" line="2164"/>
         <source>截图 · 工具切换</source>
         <translation>Screenshot · Tool switch</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2029"/>
+        <location filename="../ui/settings.cpp" line="2166"/>
         <source>截图工具内置快捷键：选择 / 矩形 / 椭圆 / 箭头 / 画笔 / 马赛克 / 文字，无法在此修改。</source>
         <translation>Built-in screenshot shortcuts: Select / Rectangle / Ellipse / Arrow / Pen / Mosaic / Text; cannot be changed here.</translation>
     </message>
@@ -1511,94 +1887,95 @@
         <translation type="vanished">Screenshot · Undo / Redo</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2032"/>
+        <location filename="../ui/settings.cpp" line="2169"/>
         <source>截图 · 另存为</source>
         <translation>Screenshot · Save as</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2033"/>
+        <location filename="../ui/settings.cpp" line="2170"/>
         <source>截图 · 完成</source>
         <translation>Screenshot · Finish</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2034"/>
+        <location filename="../ui/settings.cpp" line="2171"/>
         <source>截图 · 取消</source>
         <translation>Screenshot · Cancel</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2035"/>
+        <location filename="../ui/settings.cpp" line="2172"/>
         <source>截图 · 正方形选区</source>
         <translation>Screenshot · Square selection</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2200"/>
+        <location filename="../ui/settings.cpp" line="2337"/>
         <source>主题色</source>
         <translation>Color</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2202"/>
+        <location filename="../ui/settings.cpp" line="2339"/>
         <source>应用于按钮、选中项、左侧导航与托盘开启状态</source>
         <translation>Applies to buttons, selections, the section list and tray toggle states</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2218"/>
-        <location filename="../ui/settings.cpp" line="2274"/>
+        <location filename="../ui/settings.cpp" line="1057"/>
+        <location filename="../ui/settings.cpp" line="2355"/>
+        <location filename="../ui/settings.cpp" line="2411"/>
         <source>自定义</source>
         <translation>Custom</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2274"/>
+        <location filename="../ui/settings.cpp" line="2411"/>
         <source>收起</source>
         <translation>Collapse</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1108"/>
+        <location filename="../ui/settings.cpp" line="1174"/>
         <source>文字渲染</source>
         <translation>Text rendering</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1110"/>
+        <location filename="../ui/settings.cpp" line="1176"/>
         <source>文字发虚时选「清晰」，笔画对齐像素；「平滑」保留原始笔画，立即生效</source>
         <translation>Choose Sharp for crisper, pixel-aligned strokes; Smooth keeps the original glyph shapes. Applies immediately</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1776"/>
+        <location filename="../ui/settings.cpp" line="1854"/>
         <source>自动</source>
         <translation>Auto</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1114"/>
+        <location filename="../ui/settings.cpp" line="1180"/>
         <source>清晰</source>
         <translation>Sharp</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="798"/>
-        <location filename="../ui/settings.cpp" line="1763"/>
+        <location filename="../ui/settings.cpp" line="865"/>
+        <location filename="../ui/settings.cpp" line="1841"/>
         <source>文字工具</source>
         <translation>Text tools</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1114"/>
+        <location filename="../ui/settings.cpp" line="1180"/>
         <source>平滑</source>
         <translation>Smooth</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1770"/>
+        <location filename="../ui/settings.cpp" line="1848"/>
         <source>识别语言</source>
         <translation>Recognition language</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1772"/>
+        <location filename="../ui/settings.cpp" line="1850"/>
         <source>截图里的文字以中文为主时选「中文」，纯英文时选「英文」</source>
         <translation>Choose Chinese when the captured text is mainly Chinese, or English for English-only text</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1776"/>
+        <location filename="../ui/settings.cpp" line="1854"/>
         <source>中文</source>
         <translation>Chinese</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1776"/>
+        <location filename="../ui/settings.cpp" line="1854"/>
         <source>英文</source>
         <translation>English</translation>
     </message>
@@ -1607,27 +1984,27 @@
         <translation type="vanished">Translation</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1791"/>
+        <location filename="../ui/settings.cpp" line="1869"/>
         <source>翻译服务</source>
         <translation>Translation service</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1796"/>
+        <location filename="../ui/settings.cpp" line="1874"/>
         <source>百度翻译</source>
         <translation>Baidu Translate</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1833"/>
+        <location filename="../ui/settings.cpp" line="1916"/>
         <source>appid</source>
         <translation>App ID</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1834"/>
+        <location filename="../ui/settings.cpp" line="1917"/>
         <source>百度翻译开放平台的 APP ID</source>
         <translation>APP ID from the Baidu Translate open platform</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1835"/>
+        <location filename="../ui/settings.cpp" line="1918"/>
         <source>密钥</source>
         <translation>Secret key</translation>
     </message>
@@ -1640,69 +2017,69 @@
         <translation type="vanished">Baidu Translate needs an appid and secret key from fanyi-api.baidu.com; DeepL only needs its auth key. Keys are stored only in the local data/state.json.</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2358"/>
-        <location filename="../ui/settings.cpp" line="2361"/>
+        <location filename="../ui/settings.cpp" line="2495"/>
+        <location filename="../ui/settings.cpp" line="2498"/>
         <source>扫描中…</source>
         <translation>Scanning…</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2394"/>
-        <location filename="../ui/settings.cpp" line="2480"/>
+        <location filename="../ui/settings.cpp" line="2531"/>
+        <location filename="../ui/settings.cpp" line="2617"/>
         <source>重新扫描</source>
         <translation>Rescan</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2400"/>
+        <location filename="../ui/settings.cpp" line="2537"/>
         <source>扫描失败</source>
         <translation>Scan failed</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2413"/>
+        <location filename="../ui/settings.cpp" line="2550"/>
         <source>总计 %1</source>
         <translation>Total %1</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2428"/>
+        <location filename="../ui/settings.cpp" line="2565"/>
         <source>%1 张 · %2</source>
         <translation>%1 images · %2</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2432"/>
+        <location filename="../ui/settings.cpp" line="2569"/>
         <source>（上限 %1 张）</source>
         <translation> (limit %1)</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2435"/>
+        <location filename="../ui/settings.cpp" line="2572"/>
         <source>%1 条</source>
         <translation>%1 notes</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2437"/>
+        <location filename="../ui/settings.cpp" line="2574"/>
         <source>（上限 %1 条）</source>
         <translation> (limit %1)</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2440"/>
+        <location filename="../ui/settings.cpp" line="2577"/>
         <source>%1 个 · %2</source>
         <translation>%1 videos · %2</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2442"/>
+        <location filename="../ui/settings.cpp" line="2579"/>
         <source>（上限 %1 个）</source>
         <translation> (limit %1)</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2468"/>
+        <location filename="../ui/settings.cpp" line="2605"/>
         <source>存储空间</source>
         <translation>Storage usage</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2472"/>
+        <location filename="../ui/settings.cpp" line="2609"/>
         <source>未扫描</source>
         <translation>Not scanned</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2475"/>
+        <location filename="../ui/settings.cpp" line="2612"/>
         <source>扫描</source>
         <translation>Scan</translation>
     </message>
@@ -1711,43 +2088,49 @@
         <translation type="vanished">Images</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1017"/>
-        <location filename="../ui/settings.cpp" line="2490"/>
+        <location filename="../ui/settings.cpp" line="1083"/>
+        <location filename="../ui/settings.cpp" line="2627"/>
         <source>文字笔记</source>
         <translation>Text Notes</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2490"/>
+        <location filename="../ui/settings.cpp" line="1943"/>
+        <source>程序内置的是百度翻译接口，默认账号仅用于「百度翻译」；切换到 DeepL 需填写自己的 API Key。替换百度翻译的 appid 与密钥后无法恢复默认（除非重装软件）。</source>
+        <translation>PicRope bundles the Baidu Translate API. Its built-in account is only used for Baidu Translate; switching to DeepL requires your own API Key. Replaced Baidu appid and secret key values cannot be restored without reinstalling.</translation>
+    </message>
+    <message>
+        <location filename="../ui/settings.cpp" line="2627"/>
         <source>配置与其它</source>
         <translation>Config and other</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2490"/>
+        <location filename="../ui/settings.cpp" line="2627"/>
         <source>总计</source>
         <translation>Total</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2546"/>
-        <location filename="../ui/settings.cpp" line="2828"/>
+        <location filename="../ui/settings.cpp" line="2683"/>
+        <location filename="../ui/settings.cpp" line="2965"/>
         <source>导出</source>
         <translation>Export</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2559"/>
-        <location filename="../ui/settings.cpp" line="2897"/>
+        <location filename="../ui/settings.cpp" line="2696"/>
+        <location filename="../ui/settings.cpp" line="3034"/>
         <source>导入</source>
         <translation>Import</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1450"/>
-        <location filename="../ui/settings.cpp" line="2568"/>
+        <location filename="../ui/settings.cpp" line="1517"/>
+        <location filename="../ui/settings.cpp" line="2705"/>
         <source>打开</source>
         <translation>Open</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="798"/>
-        <location filename="../ui/settings.cpp" line="1301"/>
-        <location filename="../ui/settings.cpp" line="2023"/>
+        <location filename="../ui/settings.cpp" line="865"/>
+        <location filename="../ui/settings.cpp" line="1087"/>
+        <location filename="../ui/settings.cpp" line="1367"/>
+        <location filename="../ui/settings.cpp" line="2159"/>
         <source>录屏</source>
         <translation>Record</translation>
     </message>
@@ -1768,57 +2151,57 @@
         <translation type="vanished">Rope menu · Settings</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1319"/>
+        <location filename="../ui/settings.cpp" line="1386"/>
         <source>帧率</source>
         <translation>Frame rate</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1321"/>
+        <location filename="../ui/settings.cpp" line="1388"/>
         <source>只录制画面变化的帧；帧率越低占用越小，卡顿时优先降低帧率</source>
         <translation>Only changed frames are encoded; a lower frame rate uses less CPU. Lower it first if recording stutters.</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1341"/>
+        <location filename="../ui/settings.cpp" line="1408"/>
         <source>画质</source>
         <translation>Quality</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1343"/>
+        <location filename="../ui/settings.cpp" line="1410"/>
         <source>画质越高码率越大，文件也越大；录制代码演示选「高清」即可</source>
         <translation>Higher quality means a higher bitrate and larger files; &quot;High&quot; is enough for coding demos.</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1347"/>
+        <location filename="../ui/settings.cpp" line="1414"/>
         <source>标准</source>
         <translation>Standard</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1347"/>
+        <location filename="../ui/settings.cpp" line="1414"/>
         <source>高清</source>
         <translation>High</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1347"/>
+        <location filename="../ui/settings.cpp" line="1414"/>
         <source>超清</source>
         <translation>Ultra</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1362"/>
+        <location filename="../ui/settings.cpp" line="1429"/>
         <source>录制鼠标指针</source>
         <translation>Record mouse cursor</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1380"/>
+        <location filename="../ui/settings.cpp" line="1447"/>
         <source>系统声音</source>
         <translation>System audio</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1382"/>
+        <location filename="../ui/settings.cpp" line="1449"/>
         <source>录制电脑正在播放的声音（扬声器回环），不需要额外驱动</source>
         <translation>Records what the computer is playing (speaker loopback); no extra driver needed</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1398"/>
+        <location filename="../ui/settings.cpp" line="1465"/>
         <source>麦克风</source>
         <translation>Microphone</translation>
     </message>
@@ -1827,7 +2210,7 @@
         <translation type="vanished">Also records the default microphone and mixes it with system audio; skipped when no microphone is available</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1428"/>
+        <location filename="../ui/settings.cpp" line="1495"/>
         <source>保存位置</source>
         <translation>Save to</translation>
     </message>
@@ -1836,12 +2219,12 @@
         <translation type="vanished">Change…</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1462"/>
+        <location filename="../ui/settings.cpp" line="1529"/>
         <source>选择录像保存目录</source>
         <translation>Choose recording folder</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="1472"/>
+        <location filename="../ui/settings.cpp" line="1539"/>
         <source>录制时再按一次快捷键即可停止；控制条只显示在屏幕上，不会被录进画面。</source>
         <translation>Press the hotkey again to stop; the control bar is shown on screen only and is not captured.</translation>
     </message>
@@ -1850,87 +2233,87 @@
         <translation type="vanished">A translation API is built in and works out of the box; replace the appid and secret key with care — once replaced, the default cannot be restored without reinstalling.</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2030"/>
+        <location filename="../ui/settings.cpp" line="2167"/>
         <source>截图 · 撤销</source>
         <translation>Screenshot · Undo</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2031"/>
+        <location filename="../ui/settings.cpp" line="2168"/>
         <source>截图 · 恢复</source>
         <translation>Screenshot · Redo</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2575"/>
-        <location filename="../ui/settings.cpp" line="2655"/>
-        <location filename="../ui/settings.cpp" line="2661"/>
-        <location filename="../ui/settings.cpp" line="2672"/>
+        <location filename="../ui/settings.cpp" line="2712"/>
+        <location filename="../ui/settings.cpp" line="2792"/>
+        <location filename="../ui/settings.cpp" line="2798"/>
+        <location filename="../ui/settings.cpp" line="2809"/>
         <source>清除无关图片</source>
         <translation>Clean Unused Images</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2577"/>
-        <location filename="../ui/settings.cpp" line="2585"/>
+        <location filename="../ui/settings.cpp" line="2714"/>
+        <location filename="../ui/settings.cpp" line="2722"/>
         <source>清理</source>
         <translation>Clean Up</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2583"/>
-        <location filename="../ui/settings.cpp" line="2725"/>
-        <location filename="../ui/settings.cpp" line="2731"/>
-        <location filename="../ui/settings.cpp" line="2745"/>
+        <location filename="../ui/settings.cpp" line="2720"/>
+        <location filename="../ui/settings.cpp" line="2862"/>
+        <location filename="../ui/settings.cpp" line="2868"/>
+        <location filename="../ui/settings.cpp" line="2882"/>
         <source>清除无关视频</source>
         <translation>Clear unrelated videos</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2591"/>
-        <location filename="../ui/settings.cpp" line="2678"/>
-        <location filename="../ui/settings.cpp" line="2683"/>
+        <location filename="../ui/settings.cpp" line="2728"/>
+        <location filename="../ui/settings.cpp" line="2815"/>
+        <location filename="../ui/settings.cpp" line="2820"/>
         <source>清空图片篮子</source>
         <translation>Clear Image Basket</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2593"/>
-        <location filename="../ui/settings.cpp" line="2601"/>
-        <location filename="../ui/settings.cpp" line="2609"/>
+        <location filename="../ui/settings.cpp" line="2730"/>
+        <location filename="../ui/settings.cpp" line="2738"/>
+        <location filename="../ui/settings.cpp" line="2746"/>
         <source>清空</source>
         <translation>Clear</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2599"/>
-        <location filename="../ui/settings.cpp" line="2692"/>
-        <location filename="../ui/settings.cpp" line="2695"/>
+        <location filename="../ui/settings.cpp" line="2736"/>
+        <location filename="../ui/settings.cpp" line="2829"/>
+        <location filename="../ui/settings.cpp" line="2832"/>
         <source>清空文字笔记</source>
         <translation>Clear Text Notes</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2607"/>
-        <location filename="../ui/settings.cpp" line="2758"/>
-        <location filename="../ui/settings.cpp" line="2761"/>
+        <location filename="../ui/settings.cpp" line="2744"/>
+        <location filename="../ui/settings.cpp" line="2895"/>
+        <location filename="../ui/settings.cpp" line="2898"/>
         <source>清空录屏胶卷</source>
         <translation>Clear recording roll</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2655"/>
+        <location filename="../ui/settings.cpp" line="2792"/>
         <source>没有需要清理的无关图片。</source>
         <translation>No unused images to clean.</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2658"/>
+        <location filename="../ui/settings.cpp" line="2795"/>
         <source>发现 %1 张未被软件记录引用的图片，共 %2。这些图片将移入回收站，是否继续？</source>
         <translation>Found %1 images not referenced by PicRope (%2 total). They will be moved to the Recycle Bin. Continue?</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2670"/>
+        <location filename="../ui/settings.cpp" line="2807"/>
         <source>已清理 %1 张无关图片，%2 张未能移入回收站。</source>
         <translation>Cleaned up %1 unused images; %2 could not be moved to the Recycle Bin.</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2671"/>
+        <location filename="../ui/settings.cpp" line="2808"/>
         <source>已清理 %1 张无关图片。</source>
         <translation>Cleaned up %1 unused images.</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2678"/>
+        <location filename="../ui/settings.cpp" line="2815"/>
         <source>图片篮子已经是空的。</source>
         <translation>The image basket is already empty.</translation>
     </message>
@@ -1939,90 +2322,90 @@
         <translation type="vanished">This will remove all images from the rope and image basket. Images in PicRope&apos;s data folder will be moved to the Recycle Bin; external source files will be kept. Continue?</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2692"/>
+        <location filename="../ui/settings.cpp" line="2829"/>
         <source>文字笔记已经是空的。</source>
         <translation>There are no text notes.</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2696"/>
+        <location filename="../ui/settings.cpp" line="2833"/>
         <source>将永久删除全部文字笔记，此操作无法撤销。是否继续？</source>
         <translation>This will permanently delete all text notes. This cannot be undone. Continue?</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2725"/>
+        <location filename="../ui/settings.cpp" line="2862"/>
         <source>没有需要清理的无关视频。</source>
         <translation>There are no unrelated videos to clean up.</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2728"/>
+        <location filename="../ui/settings.cpp" line="2865"/>
         <source>发现 %1 个不受软件控制的视频，共 %2。这些视频将移入回收站，是否继续？</source>
         <translation>Found %1 videos not managed by PicRope, %2 in total. They will be moved to the Recycle Bin. Continue?</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2743"/>
+        <location filename="../ui/settings.cpp" line="2880"/>
         <source>已清理 %1 个无关视频，%2 个未能移入回收站。</source>
         <translation>Cleaned %1 unrelated videos; %2 could not be moved to the Recycle Bin.</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2744"/>
+        <location filename="../ui/settings.cpp" line="2881"/>
         <source>已清理 %1 个无关视频。</source>
         <translation>Cleaned %1 unrelated videos.</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2758"/>
+        <location filename="../ui/settings.cpp" line="2895"/>
         <source>录屏胶卷已经是空的。</source>
         <translation>The recording roll is already empty.</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2762"/>
+        <location filename="../ui/settings.cpp" line="2899"/>
         <source>将清空录屏胶卷中的全部录屏，文件会移入回收站。是否继续？</source>
         <translation>This will clear all recordings in the recording roll; the files will be moved to the Recycle Bin. Continue?</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2886"/>
+        <location filename="../ui/settings.cpp" line="3023"/>
         <source>导入中…</source>
         <translation>Importing…</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2902"/>
+        <location filename="../ui/settings.cpp" line="3039"/>
         <source>导入完成</source>
         <translation>Import complete</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2902"/>
+        <location filename="../ui/settings.cpp" line="3039"/>
         <source>导入失败</source>
         <translation>Import failed</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2928"/>
+        <location filename="../ui/settings.cpp" line="3065"/>
         <source>说明：清除无关图片与清除无关视频只清理不受软件控制、通过移动或复制等方式放入对应文件夹的图片或视频。</source>
         <translation>Note: Clear unrelated images and Clear unrelated videos only remove images or videos not managed by PicRope that were placed in the corresponding folder by moving, copying, or other means.</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="3000"/>
+        <location filename="../ui/settings.cpp" line="3138"/>
         <source>自动检查更新</source>
         <translation>Check for updates automatically</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="3020"/>
+        <location filename="../ui/settings.cpp" line="3158"/>
         <source>当前版本为 %1</source>
         <translation>Current version: %1</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="3062"/>
+        <location filename="../ui/settings.cpp" line="3200"/>
         <source>项目链接</source>
         <translation>Project link</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="3068"/>
+        <location filename="../ui/settings.cpp" line="3206"/>
         <source>在浏览器中打开 GitHub 项目页</source>
         <translation>Open the GitHub project page in your browser</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="2539"/>
-        <location filename="../ui/settings.cpp" line="2802"/>
-        <location filename="../ui/settings.cpp" line="3045"/>
-        <location filename="../ui/settings.cpp" line="3108"/>
+        <location filename="../ui/settings.cpp" line="2676"/>
+        <location filename="../ui/settings.cpp" line="2939"/>
+        <location filename="../ui/settings.cpp" line="3183"/>
+        <location filename="../ui/settings.cpp" line="3246"/>
         <source>0%</source>
         <translation>0%</translation>
     </message>
@@ -2031,27 +2414,27 @@
         <translation type="vanished">Export…</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="3094"/>
+        <location filename="../ui/settings.cpp" line="3232"/>
         <source>检查中…</source>
         <translation>Checking…</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="3106"/>
+        <location filename="../ui/settings.cpp" line="3244"/>
         <source>下载中…</source>
         <translation>Downloading…</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="3116"/>
+        <location filename="../ui/settings.cpp" line="3254"/>
         <source>100%</source>
         <translation>100%</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="3118"/>
+        <location filename="../ui/settings.cpp" line="3256"/>
         <source>正在安装…</source>
         <translation>Installing…</translation>
     </message>
     <message>
-        <location filename="../ui/settings.cpp" line="3124"/>
+        <location filename="../ui/settings.cpp" line="3262"/>
         <source>无法启动安装程序：%1</source>
         <translation>Cannot launch installer: %1</translation>
     </message>
@@ -2059,14 +2442,14 @@
 <context>
     <name>ShelfWindow</name>
     <message>
-        <location filename="../ui/shelf.cpp" line="345"/>
-        <location filename="../ui/shelf.cpp" line="401"/>
+        <location filename="../ui/shelf.cpp" line="377"/>
+        <location filename="../ui/shelf.cpp" line="448"/>
         <source>图片篮子</source>
         <translation>Image Basket</translation>
     </message>
     <message>
-        <location filename="../ui/shelf.cpp" line="348"/>
-        <location filename="../ui/shelf.cpp" line="406"/>
+        <location filename="../ui/shelf.cpp" line="380"/>
+        <location filename="../ui/shelf.cpp" line="453"/>
         <source>文字笔记</source>
         <translation>Text Notes</translation>
     </message>
@@ -2075,22 +2458,32 @@
         <translation type="vanished">Recording box</translation>
     </message>
     <message>
-        <location filename="../ui/shelf.cpp" line="354"/>
+        <location filename="../ui/shelf.cpp" line="386"/>
         <source>设置</source>
         <translation>Settings</translation>
     </message>
     <message>
-        <location filename="../ui/shelf.cpp" line="357"/>
+        <location filename="../ui/shelf.cpp" line="389"/>
+        <source>区域截图</source>
+        <translation>Region capture</translation>
+    </message>
+    <message>
+        <location filename="../ui/shelf.cpp" line="392"/>
+        <source>录屏</source>
+        <translation>Record</translation>
+    </message>
+    <message>
+        <location filename="../ui/shelf.cpp" line="398"/>
         <source>收起绳子</source>
         <translation>Hide Rope</translation>
     </message>
     <message>
-        <location filename="../ui/shelf.cpp" line="400"/>
+        <location filename="../ui/shelf.cpp" line="447"/>
         <source>图片篮子 · %1 张待挂</source>
         <translation>Image Basket · %1 to hang</translation>
     </message>
     <message>
-        <location filename="../ui/shelf.cpp" line="405"/>
+        <location filename="../ui/shelf.cpp" line="452"/>
         <source>文字笔记 · %1 条</source>
         <translation>Text Notes · %1 items</translation>
     </message>
@@ -2099,30 +2492,34 @@
         <translation type="vanished">Recording box · %1 videos</translation>
     </message>
     <message>
-        <location filename="../ui/shelf.cpp" line="996"/>
+        <location filename="../ui/shelf.cpp" line="1047"/>
         <source>当前没有图片</source>
         <translation>No images yet</translation>
     </message>
     <message>
-        <location filename="../ui/shelf.cpp" line="968"/>
+        <location filename="../ui/shelf.cpp" line="1023"/>
         <source>截图或复制图片后，会自动挂到这里</source>
         <translation>Screenshots and copied images appear here</translation>
     </message>
     <message>
-        <location filename="../ui/shelf.cpp" line="351"/>
-        <location filename="../ui/shelf.cpp" line="417"/>
+        <location filename="../ui/shelf.cpp" line="383"/>
+        <location filename="../ui/shelf.cpp" line="464"/>
         <source>录屏胶卷</source>
         <translation>Recording roll</translation>
     </message>
     <message>
-        <location filename="../ui/shelf.cpp" line="416"/>
+        <location filename="../ui/shelf.cpp" line="395"/>
+        <source>取色器</source>
+        <translation>Color picker</translation>
+    </message>
+    <message>
+        <location filename="../ui/shelf.cpp" line="463"/>
         <source>录屏胶卷 · %1 个</source>
         <translation>Recording roll · %1 videos</translation>
     </message>
     <message>
-        <location filename="../ui/shelf.cpp" line="969"/>
         <source>%1 截图 · 单击图片即复制</source>
-        <translation>%1 to capture · Click an image to copy</translation>
+        <translation type="vanished">%1 to capture · Click an image to copy</translation>
     </message>
     <message>
         <source>Win + Shift + S 截图 · 单击图片即复制</source>
@@ -2283,114 +2680,114 @@
 <context>
     <name>TextsWindow</name>
     <message>
-        <location filename="../ui/panels.cpp" line="790"/>
+        <location filename="../ui/panels.cpp" line="789"/>
         <source>文字笔记</source>
         <translation>Text Notes</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="795"/>
+        <location filename="../ui/panels.cpp" line="794"/>
         <source>搜索文字…</source>
         <translation>Search text…</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="805"/>
+        <location filename="../ui/panels.cpp" line="804"/>
         <source>清空搜索</source>
         <translation>Clear search</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="836"/>
+        <location filename="../ui/panels.cpp" line="835"/>
         <source>选择左侧文字可查看全文</source>
         <translation>Select text on the left to view full content</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="847"/>
+        <location filename="../ui/panels.cpp" line="846"/>
         <source>鼠标拖动可框选，或 Ctrl / Shift 点击多选</source>
         <translation>Drag to marquee-select, or Ctrl/Shift-click to multi-select</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="852"/>
+        <location filename="../ui/panels.cpp" line="851"/>
         <source>复制所选</source>
         <translation>Copy Selected</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="853"/>
+        <location filename="../ui/panels.cpp" line="852"/>
         <source>删除所选</source>
         <translation>Delete Selected</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="881"/>
+        <location filename="../ui/panels.cpp" line="880"/>
         <source>已复制到剪贴板</source>
         <translation>Copied to clipboard</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="967"/>
+        <location filename="../ui/panels.cpp" line="966"/>
         <source>还没有收集到文字。复制文字后会自动出现在这里</source>
         <translation>No text collected yet. Copied text will appear here automatically</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="968"/>
+        <location filename="../ui/panels.cpp" line="967"/>
         <source>没有匹配的文字</source>
         <translation>No matching text</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="969"/>
+        <location filename="../ui/panels.cpp" line="968"/>
         <source>共 0 条</source>
         <translation>0 items</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="975"/>
-        <location filename="../ui/panels.cpp" line="1066"/>
+        <location filename="../ui/panels.cpp" line="974"/>
+        <location filename="../ui/panels.cpp" line="1065"/>
         <source>共 %1 条</source>
         <translation>%1 items</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="1043"/>
+        <location filename="../ui/panels.cpp" line="1042"/>
         <source>已复制 %1 条</source>
         <translation>%1 items copied</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="1058"/>
+        <location filename="../ui/panels.cpp" line="1057"/>
         <source>已删除 %1 条</source>
         <translation>%1 items deleted</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="817"/>
-        <location filename="../ui/panels.cpp" line="899"/>
+        <location filename="../ui/panels.cpp" line="816"/>
+        <location filename="../ui/panels.cpp" line="898"/>
         <source>进入收藏</source>
         <translation>View Favorites</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="899"/>
+        <location filename="../ui/panels.cpp" line="898"/>
         <source>退出收藏</source>
         <translation>Exit Favorites</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="821"/>
+        <location filename="../ui/panels.cpp" line="820"/>
         <source>只显示已收藏的文字</source>
         <translation>Show favorite notes only</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="934"/>
+        <location filename="../ui/panels.cpp" line="933"/>
         <source>已收藏</source>
         <translation>Favorited</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="966"/>
+        <location filename="../ui/panels.cpp" line="965"/>
         <source>还没有收藏的文字</source>
         <translation>No favorite notes yet</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="966"/>
+        <location filename="../ui/panels.cpp" line="965"/>
         <source>没有匹配的收藏文字</source>
         <translation>No matching favorite notes</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="1013"/>
+        <location filename="../ui/panels.cpp" line="1012"/>
         <source>收藏</source>
         <translation>Add to Favorites</translation>
     </message>
     <message>
-        <location filename="../ui/panels.cpp" line="1013"/>
+        <location filename="../ui/panels.cpp" line="1012"/>
         <source>取消收藏</source>
         <translation>Remove from Favorites</translation>
     </message>
@@ -2452,31 +2849,46 @@
         <translation>Translation failed (error code %1).</translation>
     </message>
     <message>
-        <location filename="../core/translate.cpp" line="81"/>
+        <location filename="../core/translate.cpp" line="89"/>
+        <source>尚未配置 DeepL API Key，请在「设置 → 文字工具」中填写。</source>
+        <translation>DeepL API Key is not configured. Enter it under Settings → Text tools.</translation>
+    </message>
+    <message>
         <source>其他翻译服务暂未接入，请在「设置 → 文字工具」中选择百度翻译。</source>
-        <translation>Other translation services are not available yet. Please choose Baidu Translate under Settings → Text tools.</translation>
+        <translation type="vanished">Other translation services are not available yet. Please choose Baidu Translate under Settings → Text tools.</translation>
     </message>
     <message>
         <source>尚未配置 DeepL 认证密钥，请在「设置 → 文字工具」中填写。</source>
         <translation type="vanished">The DeepL auth key is not configured. Fill it in under Settings → Text tools.</translation>
     </message>
     <message>
-        <location filename="../core/translate.cpp" line="82"/>
+        <location filename="../core/translate.cpp" line="90"/>
         <source>尚未配置百度翻译的 appid 与密钥，请在「设置 → 文字工具」中填写。</source>
         <translation>Baidu Translate appid and secret key are not configured. Fill them in under Settings → Text tools.</translation>
     </message>
     <message>
-        <location filename="../core/translate.cpp" line="116"/>
+        <location filename="../core/translate.cpp" line="126"/>
         <source>无法发起翻译请求。</source>
         <translation>Could not start the translation request.</translation>
     </message>
     <message>
-        <location filename="../core/translate.cpp" line="139"/>
+        <location filename="../core/translate.cpp" line="147"/>
+        <location filename="../core/translate.cpp" line="148"/>
+        <source>DeepL 翻译失败：%1</source>
+        <translation>DeepL translation failed: %1</translation>
+    </message>
+    <message>
+        <location filename="../core/translate.cpp" line="160"/>
+        <source>DeepL 翻译失败：返回内容为空。</source>
+        <translation>DeepL translation failed: the response was empty.</translation>
+    </message>
+    <message>
+        <location filename="../core/translate.cpp" line="178"/>
         <source>翻译服务返回了无法解析的内容。</source>
         <translation>The translation service returned an unreadable response.</translation>
     </message>
     <message>
-        <location filename="../core/translate.cpp" line="159"/>
+        <location filename="../core/translate.cpp" line="198"/>
         <source>翻译失败：返回内容为空。</source>
         <translation>Translation failed: the response was empty.</translation>
     </message>
