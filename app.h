@@ -19,6 +19,7 @@ class SystemEvents;
 class BasketWindow;
 class TextsWindow;
 class RecordingsWindow;
+class ColorHistoryWindow;
 class SettingsDialog;
 class UpdateChecker;
 class ImageViewer;
@@ -60,6 +61,7 @@ private:
     void onBasket();
     void onTexts();
     void onRecordings();
+    void onColorHistory();
     void onColorPicker();
     void onSettings();
     void applyTheme(const QString &id);
@@ -82,6 +84,7 @@ private:
     BasketWindow *basket_ = nullptr;
     TextsWindow *textsWin_ = nullptr;
     RecordingsWindow *recordingsWin_ = nullptr;
+    ColorHistoryWindow *colorHistoryWin_ = nullptr;
     SettingsDialog *settings_ = nullptr;
     UpdateChecker *updater_ = nullptr;
     ImageViewer *viewer_ = nullptr;

@@ -700,6 +700,8 @@
       "The status bar shows the total count and disk usage, and the number selected when items are selected",
     "超出「录屏胶卷上限」自动清理时，优先删除时间最早的未收藏录屏，收藏内容最后删除":
       "When the Recording roll limit triggers auto-clean, the oldest non-favorite recordings are removed first and favorites are deleted last",
+    "取色记录按最近使用排序，相同颜色合并置顶；默认上限 500 色，自动清理时先删除最旧的非收藏颜色":
+      "Color history is ordered by recent use, merges identical colors at the top, defaults to 500 colors, and removes the oldest non-favorite colors first during auto-clean",
     "勾选后可分别设置图片、文字笔记与录屏胶卷的上限；超出上限时先删除时间最早的未收藏内容，收藏内容作为最后删除项":
       "Tick to set separate limits for images, text notes and the Recording roll; when over a limit, the oldest non-favorite items are removed first and favorites are deleted last",
     "录屏胶卷上限": "Recording roll limit",
@@ -710,6 +712,8 @@
       "A tri-state top-level switch with four second-level items: Image basket / Text notes / Recording roll / Settings, choosing which buttons appear on the rope's right side; all checked shows checked, any unchecked shows indeterminate, none checked shows unchecked, and clicking the top level toggles between all and none",
     "点击整行展开明细，右侧按钮扫描；异步统计图片篮子、文字笔记、录屏胶卷、配置与其它占用，勾选自动清理时同时显示当前数量与上限":
       "Click the row to expand details; the button on the right scans asynchronously and totals the image basket, text notes, recording roll and config/other usage, showing current counts and limits when auto-clean is ticked",
+    "点击整行展开明细，右侧按钮扫描；分别统计图片文件、文字笔记 JSON、录屏文件，以及由配置文件、图片/录屏路径文件和取色记录文件等组成的「配置与其它」":
+      "Click the row to expand details; scanning separately totals image files, the text-notes JSON, recording files, and Config & other metadata such as config, image/recording path files and color-history data",
     "清除无关图片": "Clear unrelated images",
     "扫描图片收集目录中未被软件记录引用的图片并移入回收站":
       "Scans the capture folder for images not referenced by PicRope and moves them to the Recycle Bin",
@@ -829,6 +833,8 @@
       "or right-click to cancel. The copied color carries PicRope's own clipboard marker, so Text notes does not collect it again.",
     "一级为「默认显示 / 自定义 / 全部隐藏」；二级包含图片篮子 / 文字笔记 / 录屏胶卷 / 设置 / 截图 / 录屏 / 取色器。默认显示 = 原有四项开启，截图、录屏与取色器关闭；其他任意组合自动显示为自定义；全部隐藏 = 七项全关。菜单最多只能同时显示 4 项，打开第 5 项时会弹窗提醒并恢复关闭":
       "The parent options are Default / Custom / Hide all; sub-items are Image basket / Text notes / Recording roll / Settings / Screenshot / Record / Color picker. Default enables the original four and leaves Screenshot, Record and Color picker off; any other combination is shown as Custom, and Hide all disables all seven. At most four may be shown at once; enabling a fifth shows a dialog and switches it back off.",
+    "一级为「默认显示 / 自定义 / 全部隐藏」；二级包含图片篮子 / 文字笔记 / 录屏胶卷 / 取色记录 / 设置 / 截图 / 录屏 / 取色器，取色记录位于设置上方。默认显示 = 原有四项开启，其余关闭；菜单最多同时显示 4 项":
+      "The parent options are Default / Custom / Hide all; sub-items are Image basket / Text notes / Recording roll / Color history / Settings / Screenshot / Record / Color picker, with Color history above Settings. Default enables the original four and leaves the rest off; at most four may be shown at once.",
     "功能页第一项；绿色版可直接开启，与安装包写入同一注册表项，安装时勾选的自启也能在这里关闭":
       "The first item on the Features page; the portable build can enable it directly, and it uses the same registry value as the installer so that choice can also be changed here.",
     "「显示 / 收起挂绳」「区域截图」「录屏」与「取色器」的热键都可以自定义：点进输入框，按下新的组合键即可，默认分别为":
@@ -873,6 +879,107 @@
       "Follow system / Light / Dark, defaulting to Follow system (reads the Windows app mode). Settings, rope, image basket, text notes, tray menu and information / warning / confirmation / input dialogs use themed designs that follow the accent color; file selection uses native system dialogs.",
     "新增「录屏胶卷」，支持搜索、多选、收藏、首帧缩略图与空状态；录屏控制条提供暂停 / 取消 / 停止，取消录制静默删除文件且不弹系统通知；截图编辑增强：矩形、椭圆、箭头、画笔与文字支持单击创建及旋转、缩放、移动，贴画窗口提供 12 个内置贴画与「我的贴画」导入 / 删除，马赛克改为矩形 / 圆形 / 连续涂抹及多种效果，长截图完成后进入可裁剪和标注的编辑画布并保留原始分辨率；翻译默认使用内置百度翻译并支持切换 DeepL API；新增挂绳图片悬停预览、主题色 260ms 滑动开关和统一自绘主题弹窗；挂绳空状态移除底部快捷键小字；开机自启移动到功能页第一项；挂绳菜单调整为「默认显示 / 自定义 / 全部隐藏」，包含图片篮子、文字笔记、录屏胶卷、设置、截图、录屏和默认关闭的取色器，七项中最多同时显示四项，截图与录屏图标可直接触发对应功能；新增全屏桌面取色器、像素放大镜与固定尺寸可拖动结果卡片；新增取色器全局快捷键默认 Ctrl+Alt+1，四个可编辑快捷键均支持清空为「无」；自动清理新增录屏胶卷上限；数据页新增录屏统计与清理操作；文件选择改用系统原生对话框；修复快捷键清空按钮高亮框裁切、贴画选中边框残留、缩放指针方向、涂抹无法连续拖动、取色窗口尺寸与刷新、录屏胶卷预览比例、DeepL 迁移、菜单联动、开关状态和构建工具链等问题":
       "New Recording roll with search, multi-select, favorites, first-frame thumbnails and an empty state; its control bar provides pause / cancel / stop, and cancel silently deletes the file without a system notification. Screenshot editing gains click-created rectangles, ellipses, arrows, brush strokes and text that can rotate, scale and move; the sticker window provides 12 built-in stickers plus importing and deleting in My Stickers; mosaic offers Rectangle / Circle / Smudge and several effects; a completed long screenshot enters an editing canvas for cropping and annotation while preserving its original resolution. Translation uses built-in Baidu Translate by default and supports DeepL API. Adds rope image hover preview, theme-colored 260 ms sliding switches and unified custom themed dialogs. Removes the bottom shortcut line from the rope empty state. Start at login moves to the first row of Features. The rope menu becomes Default / Custom / Hide all with Image basket, Text notes, Recording roll, Settings, Screenshot, Record and a default-off Color picker, allowing at most four of seven items at once; the Screenshot and Record icons trigger their actions directly. Adds a full-screen desktop color picker, pixel magnifier and fixed-size draggable result card. Adds a global Color picker shortcut with default Ctrl+Alt+1, and all four editable shortcuts can be cleared to None. Auto-clean adds a Recording roll limit; the Data page adds recording stats and cleanup actions. File selection now uses native system dialogs. Fixes shortcut-clear hover clipping, leftover sticker selection borders, resize cursor direction, mosaic smudge dragging, color result window sizing and refresh, Recording roll thumbnail scaling, DeepL migration, menu linking, switch states and the build toolchain.",
+
+    /* ---------- 12 月 19 日晚间补充 ---------- */
+    "Ctrl + Alt + S 调出区域截图，支持多屏、选区拖动缩放与放大镜；矩形、椭圆、箭头、画笔、文字与贴画均可移动、缩放、旋转，单击即可生成默认对象。马赛克提供矩形、圆形、连续涂抹与多种效果；贴画窗口先显示占位与加载圆环，再异步载入 512px 原图，截完直接上绳或贴图置顶。":
+      "Press Ctrl+Alt+S for region capture with multi-monitor support, drag-to-resize selection and a magnifier. Rectangles, ellipses, arrows, brush strokes, text and stickers can all be moved, scaled and rotated, and a single click creates a default object. Mosaic offers rectangles, circles, continuous brush strokes and several effects. The sticker window shows placeholders and loading rings first, then loads full 512 px images asynchronously; hang the capture on the rope or pin it on top.",
+    "支持纵向、横向与全向自动识别拼接，可手动滚动或自动滚动；自动滚动不锁定鼠标，点击期间暂停发送滚轮。拼接使用可扩容画布、位移先验与置信度校验，减少重复内容误判和快速滚动漏帧。完成后进入查看器式编辑画布，可自由拖动、滚轮缩放、独立裁剪、标注并按原始分辨率导出。":
+      "Supports vertical, horizontal and omnidirectional stitching, either by manual scrolling or Auto Scroll. Auto Scroll never locks the mouse and pauses wheel injection while clicking. An expandable canvas, previous-shift priors and confidence checks reduce false matches on repeated content and gaps during fast scrolling. The result opens in a viewer-like editing canvas where it can be dragged, wheel-zoomed, freely cropped, annotated and exported at original resolution.",
+    "复制的文字也会被收集，和图片一起管理：搜索、多选、一键复制；取色器复制的 HEX / RGB 颜色值也会直接加入文字笔记，重复颜色自动去重。":
+      "Copied text is collected and managed alongside images with search, multi-select and one-click copy. HEX and RGB values copied from the color picker are also added directly to Text notes, with duplicate colors removed automatically.",
+    "可从挂绳菜单或托盘「更多」下方的「工具栏 → 取色器」打开全屏取色，屏幕保持原亮度，像素放大镜实时显示光标颜色；左键选中后在屏幕右下角弹出固定尺寸、可拖动的结果卡片，分别复制 HEX 与 RGB，并同步加入文字笔记。Esc 或右键可取消取色。":
+      "Open full-screen color picking from the rope menu or from Tools → Color picker below More in the tray menu. The screen stays bright while the pixel magnifier shows the color under the cursor. Left-clicking opens a fixed-size draggable result card at the bottom-right with separate HEX and RGB copy actions that also add the value to Text notes. Esc or right-click cancels.",
+    "贴画窗口": "Sticker window",
+    "贴画窗口右下角依次排列「导入贴画」与「使用贴画」，两个按钮等宽并列；「我的贴画」支持导入、选择和删除。窗口打开时先绘制卡片占位图与旋转加载圆环，再在后台载入 512×512 原图，因此首帧出现更快，加载完成后卡片与右侧预览保持原始清晰度。图片未加载完时「使用贴画」保持禁用。":
+      "Import Sticker and Use Sticker sit side by side at the bottom-right with equal widths; My Stickers supports importing, selecting and deleting. The window paints placeholders and rotating loading rings first, then loads original 512×512 images in the background so the first frame appears quickly while cards and the preview retain full quality. Use Sticker remains disabled until the selected image is ready.",
+    "点击长截图工具后选择纵向、横向或全向模式。可手动滚动目标窗口，也可点击控制条上的「自动滚动」：纵向使用纵向滚轮，横向依次尝试横向滚轮、":
+      "Choose Vertical, Horizontal or Omnidirectional after clicking the long-screenshot tool. Scroll the target manually or click Auto Scroll on the control bar: vertical mode sends the vertical wheel, while horizontal mode tries the horizontal wheel, ",
+    "系统 UI Automation、传统横向滚动条与": "Windows UI Automation, the legacy horizontal scrollbar and ",
+    "Shift + 滚轮": "Shift + wheel",
+    "；单步暂时无法配准时会等待画面稳定并自动回退恢复重叠，不再卡住或反复提示。自动滚动不会移动或锁定鼠标，按住鼠标按键期间暂停发送滚轮，到达末尾后自动停止。全向模式会以手动轨迹已覆盖区域的包围盒为固定目标，自动补齐矩形内的空缺；目标覆盖率达到 100% 后立即停止，并按该目标范围生成长图。":
+      "; if a single step cannot be aligned yet, it waits for the frame to settle and steps back to recover overlap instead of getting stuck or repeatedly warning. Auto Scroll never moves or locks the mouse, pauses wheel input while a mouse button is held and stops at the end. Omnidirectional mode treats the bounding box of the manually captured path as a fixed target, fills the remaining gaps inside that rectangle, stops immediately at 100% target coverage and exports that target area.",
+    "长截图完成后进入独立编辑画布：图片可用滚轮以光标为中心缩放、按住左键拖动、使用":
+      "After completion, the result opens in a dedicated editing canvas: zoom around the cursor with the wheel, pan by dragging with the left button, or use",
+    "缩放、": "zoom, ",
+    "恢复适配。顶部栏跟随明暗主题，左侧显示「长截图编辑」，中间保留裁剪提示，右侧为关闭按钮。未手动裁剪时裁剪框与整张图片同步；手动裁剪可独立调整宽和高，之后仍随对应图片内容缩放和平移，不会因反复缩放累计误差。":
+      "to restore fit. A light/dark-neutral top bar shows Long Screenshot Editor on the left, keeps the crop hint centered and places Close on the right. Before manual cropping the frame matches the whole image. Manual cropping allows independent width and height changes, after which the frame continues to scale and pan with its corresponding image content without cumulative drift.",
+    "在「设置 → 功能 → 挂绳菜单」中打开「取色器」后，挂绳右侧会出现吸管图标；也可以从托盘右键菜单「更多」下方的「工具栏 → 取色器」直接打开。进入全屏取色后屏幕不会变暗，像素放大镜实时显示光标位置、HEX 与完整 RGB 数值，左键单击会在当前屏幕右下角弹出固定尺寸、可拖动的取色结果卡片，可分别点击":
+      "Enable Color picker under Settings → Features → Rope menu to show the eyedropper on the rope; it can also be opened from Tools → Color picker below More in the tray menu. Full-screen picking does not dim the display, and the pixel magnifier shows cursor position, HEX and complete RGB values. Left-clicking opens a fixed-size draggable result card at the bottom-right, where you can click",
+    "。复制结果除进入剪贴板外，也会直接加入文字笔记，重复颜色自动去重。取色阶段按":
+      ". Copied values enter the clipboard and are also added directly to Text notes, with duplicate colors removed automatically. While picking, press",
+    "复制过的文字也会被收集，从托盘菜单的":
+      "Copied text is also collected. Open it from",
+    "打开。左侧是列表，选中后在右侧查看全文；支持搜索、多选后一次性复制或删除。取色结果卡片复制的 HEX / RGB 颜色值也会直接进入文字笔记，相同颜色不会重复添加。":
+      ". The list is on the left and the selected full text is on the right, with search plus multi-select copy and delete. HEX / RGB values copied from the color result card also enter Text notes directly, without adding duplicate colors.",
+    "贴画窗口重构：「导入贴画」移动到右下角，与「使用贴画」等宽并列；窗口先显示占位图和旋转加载圆环，再在后台载入 512×512 原图，打开更快且不牺牲图片质量":
+      "Sticker window rebuilt: Import Sticker moves to the bottom-right beside an equal-width Use Sticker button. The window shows placeholders and rotating loading rings first, then loads original 512×512 images in the background for faster opening without sacrificing image quality.",
+    "长截图升级：新增纵向 / 横向 / 全向模式和自动滚动；全向模式锁定主方向避免阶梯黑块，自动滚动不劫持鼠标、点击时暂停；拼接改用可扩容画布、位移先验和置信度校验，减少重复内容误判与漏帧":
+      "Long screenshots upgraded with Vertical / Horizontal / Omnidirectional modes and Auto Scroll. Omnidirectional mode locks a primary axis to prevent staircase gaps, while Auto Scroll never hijacks the mouse and pauses during clicks. Stitching now uses an expandable canvas, shift priors and confidence checks to reduce false matches and gaps.",
+    "长截图编辑画布：新增跟随明暗主题的顶部栏，左侧标题、中间说明、右侧关闭；支持滚轮缩放、拖动平移和查看器式操作，裁剪框使用原图坐标避免累计漂移，手动裁剪宽高独立，缩放平移时仍跟随对应图片内容":
+      "Long-screenshot editing canvas: a light/dark-neutral top bar adds a title on the left, instructions in the center and Close on the right. Viewer-style wheel zoom and drag panning are supported; crop bounds use original image coordinates to prevent cumulative drift, manual width and height edits stay independent, and the frame continues to follow its image content while zooming or panning.",
+    "取色器与文字笔记联动：复制 HEX / RGB 时自动把颜色值加入文字笔记并去重；托盘「更多」下方新增「工具栏 → 取色器」，取色结果与贴画窗口关闭按钮统一为红底白叉悬停样式":
+      "Color picker and Text notes integration: copying HEX / RGB also adds the value to Text notes with deduplication. Tools → Color picker is added below More in the tray menu, and close buttons on the color result and sticker windows share the red-hover white-X style.",
+    "1.2.0 · 12 月 19 日晚补充": "1.2.0 · December 19 evening additions",
+    "取色器复制颜色自动进入文字笔记，托盘新增「工具栏 → 取色器」；贴画窗口改为异步加载 512×512 原图并加入占位与圆环过渡，导入按钮移至右下角；长截图新增纵向 / 横向 / 全向模式、可靠拼接与不劫持鼠标的自动滚动；长截图编辑画布新增主题顶部栏、自由缩放平移和原图坐标裁剪，修复裁剪框累计漂移、自动滚动乱序与鼠标失控等问题":
+      "Values copied from the color picker now enter Text notes automatically, and the tray adds Tools → Color picker. The sticker window loads original 512×512 images asynchronously with placeholder and loading-ring transitions, and Import moves to the bottom-right. Long screenshots add Vertical / Horizontal / Omnidirectional modes, reliable stitching and Auto Scroll that does not hijack the mouse. The editing canvas adds a themed top bar, free zoom and panning, and original-coordinate cropping, fixing cumulative crop drift, disordered auto-scrolling and loss of mouse control.",
+
+    /* ---------- 12 月 20 日补充 ---------- */
+    "取色记录": "Color history",
+    "取色记录…": "Color history…",
+    "取色记录上限": "Color history limit",
+    "清空取色记录": "Clear color history",
+    "Ctrl + Alt + S 调出区域截图，支持多屏、选区拖动缩放与放大镜；矩形、椭圆、箭头、画笔、文字与贴画均可移动、旋转并有 8 个缩放手柄：四角自由改变宽高，四边中点只改一个方向，文字可独立横向 / 纵向拉伸。马赛克提供矩形、圆形、连续涂抹与多种效果，截完可直接上绳或贴图置顶。":
+      "Ctrl + Alt + S opens region capture with multi-monitor selection, resizing and a magnifier. Rectangles, ellipses, arrows, freehand strokes, text and stickers can move, rotate and use eight resize handles: corners change both width and height, edge midpoints change one axis, and text supports independent horizontal and vertical stretching. Mosaic modes and pinning remain available.",
+    "点击长截图后以单行菜单选择纵向、横向或全向；横向自动滚动支持原生横向滚轮、Windows UI Automation、传统滚动条与 Shift+滚轮回退。全向模式以手动轨迹包围盒为固定目标补齐空缺，达到 100% 即停止并裁剪；鲁棒配准可容忍静止栏、悬停高亮和大位移，取景框不会截入主题色边框，编辑画布连续缩放无残影。":
+      "After clicking Long screenshot, choose Vertical, Horizontal or Omnidirectional from a single-row menu. Horizontal auto-scroll tries the native horizontal wheel, Windows UI Automation, the legacy scrollbar and Shift + wheel. Omnidirectional mode completes the fixed bounding box of the manual path and stops at exact 100% target coverage; robust registration tolerates fixed bars, hover overlays and large shifts. The frame is excluded from capture and editor zooming leaves no ghosting.",
+    "可从挂绳菜单或托盘「更多 → 工具栏 → 取色器」打开全屏取色，屏幕保持原亮度，像素放大镜实时显示光标颜色；左键选中后在右下角弹出固定尺寸结果卡片。每次取色自动进入「取色记录」：相同颜色合并置顶，一行三列色卡显示 HEX、RGB、最近时间与收藏星标，可按需滚动、搜索、复制和删除；清空操作位于设置的数据页。":
+      "Open full-screen color picking from the rope menu or tray More → Tools → Color picker. The screen stays bright, the magnifier shows live cursor colors, and left-clicking opens a fixed-size result card at the bottom-right. Every pick enters Color history: identical colors merge at the top, three-column cards show HEX, RGB, last-used time and a favorite star, with on-demand scrolling, search, copying and deletion. Clear color history is under Settings → Data.",
+    "图片、文字、录屏与取色记录都能收藏，支持多选批量与收藏模式；五套挂绳主题、明暗模式与自定义主题色，界面和卡片一起切换。设置状态按配置、文字笔记、图片路径、录屏路径和取色记录分别保存为 JSON。":
+      "Images, text notes, recordings and color history all support favorites, batch selection and favorites-only modes. Five rope themes, light/dark mode and custom accent colors update the UI and cards together. Configuration, text notes, image paths, recording paths and color history are stored in separate JSON files.",
+    "取色记录与存储升级：每次取色自动保存，相同 HEX 合并置顶，默认上限 500 色并遵循自动清理；新增三列色卡面板、挂绳 / 托盘入口、收藏与设置内清空。状态拆分为 config.json、texts.json、image_paths.json、recording_paths.json、color_history.json，旧 state.json 自动迁移；存储扫描单独显示文字笔记文件大小，并把配置、路径索引、取色记录和日志计入「配置与其它」":
+      "Color history and storage upgrade: every pick is saved, identical HEX values merge at the top, the default 500-color limit follows auto-clean, and a three-column panel, rope/tray entries, favorites and Settings clearing are added. State is split into config.json, texts.json, image_paths.json, recording_paths.json and color_history.json, migrating legacy state.json automatically; storage scan reports the text-notes file size separately and groups config, path indexes, color history and logs under Config & other.",
+    "长截图升级：点击按钮弹出单行左图标右文字三模式菜单；横向自动滚动新增 Windows UI Automation 等回退，全向模式改为补齐手动轨迹包围盒并在 100% 覆盖时停止裁剪；修复主题色取景框被拍入、连续缩放背景残影、自动滚动卡死与误判；长截图编辑画布重绘清空旧缓冲":
+      "Long-screenshot upgrade: a single-row icon-and-text menu offers three modes; horizontal auto-scroll adds Windows UI Automation fallbacks, while Omnidirectional completes the manual path's bounding box and stops/crops at 100% coverage. Fixes cover the theme-colored frame being captured, zoom ghosting, auto-scroll stalls and mismatch detection; editor repaint now clears stale buffers.",
+    "标注自由缩放：矩形、椭圆、箭头/线、画笔、文字和贴图新增四边中点手柄，共 8 个拖动点；四角改宽高、边中点只改对应方向，支持旋转后独立拉伸，文字保存横纵拉伸倍率":
+      "Free annotation resizing: rectangles, ellipses, arrows/lines, freehand strokes, text and stickers gain edge-midpoint handles for eight total handles. Corners change both axes, edge midpoints change only their direction, rotated objects resize along their own axes, and text stores independent X/Y stretch.",
+    "界面细节：长截图取景框与选区增加透明间隔并禁用投影；收藏筛选按钮改为自绘 36px 外观，修复高 DPI 顶部高亮裁切和图片篮子按钮变矮；取色记录改为三列并按需显示滚动条；清空取色记录移至设置数据页":
+      "UI details: the long-screenshot frame now leaves a transparent gap and disables system shadows; favorite filter buttons use a custom-drawn 36 px body for symmetric borders and matching height; Color history uses three columns with an on-demand scrollbar, and Clear color history moves to Settings → Data.",
+    "取色记录怎么保存和清空？": "How is color history stored and cleared?",
+    "每次左键确认取色后写入 data/color_history.json；相同 HEX 只保留一条并移到顶部，记录首次 / 最近时间和收藏状态。默认上限 500 色，开启自动清理后优先删除最旧的非收藏颜色。清空入口在「设置 → 数据 → 清空取色记录」。":
+      "Each confirmed left-click pick is written to data/color_history.json. Identical HEX values keep one record and move to the top, storing first/last-used times and favorite state. The default limit is 500 colors; auto-clean removes the oldest non-favorites first. Clear color history is under Settings → Data.",
+    "新上限低于当前已存数量时，确认后保存上限；按新上限清理时优先删除最早的未收藏内容，收藏内容最后删除。取色记录上限默认 500 色。":
+      "When a new limit is below the current count, confirmation saves it; cleanup removes the oldest non-favorites first and favorites last. The color-history limit defaults to 500 colors.",
+    "内置截图：按": "Built-in capture: press",
+    "调出区域截图（可在「设置 → 快捷键」自定义）；矩形、椭圆、箭头、画笔、文字与贴图选中后支持四角、四边中点共 8 个缩放手柄，四角自由改变宽高，边中点只调整对应方向，文字可独立横向 / 纵向拉伸，并兼容旋转、滚轮缩放与拖动移动。马赛克与贴画窗口能力保留；长截图完成后进入编辑画布，可裁剪、标注并按原始分辨率导出":
+      " opens region capture (customizable under Settings → Shortcuts). Selected rectangles, ellipses, arrows, freehand strokes, text and stickers have eight resize handles: corners freely change width and height, edge midpoints change one direction, and text supports independent horizontal/vertical stretching while retaining rotation, wheel scaling and dragging. Mosaic and sticker features remain; long screenshots open in the editor for cropping, annotation and original-resolution export.",
+    "点击长截图工具后弹出单行三模式菜单（纵向 / 横向 / 全向，左图标右文字）。可手动滚动目标窗口，也可点击控制条上的「自动滚动」：纵向使用纵向滚轮，横向依次尝试横向滚轮、Windows UI Automation、传统横向滚动条与":
+      "Clicking the long-screenshot tool opens a single-row three-mode menu (Vertical / Horizontal / Omnidirectional, icon left and text right). Scroll manually or click Auto Scroll: vertical mode sends the vertical wheel, while horizontal mode tries the horizontal wheel, Windows UI Automation, the legacy horizontal scrollbar and",
+    "；单步暂时无法配准时会等待画面稳定并自动回退恢复重叠。自动滚动不会移动或锁定鼠标，按住鼠标按键期间暂停发送滚轮。全向模式以手动轨迹已覆盖区域的包围盒为固定目标，自动补齐矩形内空缺；目标真实覆盖率达到 100% 后立即停止并按该目标范围裁剪。":
+      " in order. If one step cannot align, it waits for the frame to settle and steps back to recover overlap. Auto Scroll never moves or locks the mouse and pauses while a mouse button is held. Omnidirectional mode treats the manual path's bounding box as a fixed target, fills its gaps and stops/crops immediately at exact 100% coverage.",
+    "取景框与选区之间保留透明间隔且禁用系统投影，避免主题色边框被拍入；横向 / 纵向滚动帧的静止栏、悬停高亮与大位移由鲁棒配准容忍。长截图完成后进入独立编辑画布：图片可用滚轮以光标为中心缩放、按住左键拖动、使用":
+      "A transparent gap and disabled system shadow keep the theme-colored frame out of captures; robust matching tolerates fixed bars, hover overlays and large shifts. The editor supports cursor-centered wheel zoom, left-drag panning and",
+    "缩放、": "zoom, ",
+    "恢复适配；每次重绘会以不透明底清空旧缓冲，连续缩放不会出现背景残影。裁剪范围保存为原图坐标，手动裁剪宽高独立。":
+      "to restore fit. Every repaint clears the stale buffer with an opaque background, preventing zoom ghosting. Crop bounds stay in original image coordinates and manual width/height remain independent.",
+    "每次确认取色都会自动写入取色记录，相同 HEX 合并并移到顶部，保留首次 / 最近使用时间与收藏状态。面板按最近使用排序，一行固定三列色卡，底部星标可收藏；支持按 HEX / RGB 搜索、复制 HEX / RGB、多选删除。滚动条按需显示但始终预留宽度，清空入口位于「设置 → 数据 → 清空取色记录」。挂绳菜单可显示取色记录入口，托盘「录屏胶卷…」下方也提供「取色记录…」。":
+      "Every confirmed pick is saved; identical HEX values merge and move to the top while preserving first/last-used times and favorite state. The panel sorts by recent use in three-column cards with a bottom star for favorites, supports HEX/RGB search, Copy HEX/RGB and multi-delete. The scrollbar appears only when needed but its width stays reserved. Clear is under Settings → Data. The rope menu can show Color history, and the tray lists Color history… below Recording roll…",
+    "不同颜色记录上限，默认 500；自动清理时优先删除最旧的非收藏颜色": "Maximum unique colors, default 500; auto-clean removes the oldest non-favorites first",
+    "回到顶部（默认）/ 保持选中，应用于图片篮子、文字笔记与取色记录；保持选中时清空搜索会恢复选中并滚动到对应内容":
+      "Back to top (default) / Keep selection, applied to Image basket, Text notes and Color history; keeping selection restores it when search is cleared",
+    "永久删除全部取色记录，无法撤销；位于「清空录屏胶卷」下方": "Permanently deletes all color history and cannot be undone; located below Clear recording roll",
+    "重置所有设置项，保留图片、图片收藏、文字笔记、录屏收藏与取色记录；可选择立即重启":
+      "Resets all settings while keeping images, image favorites, text notes, recording favorites and color history; optionally restarts immediately",
+    "状态按类别拆分为": "State is split by category into",
+    "；旧版": "; legacy",
+    "首次启动自动迁移。存储扫描中的「文字笔记」显示 JSON 数量与大小，「配置与其它」汇总其余配置、路径索引、取色记录和日志。":
+      " migrates automatically on first launch. Storage scan shows text-note count and JSON size, while Config & other groups the remaining config, path indexes, color history and logs.",
+    "1.2.0 · 12 月 20 日补充": "1.2.0 · December 20 additions",
+    "取色记录：每次确认取色写入独立 color_history.json，相同 HEX 合并置顶，默认上限 500 色并遵循自动清理；新增三列色卡面板、右下角金色收藏星标、按需滚动、挂绳 / 托盘入口与设置内清空。存储：配置、文字笔记、图片路径、录屏路径、取色记录拆分 JSON 并自动迁移旧 state.json；存储空间单独显示文字笔记大小，配置与其它汇总配置、路径索引、取色记录和日志。长截图：单行三模式菜单、横向 UIAutomation 回退、全向目标包围盒 100% 停止裁剪、取景框防截入、连续缩放无残影；标注新增 8 个手柄并支持旋转坐标系下的自由宽高缩放与文本横纵拉伸；收藏筛选按钮改为 36px 自绘外观":
+      "Color history saves each confirmed pick separately in color_history.json, merges identical HEX values at the top, defaults to 500 colors under auto-clean, and adds three-column cards, gold bottom-right stars, on-demand scrolling, rope/tray entries and Settings clearing. Storage splits config, text notes, image paths, recording paths and color history into separate JSON files and migrates legacy state.json; storage scan reports text-note size separately. Long screenshots add a single-row mode menu, horizontal UIAutomation fallback, target-box completion at 100%, capture-safe framing and ghost-free zooming. Annotations add eight handles with rotated-axis free resizing and text X/Y stretch; favorite filter buttons use a custom 36 px body.",
+    "长截图升级：新增纵向 / 横向 / 全向模式和自动滚动；自动滚动不劫持鼠标、点击时暂停，接收帧支持静止栏、悬停高亮与大位移鲁棒配准；全向模式以手动轨迹包围盒为固定目标，达到 100% 覆盖即停止裁剪":
+      "Long-screenshot upgrade: Vertical / Horizontal / Omnidirectional modes and Auto Scroll, which does not hijack the mouse and pauses while clicking. Matching tolerates fixed bars, hover overlays and large shifts; Omnidirectional mode fixes the manual path's bounding box as its target and stops/crops at 100% coverage.",
+    "新增「录屏胶卷」、取消录制按钮与录屏收藏；截图标注支持移动、旋转、滚轮缩放与 8 手柄自由缩放，贴画窗口与马赛克菜单重做；翻译默认内置百度并支持 DeepL；挂绳菜单含图片篮子 / 文字笔记 / 录屏胶卷 / 取色记录 / 设置 / 截图 / 录屏 / 取色器八项，最多同时显示四项；取色记录支持同色合并、收藏、三列色卡与 500 色自动清理；状态拆分为多个 JSON 并自动迁移旧 state.json；数据页存储统计、备份恢复与清理操作同步扩展；修复快捷键与收藏按钮高亮裁切、取景框被截入、长截图自动滚动 / 配准 / 编辑画布残影、缩放指针、涂抹、贴画、录屏胶卷和构建工具链等问题":
+      "PicRope 1.2.0 adds the Recording roll, cancel-recording action and recording favorites; movable/rotatable/scalable annotations with eight free-resize handles; redesigned sticker and mosaic pickers; built-in Baidu and optional DeepL translation; an eight-item Rope menu limited to four visible entries; Color history with deduplication, favorites, three-column cards and a 500-color auto-clean limit; split JSON storage with automatic legacy migration; expanded data tools and numerous capture, long-screenshot, DPI and UI fixes.",
 
     /* ---------- 补齐既有 1 词标签的英文 ---------- */
     "复制": "Copy",

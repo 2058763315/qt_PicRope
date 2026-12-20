@@ -4,6 +4,7 @@
 // =====================================================================
 
 #include <QColor>
+#include <QElapsedTimer>
 #include <QImage>
 #include <QPoint>
 #include <QPointF>
@@ -12,6 +13,8 @@
 #include <QString>
 #include <QVector>
 #include <QWidget>
+
+#include <memory>
 
 class QAbstractButton;
 class QButtonGroup;
@@ -29,12 +32,27 @@ class QTimer;
 class QWheelEvent;
 class StateStore;
 class TextToolsWindow;
+class ScrollStitcher;
+
+namespace Win32 {
+class WheelBridge;
+}
+
+// 后台预热内置贴画及其缩略图，避免首次打开贴图界面时同步生成造成卡顿。
+void warmUpStickerAssets();
+
+enum class LongShotDirection {
+    Vertical = 0,
+    Horizontal,
+    Omnidirectional
+};
 
 class ScreenshotOverlay : public QWidget
 {
     Q_OBJECT
 public:
     explicit ScreenshotOverlay(StateStore *store, QWidget *parent = nullptr);
+    ~ScreenshotOverlay() override;
 
 signals:
     void captured(const QImage &image);
@@ -91,6 +109,7 @@ private:
         MoveAnnotation,
         RotateSticker,
         ResizeSticker,
+        PanLongShot,
         WindowClick          // 点在高亮窗口内、尚未确认：未拖动则确认窗口，拖动则转为自定义框选
     };
 
@@ -109,6 +128,8 @@ private:
         QImage stickerImage;         // 贴纸图像（内嵌进标注，导出时不依赖原文件）
         qreal rotation = 0.0;        // 贴纸旋转角度（度）
         qreal scaleFactor = 1.0;     // 文字 / 箭头 / 画笔的附加缩放
+        qreal stretchX = 1.0;        // 文字横向拉伸
+        qreal stretchY = 1.0;        // 文字纵向拉伸
         QString text;
     };
 
@@ -158,6 +179,9 @@ private:
     int stickerTransformHandleAt(const QPointF &pos) const;
     Qt::CursorShape annotationTransformCursor(const QPointF &pos, int handle) const;
     void updateStickerTransform(const QPointF &pos);
+    Annotation resizedAnnotationFromHandle(const Annotation &start,
+                                           int handle,
+                                           const QPointF &pointerWorld) const;
     void scaleAnnotationFrom(Annotation &target, const Annotation &start,
                              qreal scale, const QPointF &center) const;
 
@@ -175,11 +199,20 @@ private:
     // 长截图：锁定选区后隐藏蒙层，按固定间隔抓帧并自动拼接
     void startLongShot();
     void appendLongShotFrame();
+    void updateLongShotStatus();
     void finishLongShot();
     void cancelLongShot();
     void buildLongShotBar();
     void updateLongShotPreview();      // 右侧实时预览已拼接的长图
     void enterLongShotEditor(const QImage &image); // 长截图完成后进入可编辑画布
+    void updateLongShotEditorView();
+    void zoomLongShotEditor(const QPointF &anchor, qreal factor);
+    void setLongShotAutoScroll(bool enabled);
+    void stepLongShotAutoScroll();
+    void stepLongShotManualWheel();
+    void stopLongShotAutoScroll();
+    double longShotOmniCoverage() const;
+    void completeLongShotAutoScroll();
 
     // 文字识别：识别当前选区文字并打开结果窗口
     void startOcr();
@@ -224,6 +257,7 @@ private:
     MosaicEffect mosaicEffect_ = MosaicEffect::SmallGrid;
     int selectedStickerIndex_ = -1;
     int stickerTransformIndex_ = -1;
+    int stickerResizeHandle_ = -1;
     QRectF stickerStartRect_;
     qreal stickerStartRotation_ = 0.0;
     qreal stickerRotationOffset_ = 0.0;
@@ -251,11 +285,58 @@ private:
     QWidget *longShotFrame_ = nullptr;   // 选区取景框（画在选区外侧，不遮挡抓帧）
     QWidget *longShotPreview_ = nullptr; // 右侧实时预览框
     QLabel *longShotStatus_ = nullptr;
-    QImage longShotImage_;        // 已拼接的长图（物理像素）
-    QImage longShotLast_;         // 上一帧，用于计算滚动量
+    QAbstractButton *longShotAutoButton_ = nullptr;
+    QAbstractButton *longShotButton_ = nullptr;
+    QWidget *longShotEditorBar_ = nullptr;
+    std::unique_ptr<ScrollStitcher> longShotStitcher_;
+    std::unique_ptr<Win32::WheelBridge> longShotWheel_;
+    QElapsedTimer longShotClock_;
+    QImage longShotLastFrame_;
+    QImage longShotRejectedFrame_;
+    qint64 longShotRejectedAt_ = -1;
+    qint64 longShotFrameChangedAt_ = 0;
+    bool longShotWarningShown_ = false;
+    LongShotDirection longShotDirection_ = LongShotDirection::Vertical;
+    QTimer *longShotAutoTimer_ = nullptr;
+    QTimer *longShotWheelTimer_ = nullptr;
+    bool longShotAutoScroll_ = false;
+    bool longShotAutoAwaiting_ = false;
+    bool longShotAutoSawMotion_ = false;
+    bool longShotAutoSawUnmatched_ = false;
+    bool longShotAutoRecovering_ = false;
+    int longShotAutoRecoveryDirection_ = -1;
+    int longShotAutoRecoveryCount_ = 0;
+    qint64 longShotAutoLastMotionAt_ = 0;
+    qint64 longShotAutoSentAt_ = 0;
+    qint64 longShotAutoNextAt_ = 0;
+    int longShotAutoNoProgress_ = 0;
+    int longShotAutoDirection_ = 0;       // Win32::WheelBridge::Direction
+    int longShotOmniVerticalDirection_ = 0;
+    bool longShotOmniMovingSideways_ = false;
+    bool longShotOmniHorizontalDiscovery_ = false;
+    int longShotColumnAdvance_ = 0;
+    int longShotHorizontalMethod_ = 0;    // Win32::WheelBridge::HorizontalMethod
+    bool longShotHorizontalVerified_ = false;
+    bool longShotWheelAwaiting_ = false;
+    bool longShotWheelSawMotion_ = false;
+    qint64 longShotWheelLastMotionAt_ = 0;
+    qint64 longShotWheelSentAt_ = 0;
+    int longShotWheelLastDirection_ = -1;
+    int longShotWheelLastMethod_ = -1;
+    quint64 longShotManualInputSerial_ = 0;
+    QRect longShotOmniTarget_;       // 自动补齐目标（内容坐标，不随画布搬运变化）
+    bool longShotOmniTargetValid_ = false;
     QImage longShotEditorSource_; // 长截图编辑画布的原图（保持原始分辨率）
     QRectF longShotEditorViewport_; // 原图在窗口内等比适配后的显示区域
+    QRectF longShotEditorArea_;     // 顶部栏与底部工具栏之间的可用查看区域
+    QRectF longShotEditorCrop_;     // 裁剪范围（原图像素坐标，不随缩放累计取整误差）
     qreal longShotEditorScale_ = 1.0; // 显示逻辑像素 / 原图像素
+    qreal longShotEditorFitScale_ = 1.0;
+    qreal longShotEditorZoom_ = 1.0;
+    QPointF longShotEditorPan_;
+    QPointF longShotEditorPanStart_;
+    bool longShotEditorPanning_ = false;
+    bool longShotEditorCropEdited_ = false;
     bool longShotEditorActive_ = false;
     QRect longShotGlobal_;        // 长截图选区（全局逻辑坐标）
     bool longShotActive_ = false;

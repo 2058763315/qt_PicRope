@@ -80,6 +80,16 @@ QIcon glyphIcon(const QString &kind)
         p.drawPath(play);
         p.setBrush(Qt::NoBrush);
         p.setPen(QPen(ink, 3.4));
+    } else if (kind == QLatin1String("colors")) {
+        // 取色记录：三张错叠的小色卡
+        p.setPen(QPen(ink, 2.8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.drawRoundedRect(QRectF(8, 11, 16, 20), 3.5, 3.5);
+        p.drawRoundedRect(QRectF(14, 8, 18, 22), 3.5, 3.5);
+        p.save();
+        p.setPen(Qt::NoPen);
+        p.setBrush(ink);
+        p.drawEllipse(QPointF(23, 19), 3.0, 3.0);
+        p.restore();
     } else if (kind == QLatin1String("screenshot")) {
         // 截图：取景框四角 + 中心圆点
         p.drawLine(QPointF(7, 13), QPointF(7, 7));
@@ -381,6 +391,9 @@ ShelfWindow::ShelfWindow(Gallery *gallery, StateStore *store, QWidget *parent)
     recordingsBtn_ = new ShelfButton(btnCol);
     recordingsBtn_->setIcon(glyphIcon(QStringLiteral("recordings")));
     recordingsBtn_->setToolTip(tr("录屏胶卷"));
+    colorHistoryBtn_ = new ShelfButton(btnCol);
+    colorHistoryBtn_->setIcon(glyphIcon(QStringLiteral("colors")));
+    colorHistoryBtn_->setToolTip(tr("取色记录"));
     settingsBtn_ = new ShelfButton(btnCol);
     settingsBtn_->setIcon(glyphIcon(QStringLiteral("gear")));
     settingsBtn_->setToolTip(tr("设置"));
@@ -399,6 +412,7 @@ ShelfWindow::ShelfWindow(Gallery *gallery, StateStore *store, QWidget *parent)
     col->addWidget(basketBtn_, 0, Qt::AlignHCenter);
     col->addWidget(textsBtn_, 0, Qt::AlignHCenter);
     col->addWidget(recordingsBtn_, 0, Qt::AlignHCenter);
+    col->addWidget(colorHistoryBtn_, 0, Qt::AlignHCenter);
     col->addWidget(settingsBtn_, 0, Qt::AlignHCenter);
     col->addWidget(captureBtn_, 0, Qt::AlignHCenter);
     col->addWidget(recordBtn_, 0, Qt::AlignHCenter);
@@ -411,6 +425,8 @@ ShelfWindow::ShelfWindow(Gallery *gallery, StateStore *store, QWidget *parent)
     connect(basketBtn_, &QToolButton::clicked, this, &ShelfWindow::basketRequested);
     connect(textsBtn_, &QToolButton::clicked, this, &ShelfWindow::textsRequested);
     connect(recordingsBtn_, &QToolButton::clicked, this, &ShelfWindow::recordingsRequested);
+    connect(colorHistoryBtn_, &QToolButton::clicked,
+            this, &ShelfWindow::colorHistoryRequested);
     connect(settingsBtn_, &QToolButton::clicked, this, &ShelfWindow::settingsRequested);
     connect(captureBtn_, &QToolButton::clicked, this, &ShelfWindow::captureRequested);
     connect(recordBtn_, &QToolButton::clicked, this, &ShelfWindow::recordRequested);
@@ -463,6 +479,13 @@ void ShelfWindow::updateBadges()
             ? tr("录屏胶卷 · %1 个").arg(recordings)
             : tr("录屏胶卷"));
     }
+    if (colorHistoryBtn_) {
+        const int colors = store_->state.colorHistory.size();
+        colorHistoryBtn_->setBadge(colors);
+        colorHistoryBtn_->setToolTip(colors > 0
+            ? tr("取色记录 · %1 种颜色").arg(colors)
+            : tr("取色记录"));
+    }
 }
 
 void ShelfWindow::refreshMenuButtons()
@@ -472,6 +495,7 @@ void ShelfWindow::refreshMenuButtons()
     if (basketBtn_) basketBtn_->setVisible(s.ropeShowBasket);
     if (textsBtn_) textsBtn_->setVisible(s.ropeShowTexts);
     if (recordingsBtn_) recordingsBtn_->setVisible(s.ropeShowRecordings);
+    if (colorHistoryBtn_) colorHistoryBtn_->setVisible(s.ropeShowColorHistory);
     if (settingsBtn_) settingsBtn_->setVisible(s.ropeShowSettings);
     if (captureBtn_) captureBtn_->setVisible(s.ropeShowCapture);
     if (recordBtn_) recordBtn_->setVisible(s.ropeShowRecord);
@@ -483,7 +507,7 @@ QRect ShelfWindow::dockRect() const
 {
     QWidget *self = const_cast<ShelfWindow *>(this);
     QRect r;
-    for (ShelfButton *btn : { basketBtn_, textsBtn_, recordingsBtn_, settingsBtn_,
+    for (ShelfButton *btn : { basketBtn_, textsBtn_, recordingsBtn_, colorHistoryBtn_, settingsBtn_,
                               captureBtn_, recordBtn_, pickerBtn_, hideBtn_ }) {
         if (!btn || btn->isHidden()) continue;
         const QRect b(btn->mapTo(self, QPoint(0, 0)), btn->size());

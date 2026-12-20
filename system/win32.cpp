@@ -4,6 +4,7 @@
 #include <QCursor>
 #include <QKeySequence>
 #include <QScreen>
+#include <QVector>
 #include <QWindow>
 #include <QDir>
 
@@ -11,8 +12,18 @@
 #include <shellscalingapi.h>
 #include <dwmapi.h>
 #include <shlobj.h>
+#include <uiautomationclient.h>
 #include <utility>
 #include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <deque>
+#include <mutex>
+#include <thread>
+#include <vector>
+
+#include "comptr.h"
 
 // =====================================================================
 //  显示器（基于 Qt QScreen 逻辑坐标，跨 DPI 更省心）
@@ -78,6 +89,735 @@ QPoint cursorPos()
 bool asyncKeyDown(int key)
 {
     return (GetAsyncKeyState(key) & 0x8000) != 0;
+}
+
+bool sendWheel(const QPoint &globalLogical, int delta, bool horizontal,
+               bool shiftFallback)
+{
+    Q_UNUSED(globalLogical)
+
+    INPUT inputs[3]{};
+    UINT count = 0;
+    if (horizontal && shiftFallback) {
+        inputs[count].type = INPUT_KEYBOARD;
+        inputs[count].ki.wVk = VK_SHIFT;
+        ++count;
+    }
+
+    INPUT &mouse = inputs[count++];
+    mouse.type = INPUT_MOUSE;
+    if (horizontal && !shiftFallback) {
+        mouse.mi.dwFlags = MOUSEEVENTF_HWHEEL;
+        mouse.mi.mouseData = static_cast<DWORD>(delta);
+    } else {
+        mouse.mi.dwFlags = MOUSEEVENTF_WHEEL;
+        // 横向滚轮不可用时，用 Shift + 纵向滚轮作为回退。
+        mouse.mi.mouseData = static_cast<DWORD>(
+            horizontal ? -delta : delta);
+    }
+
+    if (horizontal && shiftFallback) {
+        inputs[count].type = INPUT_KEYBOARD;
+        inputs[count].ki.wVk = VK_SHIFT;
+        inputs[count].ki.dwFlags = KEYEVENTF_KEYUP;
+        ++count;
+    }
+    return SendInput(count, inputs, sizeof(INPUT)) == count;
+}
+
+namespace {
+
+constexpr int kMouseWheelMessage = 0x020A;   // WM_MOUSEWHEEL
+constexpr int kMouseHWheelMessage = 0x020E;  // WM_MOUSEHWHEEL
+constexpr int kWheelDetent = 120;
+constexpr int kMaxQueuedWheels = 6;
+
+struct Win32WheelStep {
+    int direction = 0;
+    int method = 0;
+    POINT point{};
+};
+
+struct MonitorSearch {
+    QString name;
+    QRect rect;
+};
+
+BOOL CALLBACK findMonitorProc(HMONITOR monitor, HDC, LPRECT, LPARAM data)
+{
+    auto *search = reinterpret_cast<MonitorSearch *>(data);
+    MONITORINFOEXW info{};
+    info.cbSize = sizeof(info);
+    if (!GetMonitorInfoW(monitor, &info)) return TRUE;
+    const QString device = QString::fromWCharArray(info.szDevice);
+    if (device.compare(search->name, Qt::CaseInsensitive) == 0) {
+        search->rect = QRect(info.rcMonitor.left, info.rcMonitor.top,
+                             info.rcMonitor.right - info.rcMonitor.left,
+                             info.rcMonitor.bottom - info.rcMonitor.top);
+        return FALSE;
+    }
+    return TRUE;
+}
+
+QRect monitorPhysicalRect(QScreen *screen)
+{
+    if (!screen) return QRect();
+    MonitorSearch search;
+    search.name = screen->name();
+    EnumDisplayMonitors(nullptr, nullptr, findMonitorProc,
+                        reinterpret_cast<LPARAM>(&search));
+    if (!search.rect.isEmpty()) return search.rect;
+
+    const QRect geometry = screen->geometry();
+    const qreal ratio = qMax<qreal>(1.0, screen->devicePixelRatio());
+    return QRect(qRound(geometry.left() * ratio),
+                 qRound(geometry.top() * ratio),
+                 qRound(geometry.width() * ratio),
+                 qRound(geometry.height() * ratio));
+}
+
+QRect logicalRectToPhysical(QScreen *screen, const QRect &logical)
+{
+    if (!screen || logical.isEmpty()) return QRect();
+    const QRect geometry = screen->geometry();
+    const QRect monitor = monitorPhysicalRect(screen);
+    if (geometry.width() <= 0 || geometry.height() <= 0
+        || monitor.width() <= 0 || monitor.height() <= 0) {
+        return QRect();
+    }
+    const qreal ratioX = qreal(monitor.width()) / geometry.width();
+    const qreal ratioY = qreal(monitor.height()) / geometry.height();
+    const qreal left = (logical.left() - geometry.left()) * ratioX;
+    const qreal right = (logical.left() + logical.width() - geometry.left()) * ratioX;
+    const qreal top = (logical.top() - geometry.top()) * ratioY;
+    const qreal bottom = (logical.top() + logical.height() - geometry.top()) * ratioY;
+    return QRect(monitor.left() + qRound(left),
+                 monitor.top() + qRound(top),
+                 qMax(1, qRound(right) - qRound(left)),
+                 qMax(1, qRound(bottom) - qRound(top)));
+}
+
+POINT logicalPointToPhysical(const QPoint &logical)
+{
+    QScreen *screen = QGuiApplication::screenAt(logical);
+    if (!screen) screen = QGuiApplication::primaryScreen();
+    if (!screen) return POINT{ logical.x(), logical.y() };
+    const QRect geometry = screen->geometry();
+    const QRect monitor = monitorPhysicalRect(screen);
+    if (geometry.width() <= 0 || geometry.height() <= 0
+        || monitor.width() <= 0 || monitor.height() <= 0) {
+        return POINT{ logical.x(), logical.y() };
+    }
+    const qreal ratioX = qreal(monitor.width()) / geometry.width();
+    const qreal ratioY = qreal(monitor.height()) / geometry.height();
+    return POINT{
+        monitor.left() + qRound((logical.x() - geometry.left()) * ratioX),
+        monitor.top() + qRound((logical.y() - geometry.top()) * ratioY)
+    };
+}
+
+bool automationScroll(const QVector<POINT> &points, int direction, DWORD targetPid)
+{
+    if (points.isEmpty() || direction < WheelBridge::Down
+        || direction > WheelBridge::Left) {
+        return false;
+    }
+    ComPtr<IUIAutomation> automation;
+    if (FAILED(CoCreateInstance(CLSID_CUIAutomation, nullptr,
+                                CLSCTX_INPROC_SERVER, IID_IUIAutomation,
+                                reinterpret_cast<void **>(&automation)))) {
+        return false;
+    }
+    ComPtr<IUIAutomationTreeWalker> walker;
+    if (FAILED(automation->get_ControlViewWalker(&walker)) || !walker)
+        return false;
+
+    const bool horizontal =
+        direction == WheelBridge::Right || direction == WheelBridge::Left;
+    const ScrollAmount amount = horizontal
+        ? (direction == WheelBridge::Right
+               ? ScrollAmount_SmallIncrement : ScrollAmount_SmallDecrement)
+        : (direction == WheelBridge::Down
+               ? ScrollAmount_SmallIncrement : ScrollAmount_SmallDecrement);
+
+    for (const POINT &point : points) {
+        ComPtr<IUIAutomationElement> element;
+        if (FAILED(automation->ElementFromPoint(point, &element)) || !element)
+            continue;
+        for (int depth = 0; depth < 10 && element; ++depth) {
+            int pid = 0;
+            if (FAILED(element->get_CurrentProcessId(&pid))
+                || (targetPid != 0 && DWORD(pid) != targetPid)) {
+                break;
+            }
+            ComPtr<IUIAutomationScrollPattern> pattern;
+            if (SUCCEEDED(element->GetCurrentPatternAs(
+                    UIA_ScrollPatternId, IID_IUIAutomationScrollPattern,
+                    reinterpret_cast<void **>(&pattern)))
+                && pattern) {
+                WINBOOL scrollable = FALSE;
+                const HRESULT state = horizontal
+                    ? pattern->get_CurrentHorizontallyScrollable(&scrollable)
+                    : pattern->get_CurrentVerticallyScrollable(&scrollable);
+                if (SUCCEEDED(state) && scrollable) {
+                    const HRESULT scrolled = horizontal
+                        ? pattern->Scroll(amount, ScrollAmount_NoAmount)
+                        : pattern->Scroll(ScrollAmount_NoAmount, amount);
+                    if (SUCCEEDED(scrolled)) return true;
+                }
+            }
+            ComPtr<IUIAutomationElement> parent;
+            if (FAILED(walker->GetParentElement(element, &parent)) || !parent)
+                break;
+            element = std::move(parent);
+        }
+    }
+    return false;
+}
+
+// WH_MOUSE_LL 在安装钩子的线程中回调，各桥之间不能共享目标指针。
+thread_local Win32::WheelBridgeImpl *currentWheelBridge = nullptr;
+
+} // namespace
+
+struct WheelBridgeImpl {
+    QVector<QRect> physicalAreas;
+    QVector<POINT> candidatePoints;
+    std::vector<HWND> ignoredRoots;
+    HWND root = nullptr;
+    DWORD targetPid = 0;
+    DWORD targetThread = 0;
+
+    std::atomic<int> axis{ static_cast<int>(WheelBridge::Axis::Vertical) };
+    std::atomic<int> horizontalMethod{ -1 };
+    std::atomic<bool> manualIntercept{ true };
+    std::atomic<bool> active{ false };
+    std::atomic<bool> stopping{ false };
+    std::atomic<bool> replayDenied{ false };
+    std::atomic<quint64> physicalWheelSerial{ 0 };
+
+    std::thread worker;
+    std::mutex readyMutex;
+    std::condition_variable readyCv;
+    bool hookReady = false;
+    bool hookInstalled = false;
+    DWORD workerThread = 0;
+    bool comInitialized = false;
+    DWORD comThread = 0;
+
+    std::mutex queueMutex;
+    std::deque<Win32WheelStep> queue;
+    struct Accumulator {
+        int fraction = 0;
+        int direction = -1;
+        DWORD time = 0;
+    } verticalInput, horizontalInput;
+    Win32WheelStep manualStep{-1, 0, {}};
+
+    void resetQueueLocked()
+    {
+        queue.clear();
+        verticalInput = {};
+        horizontalInput = {};
+        manualStep.direction = -1;
+    }
+
+    bool ignored(HWND window) const
+    {
+        if (!window) return false;
+        const HWND top = GetAncestor(window, GA_ROOT);
+        return std::find(ignoredRoots.cbegin(), ignoredRoots.cend(), top)
+            != ignoredRoots.cend();
+    }
+
+    bool sameTarget(HWND window) const
+    {
+        if (!root || !window) return false;
+        const HWND top = GetAncestor(window, GA_ROOT);
+        if (top != root || ignored(window)) return false;
+        DWORD pid = 0;
+        return GetWindowThreadProcessId(root, &pid) == targetThread
+            && pid == targetPid
+            && IsWindowVisible(root) && IsWindowEnabled(root)
+            && !IsIconic(root);
+    }
+
+    bool pointInArea(const POINT &point) const
+    {
+        for (const QRect &area : physicalAreas) {
+            if (area.contains(point.x, point.y)) return true;
+        }
+        return false;
+    }
+
+    bool handleWheel(WPARAM message, const MSLLHOOKSTRUCT *data)
+    {
+        if (!active.load(std::memory_order_acquire)
+            || stopping.load(std::memory_order_acquire)
+            || !data) {
+            return false;
+        }
+        if ((data->flags & (LLMHF_INJECTED | LLMHF_LOWER_IL_INJECTED)) != 0)
+            return false;
+        if (!pointInArea(data->pt)) return false;
+        if (!sameTarget(WindowFromPoint(data->pt))) return false;
+
+        const auto down = [](int key) {
+            return (GetAsyncKeyState(key) & 0x8000) != 0;
+        };
+        if (down(VK_CONTROL) || down(VK_MENU) || down(VK_LWIN) || down(VK_RWIN))
+            return false;
+
+        const int rawDelta = int(qint16(HIWORD(data->mouseData)));
+        if (rawDelta == 0) return false;
+        physicalWheelSerial.fetch_add(1, std::memory_order_relaxed);
+        if (replayDenied.load(std::memory_order_acquire)
+            || !manualIntercept.load(std::memory_order_acquire)) {
+            return false;
+        }
+        const bool sideWheel = message == kMouseHWheelMessage;
+        const bool shift = down(VK_SHIFT);
+        const WheelBridge::Axis currentAxis =
+            static_cast<WheelBridge::Axis>(axis.load(std::memory_order_relaxed));
+
+        int direction = -1;
+        int method = static_cast<int>(WheelBridge::HorizontalMethod::NativeWheel);
+        if (currentAxis == WheelBridge::Axis::Vertical) {
+            if (sideWheel || shift) return false;
+            direction = rawDelta < 0 ? WheelBridge::Down : WheelBridge::Up;
+        } else if (currentAxis == WheelBridge::Axis::Horizontal) {
+            direction = (sideWheel ? rawDelta > 0 : rawDelta < 0)
+                ? WheelBridge::Right : WheelBridge::Left;
+            if (sideWheel) {
+                method = static_cast<int>(WheelBridge::HorizontalMethod::NativeWheel);
+            } else if (shift) {
+                method = static_cast<int>(WheelBridge::HorizontalMethod::ShiftWheel);
+            }
+        } else {
+            if (sideWheel) {
+                direction = rawDelta > 0 ? WheelBridge::Right : WheelBridge::Left;
+                method = static_cast<int>(WheelBridge::HorizontalMethod::NativeWheel);
+            } else if (shift) {
+                direction = rawDelta < 0 ? WheelBridge::Right : WheelBridge::Left;
+                method = static_cast<int>(WheelBridge::HorizontalMethod::ShiftWheel);
+            } else {
+                direction = rawDelta < 0 ? WheelBridge::Down : WheelBridge::Up;
+            }
+        }
+        if (direction < 0) return false;
+
+        const DWORD time = data->time;
+        {
+            std::lock_guard<std::mutex> lock(queueMutex);
+            if (!manualIntercept.load() || replayDenied.load()
+                || axis.load() != static_cast<int>(currentAxis)) return false;
+            // 触控板斜向滚动交错上报两轴增量，不能互相清零。
+            auto &input = direction == WheelBridge::Left || direction == WheelBridge::Right
+                ? horizontalInput : verticalInput;
+            if (input.direction != direction || DWORD(time - input.time) > 800)
+                input.fraction = 0;
+            input.direction = direction;
+            input.time = time;
+            input.fraction += qAbs(rawDelta);
+            const int steps = input.fraction / kWheelDetent;
+            input.fraction %= kWheelDetent;
+            // 回滚时立即取消同轴积压的反向步进，保留触控板另一轴的输入。
+            if (steps > 0) {
+                queue.erase(std::remove_if(queue.begin(), queue.end(), [direction](const auto &step) {
+                    return step.direction == (direction + 2) % 4;
+                }), queue.end());
+            }
+            for (int i = 0; i < steps && queue.size() < kMaxQueuedWheels; ++i)
+                queue.push_back({ direction, method, data->pt });
+        }
+        // 即使当前只累计了半个滚轮档位，也会拦下原始事件，避免页面先跳走。
+        return true;
+    }
+
+    HWND scrollOwner(HWND hit, HWND *control) const
+    {
+        *control = nullptr;
+        HWND candidate = hit;
+        for (int depth = 0; depth < 32 && candidate; ++depth) {
+            const LONG_PTR style = GetWindowLongPtrW(candidate, GWL_STYLE);
+            if ((style & WS_HSCROLL) != 0) return candidate;
+            if (candidate == root) break;
+            wchar_t className[64]{};
+            GetClassNameW(candidate, className, 64);
+            if ((style & WS_CHILD) != 0 && !(style & (SBS_VERT | SBS_SIZEBOX | SBS_SIZEGRIP))
+                && QString::fromWCharArray(className)
+                       .compare(QStringLiteral("ScrollBar"), Qt::CaseInsensitive) == 0) {
+                *control = candidate;
+                return GetParent(candidate);
+            }
+            candidate = GetParent(candidate);
+        }
+        // 某些自绘控件实现 WM_HSCROLL 但未设置 WS_HSCROLL。
+        return hit;
+    }
+
+    bool postStep(int direction, WheelBridge::HorizontalMethod method)
+    {
+        if (!root || !active.load(std::memory_order_acquire) || replayDenied.load()
+            || direction < WheelBridge::Down || direction > WheelBridge::Left) return false;
+        POINT point{};
+        HWND hit = nullptr;
+        // 手动重放及同一步的横向重试沿用原始命中点，避免滚动另一栏。
+        bool manual = false;
+        {
+            std::lock_guard<std::mutex> lock(queueMutex);
+            manual = manualStep.direction == direction;
+            if (manual) point = manualStep.point;
+        }
+        if (manual) {
+            hit = WindowFromPoint(point);
+            if (!sameTarget(hit) || !IsWindowEnabled(hit) || IsHungAppWindow(hit)) return false;
+        }
+        for (const POINT &candidate : candidatePoints) {
+            if (hit) break;
+            const HWND found = WindowFromPoint(candidate);
+            if (sameTarget(found) && IsWindowEnabled(found)
+                && !IsHungAppWindow(found)) {
+                point = candidate;
+                hit = found;
+                break;
+            }
+        }
+        if (!hit) return false;
+
+        const bool horizontal =
+            direction == WheelBridge::Right || direction == WheelBridge::Left;
+        if (horizontal && method == WheelBridge::HorizontalMethod::Automation) {
+            QVector<POINT> points;
+            if (manual) points.append(point);
+            for (const POINT &candidate : candidatePoints) {
+                bool exists = false;
+                for (const POINT &existing : points) {
+                    if (existing.x == candidate.x && existing.y == candidate.y) {
+                        exists = true;
+                        break;
+                    }
+                }
+                if (!exists) points.append(candidate);
+            }
+            return automationScroll(points, direction, targetPid);
+        }
+        const int sign =
+            (direction == WheelBridge::Down || direction == WheelBridge::Right)
+            ? 1 : -1;
+        UINT message = WM_MOUSEWHEEL;
+        WPARAM wParam = 0;
+        HWND destination = hit;
+        LPARAM lParam = MAKELPARAM(static_cast<WORD>(point.x),
+                                   static_cast<WORD>(point.y));
+
+        const auto word = [](int value) {
+            return static_cast<WORD>(static_cast<qint16>(value));
+        };
+        if (horizontal) {
+            if (method == WheelBridge::HorizontalMethod::HorizontalScroll) {
+                HWND control = nullptr;
+                destination = scrollOwner(hit, &control);
+                message = WM_HSCROLL;
+                wParam = MAKEWPARAM(
+                    sign > 0 ? SB_LINERIGHT : SB_LINELEFT, 0);
+                lParam = reinterpret_cast<LPARAM>(control);
+            } else if (method == WheelBridge::HorizontalMethod::ShiftWheel) {
+                message = WM_MOUSEWHEEL;
+                wParam = MAKEWPARAM(MK_SHIFT, word(-sign * kWheelDetent));
+            } else {
+                message = WM_MOUSEHWHEEL;
+                wParam = MAKEWPARAM(0, word(sign * kWheelDetent));
+            }
+        } else {
+            message = WM_MOUSEWHEEL;
+            wParam = MAKEWPARAM(0, word(sign > 0
+                ? -kWheelDetent : kWheelDetent));
+        }
+
+        if (!sameTarget(destination) || !IsWindowEnabled(destination)
+            || IsHungAppWindow(destination)) {
+            return false;
+        }
+        if (PostMessageW(destination, message, wParam, lParam)) return true;
+        if (GetLastError() == ERROR_ACCESS_DENIED) {
+            // 目标进程权限更高时不能再拦截原始滚轮，否则用户会完全滚不动。
+            replayDenied.store(true, std::memory_order_release);
+            std::lock_guard<std::mutex> lock(queueMutex);
+            resetQueueLocked();
+        }
+        return false;
+    }
+
+    void workerMain()
+    {
+        MSG message{};
+        PeekMessageW(&message, nullptr, 0, 0, PM_NOREMOVE);
+        {
+            std::lock_guard<std::mutex> lock(readyMutex);
+            workerThread = GetCurrentThreadId();
+        }
+        readyCv.notify_all();
+
+        currentWheelBridge = this;
+        HHOOK hook = SetWindowsHookExW(
+            WH_MOUSE_LL,
+            [](int code, WPARAM wParam, LPARAM lParam) -> LRESULT {
+                if (code == HC_ACTION
+                    && (wParam == kMouseWheelMessage
+                        || wParam == kMouseHWheelMessage)) {
+                    Win32::WheelBridgeImpl *impl = currentWheelBridge;
+                    if (impl && impl->handleWheel(
+                            wParam,
+                            reinterpret_cast<const MSLLHOOKSTRUCT *>(lParam))) {
+                        return 1;
+                    }
+                }
+                return CallNextHookEx(nullptr, code, wParam, lParam);
+            },
+            GetModuleHandleW(nullptr), 0);
+
+        {
+            std::lock_guard<std::mutex> lock(readyMutex);
+            hookInstalled = hook != nullptr;
+            hookReady = true;
+        }
+        readyCv.notify_all();
+
+        if (hook) {
+            while (!stopping.load(std::memory_order_acquire)) {
+                const BOOL result = GetMessageW(&message, nullptr, 0, 0);
+                if (result <= 0) break;
+                TranslateMessage(&message);
+                DispatchMessageW(&message);
+            }
+            UnhookWindowsHookEx(hook);
+        }
+        currentWheelBridge = nullptr;
+    }
+};
+
+WheelBridge::WheelBridge()
+    : impl_(std::make_unique<WheelBridgeImpl>())
+{
+}
+
+WheelBridge::~WheelBridge()
+{
+    stop();
+}
+
+bool WheelBridge::start(const QRect &globalLogicalArea,
+                        const QList<qintptr> &ignoredWindows, Axis axis)
+{
+    stop();
+    impl_->physicalAreas.clear();
+    impl_->candidatePoints.clear();
+    impl_->ignoredRoots.clear();
+    impl_->root = nullptr;
+    impl_->targetPid = 0;
+    impl_->targetThread = 0;
+    impl_->axis.store(static_cast<int>(axis), std::memory_order_relaxed);
+    impl_->horizontalMethod.store(-1, std::memory_order_relaxed);
+    impl_->manualIntercept.store(true, std::memory_order_relaxed);
+    impl_->replayDenied.store(false, std::memory_order_relaxed);
+    impl_->physicalWheelSerial.store(0, std::memory_order_relaxed);
+    impl_->comInitialized = false;
+    impl_->comThread = 0;
+    {
+        const HRESULT result = CoInitializeEx(
+            nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+        if (SUCCEEDED(result)) {
+            impl_->comInitialized = true;
+            impl_->comThread = GetCurrentThreadId();
+        }
+    }
+    {
+        std::lock_guard<std::mutex> lock(impl_->queueMutex);
+        impl_->resetQueueLocked();
+    }
+    {
+        std::lock_guard<std::mutex> lock(impl_->readyMutex);
+        impl_->hookReady = false;
+        impl_->hookInstalled = false;
+        impl_->workerThread = 0;
+    }
+    impl_->stopping.store(false, std::memory_order_release);
+
+    const QList<QScreen *> screens = QGuiApplication::screens();
+    for (QScreen *screen : screens) {
+        if (!screen) continue;
+        const QRect inter = screen->geometry().intersected(globalLogicalArea);
+        const QRect physical = logicalRectToPhysical(screen, inter);
+        if (!physical.isEmpty()) impl_->physicalAreas.append(physical);
+    }
+    if (impl_->physicalAreas.isEmpty()) {
+        QScreen *screen = QGuiApplication::screenAt(globalLogicalArea.center());
+        if (!screen) screen = QGuiApplication::primaryScreen();
+        const QRect physical = logicalRectToPhysical(screen, globalLogicalArea);
+        if (!physical.isEmpty()) impl_->physicalAreas.append(physical);
+    }
+
+    for (qintptr raw : ignoredWindows) {
+        const HWND window = reinterpret_cast<HWND>(raw);
+        const HWND top = window ? GetAncestor(window, GA_ROOT) : nullptr;
+        if (top && std::find(impl_->ignoredRoots.cbegin(),
+                             impl_->ignoredRoots.cend(), top)
+                       == impl_->ignoredRoots.cend()) {
+            impl_->ignoredRoots.push_back(top);
+        }
+    }
+
+    static constexpr int kGridOrder[9] = { 4, 0, 1, 2, 3, 5, 6, 7, 8 };
+    QVector<POINT> gridPoints;
+    for (int index : kGridOrder) {
+        const int col = index % 3;
+        const int row = index / 3;
+        const QPoint logical(
+            globalLogicalArea.left()
+                + globalLogicalArea.width() * (col + 1) / 4,
+            globalLogicalArea.top()
+                + globalLogicalArea.height() * (row + 1) / 4);
+        gridPoints.append(logicalPointToPhysical(logical));
+    }
+
+    for (const POINT &point : gridPoints) {
+        const HWND hit = WindowFromPoint(point);
+        if (!hit || impl_->ignored(hit)) continue;
+        const HWND top = GetAncestor(hit, GA_ROOT);
+        if (!top || !IsWindowVisible(top) || !IsWindowEnabled(top)
+            || IsIconic(top)) {
+            continue;
+        }
+        DWORD pid = 0;
+        const DWORD thread = GetWindowThreadProcessId(top, &pid);
+        if (!thread || !pid) continue;
+        impl_->root = top;
+        impl_->targetPid = pid;
+        impl_->targetThread = thread;
+        impl_->candidatePoints = gridPoints;
+        break;
+    }
+    if (!impl_->root) return false;
+
+    // 去掉不属于目标窗口的候选点，后续重放只在同一顶层窗口内选点。
+    QVector<POINT> validPoints;
+    for (const POINT &point : gridPoints) {
+        if (impl_->sameTarget(WindowFromPoint(point)))
+            validPoints.append(point);
+    }
+    if (validPoints.isEmpty()) {
+        impl_->root = nullptr;
+        return false;
+    }
+    impl_->candidatePoints = validPoints;
+
+    impl_->worker = std::thread([this] { impl_->workerMain(); });
+    {
+        std::unique_lock<std::mutex> lock(impl_->readyMutex);
+        if (!impl_->readyCv.wait_for(lock, std::chrono::milliseconds(800),
+                                     [this] { return impl_->hookReady; })
+            || !impl_->hookInstalled) {
+            lock.unlock();
+            stop();
+            return false;
+        }
+    }
+    impl_->active.store(true, std::memory_order_release);
+    return true;
+}
+
+void WheelBridge::stop()
+{
+    if (!impl_) return;
+    impl_->active.store(false, std::memory_order_release);
+    if (!impl_->worker.joinable()) return;
+    impl_->stopping.store(true, std::memory_order_release);
+    {
+        std::lock_guard<std::mutex> lock(impl_->readyMutex);
+        if (impl_->workerThread != 0)
+            PostThreadMessageW(impl_->workerThread, WM_QUIT, 0, 0);
+    }
+    impl_->worker.join();
+    {
+        std::lock_guard<std::mutex> lock(impl_->queueMutex);
+        impl_->resetQueueLocked();
+    }
+    if (impl_->comInitialized && impl_->comThread == GetCurrentThreadId()) {
+        CoUninitialize();
+        impl_->comInitialized = false;
+        impl_->comThread = 0;
+    }
+}
+
+bool WheelBridge::isActive() const
+{
+    return impl_ && impl_->active.load(std::memory_order_acquire);
+}
+
+void WheelBridge::setAxis(Axis axis)
+{
+    if (!impl_) return;
+    std::lock_guard<std::mutex> lock(impl_->queueMutex);
+    if (impl_->axis.exchange(static_cast<int>(axis)) != static_cast<int>(axis))
+        impl_->resetQueueLocked();
+}
+
+void WheelBridge::setHorizontalMethod(HorizontalMethod method)
+{
+    if (impl_) {
+        impl_->horizontalMethod.store(
+            static_cast<int>(method), std::memory_order_relaxed);
+    }
+}
+
+void WheelBridge::setManualIntercept(bool enabled)
+{
+    if (!impl_) return;
+    std::lock_guard<std::mutex> lock(impl_->queueMutex);
+    impl_->manualIntercept.store(enabled);
+    if (!enabled) impl_->resetQueueLocked();
+}
+
+quint64 WheelBridge::manualInputSerial() const
+{
+    return impl_ ? impl_->physicalWheelSerial.load(std::memory_order_relaxed) : 0;
+}
+
+int WheelBridge::pendingSteps() const
+{
+    if (!impl_) return 0;
+    std::lock_guard<std::mutex> lock(impl_->queueMutex);
+    return int(impl_->queue.size());
+}
+
+void WheelBridge::clearQueuedSteps()
+{
+    if (!impl_) return;
+    std::lock_guard<std::mutex> lock(impl_->queueMutex);
+    impl_->resetQueueLocked();
+}
+
+bool WheelBridge::takeStep(int *direction, int *horizontalMethod)
+{
+    if (!impl_) return false;
+    std::lock_guard<std::mutex> lock(impl_->queueMutex);
+    if (impl_->queue.empty()) return false;
+    const Win32WheelStep step = impl_->queue.front();
+    impl_->queue.pop_front();
+    impl_->manualStep = step;
+    if (direction) *direction = step.direction;
+    if (horizontalMethod) {
+        const int preferred = impl_->horizontalMethod.load();
+        const bool horizontal = step.direction == Left || step.direction == Right;
+        *horizontalMethod = horizontal && preferred >= 0 ? preferred : step.method;
+    }
+    return true;
+}
+
+bool WheelBridge::sendStep(int direction, HorizontalMethod horizontalMethod)
+{
+    return impl_ && impl_->postStep(direction, horizontalMethod);
 }
 
 QString screenshotsFolder()

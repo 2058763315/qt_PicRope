@@ -2,6 +2,7 @@
 
 #include "themes.h"
 #include "state.h"
+#include "scrollstitcher.h"
 #include "texttools.h"
 #include "win32.h"
 
@@ -20,7 +21,6 @@
 #include <QFileInfo>
 #include <QFontMetrics>
 #include <QFrame>
-#include <QGraphicsDropShadowEffect>
 #include <QGridLayout>
 #include <QGuiApplication>
 #include <QHBoxLayout>
@@ -34,9 +34,11 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QPixmap>
+#include <QPointer>
 #include <QPolygonF>
 #include <QPushButton>
 #include <QResizeEvent>
+#include <QRunnable>
 #include <QScreen>
 #include <QSettings>
 #include <QShowEvent>
@@ -44,8 +46,11 @@
 #include <QStackedWidget>
 #include <QStringList>
 #include <QTimer>
+#include <QThreadPool>
 #include <QWheelEvent>
 #include <QtMath>
+#include <algorithm>
+#include <functional>
 #include "dialog.h"
 
 namespace {
@@ -595,8 +600,9 @@ protected:
     }
 };
 
-// 长截图期间的取景框：边框画在选区外侧 2px 内，选区内部完全透明，
-// 这样既能看见正在截取的范围，又不会被抓屏拍进画面。
+// 长截图期间的取景框：边框与选区之间保留透明间隔，且不生成系统投影。
+// 高 DPI 下窗口坐标会取整，紧贴选区的 2px 外框仍可能压进一个物理像素，
+// 所以必须把主题色边框放到选区之外足够远的位置。
 class LongShotFrameWindow : public QWidget
 {
 public:
@@ -604,13 +610,16 @@ public:
         : QWidget(parent)
     {
         static constexpr int kBorder = 2;
+        static constexpr int kGap = 6;
         setWindowFlags(Qt::Tool | Qt::FramelessWindowHint
                        | Qt::WindowStaysOnTopHint
-                       | Qt::WindowTransparentForInput);
+                       | Qt::WindowTransparentForInput
+                       | Qt::NoDropShadowWindowHint);
         setAttribute(Qt::WA_TranslucentBackground);
         setAttribute(Qt::WA_ShowWithoutActivating);
         setAttribute(Qt::WA_TransparentForMouseEvents);
-        setGeometry(globalRect.adjusted(-kBorder, -kBorder, kBorder, kBorder));
+        const int margin = kBorder + kGap;
+        setGeometry(globalRect.adjusted(-margin, -margin, margin, margin));
     }
 
 protected:
@@ -619,12 +628,14 @@ protected:
         static constexpr int kBorder = 2;
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing, false);
-        QPen pen(Accent::strong());
-        pen.setWidth(kBorder);
-        p.setPen(pen);
-        p.setBrush(Qt::NoBrush);
-        p.drawRect(QRectF(rect()).adjusted(kBorder / 2.0, kBorder / 2.0,
-                                           -kBorder / 2.0, -kBorder / 2.0));
+        const QColor color = Accent::strong();
+        const int w = width();
+        const int h = height();
+        p.fillRect(0, 0, w, kBorder, color);
+        p.fillRect(0, h - kBorder, w, kBorder, color);
+        p.fillRect(0, kBorder, kBorder, qMax(0, h - 2 * kBorder), color);
+        p.fillRect(w - kBorder, kBorder, kBorder,
+                   qMax(0, h - 2 * kBorder), color);
     }
 };
 
@@ -642,12 +653,21 @@ public:
         resize(kPad * 2 + kMaxWidth, kPad * 2 + 60);
     }
 
-    void setPreview(const QImage &image)
+    void setPreview(const QImage &source, const QRect &contentRect)
     {
-        image_ = image;
-        if (image_.isNull()) return;
-        const QSize target = image_.size().scaled(QSize(kMaxWidth, kMaxHeight),
-                                                  Qt::KeepAspectRatio);
+        image_ = QImage();
+        if (source.isNull() || contentRect.isEmpty()) {
+            update();
+            return;
+        }
+        const QSize target = contentRect.size().scaled(QSize(kMaxWidth, kMaxHeight),
+                                                       Qt::KeepAspectRatio);
+        image_ = QImage(target, QImage::Format_ARGB32_Premultiplied);
+        image_.fill(Qt::transparent);
+        QPainter painter(&image_);
+        painter.setRenderHint(QPainter::SmoothPixmapTransform, false);
+        painter.drawImage(QRect(QPoint(0, 0), target), source,
+                          QRectF(contentRect));
         resize(target.width() + kPad * 2, target.height() + kPad * 2);
         update();
     }
@@ -665,10 +685,8 @@ protected:
 
         const QRectF area = body.adjusted(kPad, kPad, -kPad, -kPad);
         if (area.width() < 2 || area.height() < 2) return;
-        const QImage scaled = image_.scaled(area.size().toSize(), Qt::KeepAspectRatio,
-                                           Qt::FastTransformation);
-        p.drawImage(QPointF(area.center().x() - scaled.width() / 2.0,
-                            area.center().y() - scaled.height() / 2.0), scaled);
+        p.drawImage(QPointF(area.center().x() - image_.width() / 2.0,
+                            area.center().y() - image_.height() / 2.0), image_);
     }
 
 private:
@@ -904,6 +922,62 @@ void drawShotIcon(QPainter &p, ShotIcon icon, const QRectF &rect, const QColor &
     p.restore();
 }
 
+enum class LongShotModeGlyph {
+    Vertical,
+    Horizontal,
+    Omnidirectional
+};
+
+void drawLongShotModeGlyph(QPainter &p, LongShotModeGlyph glyph,
+                           const QRectF &rect, const QColor &color)
+{
+    if (glyph == LongShotModeGlyph::Vertical) {
+        drawShotIcon(p, ShotIcon::LongShot, rect, color);
+        return;
+    }
+    if (glyph == LongShotModeGlyph::Horizontal) {
+        p.save();
+        p.translate(rect.center());
+        p.rotate(90);
+        p.translate(-rect.center());
+        drawShotIcon(p, ShotIcon::LongShot, rect, color);
+        p.restore();
+        return;
+    }
+
+    const QPointF c = rect.center();
+    const qreal half = 6.4;
+    p.save();
+    p.setRenderHint(QPainter::Antialiasing);
+    p.setPen(QPen(color, 1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.setBrush(Qt::NoBrush);
+    p.drawRect(QRectF(c.x() - half, c.y() - half, half * 2, half * 2));
+
+    // 中间四向箭头表示可以沿任意方向补齐。
+    const qreal reach = 3.9;
+    p.setPen(QPen(color, 1.35, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.drawLine(QPointF(c.x() - reach, c.y()), QPointF(c.x() + reach, c.y()));
+    p.drawLine(QPointF(c.x(), c.y() - reach), QPointF(c.x(), c.y() + reach));
+    const qreal wing = 1.8;
+    p.drawLine(QPointF(c.x() - reach, c.y()),
+               QPointF(c.x() - reach + wing, c.y() - wing));
+    p.drawLine(QPointF(c.x() - reach, c.y()),
+               QPointF(c.x() - reach + wing, c.y() + wing));
+    p.drawLine(QPointF(c.x() + reach, c.y()),
+               QPointF(c.x() + reach - wing, c.y() - wing));
+    p.drawLine(QPointF(c.x() + reach, c.y()),
+               QPointF(c.x() + reach - wing, c.y() + wing));
+    p.drawLine(QPointF(c.x(), c.y() - reach),
+               QPointF(c.x() - wing, c.y() - reach + wing));
+    p.drawLine(QPointF(c.x(), c.y() - reach),
+               QPointF(c.x() + wing, c.y() - reach + wing));
+    p.drawLine(QPointF(c.x(), c.y() + reach),
+               QPointF(c.x() - wing, c.y() + reach - wing));
+    p.drawLine(QPointF(c.x(), c.y() + reach),
+               QPointF(c.x() + wing, c.y() + reach - wing));
+    p.restore();
+}
+
 class ShotIconButton : public QAbstractButton
 {
 public:
@@ -952,6 +1026,127 @@ protected:
 private:
     ShotIcon icon_;
     ShotButtonRole role_;
+};
+
+class LongShotModeOption : public QAbstractButton
+{
+public:
+    LongShotModeOption(LongShotModeGlyph glyph, const QString &text,
+                       QWidget *parent = nullptr)
+        : QAbstractButton(parent), glyph_(glyph)
+    {
+        setText(text);
+        setFocusPolicy(Qt::NoFocus);
+        setCursor(Qt::PointingHandCursor);
+        QFont f = font();
+        f.setPixelSize(13);
+        f.setWeight(QFont::Medium);
+        setFont(f);
+        const QFontMetrics metrics(f);
+        const int width = 10 + 18 + 7 + metrics.horizontalAdvance(text) + 10;
+        setFixedSize(qMax(76, width), 36);
+    }
+
+protected:
+    void enterEvent(QEnterEvent *event) override
+    {
+        QAbstractButton::enterEvent(event);
+        update();
+    }
+
+    void leaveEvent(QEvent *event) override
+    {
+        QAbstractButton::leaveEvent(event);
+        update();
+    }
+
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        const QRectF background = QRectF(rect()).adjusted(1, 1, -1, -1);
+        const bool active = isDown() || underMouse();
+        if (active) {
+            p.setPen(Qt::NoPen);
+            p.setBrush(Accent::soft());
+            p.drawRoundedRect(background, 7, 7);
+        }
+
+        const QColor foreground = active
+            ? Accent::strong() : UiMode::color("#33405A", "#DCE4F2");
+        const QRectF iconRect(9, (height() - 18) / 2.0, 18, 18);
+        drawLongShotModeGlyph(p, glyph_, iconRect, foreground);
+
+        p.setPen(foreground);
+        p.setFont(font());
+        const QRectF textRect(34, 0, width() - 42, height());
+        p.drawText(textRect, Qt::AlignVCenter | Qt::AlignLeft, text());
+    }
+
+private:
+    LongShotModeGlyph glyph_;
+};
+
+class LongShotModePopup : public QWidget
+{
+public:
+    explicit LongShotModePopup(std::function<void(int)> onChosen,
+                               QWidget *parent = nullptr)
+        : QWidget(parent, Qt::Popup | Qt::FramelessWindowHint
+                               | Qt::NoDropShadowWindowHint),
+          onChosen_(std::move(onChosen))
+    {
+        setAttribute(Qt::WA_TranslucentBackground);
+        setAttribute(Qt::WA_DeleteOnClose);
+        setFocusPolicy(Qt::StrongFocus);
+        auto *layout = new QHBoxLayout(this);
+        layout->setContentsMargins(6, 6, 6, 6);
+        layout->setSpacing(2);
+        const struct {
+            LongShotModeGlyph glyph;
+            const char *text;
+        } items[] = {
+            { LongShotModeGlyph::Vertical, QT_TRANSLATE_NOOP("ScreenshotOverlay", "纵向长截图") },
+            { LongShotModeGlyph::Horizontal, QT_TRANSLATE_NOOP("ScreenshotOverlay", "横向长截图") },
+            { LongShotModeGlyph::Omnidirectional, QT_TRANSLATE_NOOP("ScreenshotOverlay", "全向长截图") }
+        };
+        for (int i = 0; i < 3; ++i) {
+            auto *option = new LongShotModeOption(
+                items[i].glyph,
+                QCoreApplication::translate("ScreenshotOverlay", items[i].text),
+                this);
+            connect(option, &QAbstractButton::clicked, this, [this, i]{
+                const auto callback = onChosen_;
+                close();
+                if (callback) callback(i);
+            });
+            layout->addWidget(option);
+        }
+        adjustSize();
+    }
+
+protected:
+    void keyPressEvent(QKeyEvent *event) override
+    {
+        if (event->key() == Qt::Key_Escape) {
+            close();
+            return;
+        }
+        QWidget::keyPressEvent(event);
+    }
+
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        const QRectF body = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
+        p.setPen(QPen(UiMode::color("#D5DDE9", "#3B4658"), 1));
+        p.setBrush(UiMode::color("#FFFFFF", "#252C38"));
+        p.drawRoundedRect(body, 10, 10);
+    }
+
+private:
+    std::function<void(int)> onChosen_;
 };
 
 class ShotColorButton : public QAbstractButton
@@ -1119,7 +1314,7 @@ protected:
                 p.drawEllipse(QPointF(c.x() + 2.5, c.y() - 2), 1.1, 1.1);
                 p.setPen(QPen(foreground, 1.35, Qt::SolidLine, Qt::RoundCap));
                 p.setBrush(Qt::NoBrush);
-                p.drawArc(QRectF(c.x() - 4.3, c.y() - 1.5, 8.6, 6.5),
+                p.drawArc(QRectF(c.x() - 4.3, c.y() - 2.5, 8.6, 6.0),
                           205 * 16, 130 * 16);
                 break;
             }
@@ -1141,18 +1336,24 @@ private:
 class StickerTileButton : public QAbstractButton
 {
 public:
-    StickerTileButton(const QImage &image, const QString &label,
+    StickerTileButton(const QImage &image, bool loading, const QString &label,
                       QWidget *parent = nullptr)
-        : QAbstractButton(parent), image_(image), label_(label)
+        : QAbstractButton(parent), image_(image),
+          label_(label), loading_(loading)
     {
         setFixedSize(136, 146);
         setCheckable(true);
+        setAttribute(Qt::WA_OpaquePaintEvent);
         setCursor(Qt::PointingHandCursor);
         setFocusPolicy(Qt::NoFocus);
         setToolTip(label);
     }
 
     QImage image() const { return image_; }
+    bool isLoading() const { return loading_; }
+    void setImage(const QImage &image) { image_ = image; loading_ = false; update(); }
+    void setLoading(bool loading) { loading_ = loading; update(); }
+    void setLoadingPhase(int phase) { loadingPhase_ = phase; if (loading_) update(); }
     void setRemovable(bool removable) { removable_ = removable; update(); }
 
 protected:
@@ -1176,13 +1377,48 @@ protected:
 
         const QRectF area(background.left() + 15, background.top() + 9,
                           background.width() - 30, 96);
-        const QSize target = image_.size().scaled(area.size().toSize(),
-                                                  Qt::KeepAspectRatio);
-        const QRectF imageRect(area.center().x() - target.width() / 2.0,
-                               area.center().y() - target.height() / 2.0,
-                               target.width(), target.height());
-        p.setRenderHint(QPainter::SmoothPixmapTransform);
-        p.drawImage(imageRect, image_);
+        if (loading_ || image_.isNull()) {
+            const QRectF placeholder = area.adjusted(12, 3, -12, -3);
+            const QColor placeholderFill = UiMode::color("#F3F6FA", "#2D394B");
+            const QColor placeholderLine = UiMode::color("#B8C4D4", "#718198");
+            p.setPen(QPen(placeholderLine, 1.2));
+            p.setBrush(placeholderFill);
+            p.drawRoundedRect(placeholder, 12, 12);
+
+            // 柔和图片占位符，在其上叠加加载圆环。
+            QPainterPath mountains;
+            mountains.moveTo(placeholder.left() + 15, placeholder.bottom() - 15);
+            mountains.lineTo(placeholder.center().x() - 7, placeholder.center().y() + 5);
+            mountains.lineTo(placeholder.center().x() + 3, placeholder.center().y() + 14);
+            mountains.lineTo(placeholder.center().x() + 14, placeholder.center().y() + 2);
+            mountains.lineTo(placeholder.right() - 15, placeholder.bottom() - 15);
+            p.setPen(QPen(placeholderLine, 1.6, Qt::SolidLine,
+                          Qt::RoundCap, Qt::RoundJoin));
+            p.setBrush(Qt::NoBrush);
+            p.drawPath(mountains);
+            p.drawEllipse(QPointF(placeholder.center().x() + 15,
+                                  placeholder.top() + 18), 4.0, 4.0);
+
+            if (loading_) {
+                const QPointF center = placeholder.center();
+                const QRectF ring(center.x() - 12, center.y() - 12, 24, 24);
+                p.setPen(QPen(QColor(placeholderLine.red(), placeholderLine.green(),
+                                     placeholderLine.blue(), 115),
+                              2.4, Qt::SolidLine, Qt::RoundCap));
+                p.setBrush(Qt::NoBrush);
+                p.drawEllipse(ring);
+                p.setPen(QPen(Accent::base(), 2.6, Qt::SolidLine, Qt::RoundCap));
+                p.drawArc(ring, -(loadingPhase_ * 24) * 16, 105 * 16);
+            }
+        } else {
+            const QSize target = image_.size().scaled(area.size().toSize(),
+                                                      Qt::KeepAspectRatio);
+            const QRectF imageRect(area.center().x() - target.width() / 2.0,
+                                   area.center().y() - target.height() / 2.0,
+                                   target.width(), target.height());
+            p.setRenderHint(QPainter::SmoothPixmapTransform);
+            p.drawImage(imageRect, image_);
+        }
 
         QFont labelFont = p.font();
         labelFont.setPixelSize(13);
@@ -1225,6 +1461,8 @@ protected:
 private:
     QImage image_;
     QString label_;
+    bool loading_ = false;
+    int loadingPhase_ = 0;
     bool removable_ = false;
 };
 
@@ -1237,9 +1475,22 @@ public:
         setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     }
 
-    void setImage(const QImage &image)
+    void setImage(const QImage &image, bool loading = false)
     {
         image_ = image;
+        loading_ = loading;
+        update();
+    }
+
+    void setLoadingPhase(int phase)
+    {
+        loadingPhase_ = phase;
+        if (loading_) update();
+    }
+
+    void setLoading(bool loading)
+    {
+        loading_ = loading;
         update();
     }
 
@@ -1272,6 +1523,19 @@ protected:
                                    target.width(), target.height());
             p.setRenderHint(QPainter::SmoothPixmapTransform);
             p.drawImage(imageRect, image_);
+        } else if (loading_) {
+            const QRectF area = canvas.adjusted(26, 22, -26, -22);
+            p.setPen(Qt::NoPen);
+            p.setBrush(UiMode::color("#EEF3F9", "#2B3749"));
+            p.drawRoundedRect(area, 14, 14);
+            const QPointF center = area.center();
+            const QRectF ring(center.x() - 18, center.y() - 18, 36, 36);
+            p.setPen(QPen(UiMode::color("#B6C2D2", "#6E7E94"), 3.0,
+                          Qt::SolidLine, Qt::RoundCap));
+            p.setBrush(Qt::NoBrush);
+            p.drawEllipse(ring);
+            p.setPen(QPen(Accent::base(), 3.2, Qt::SolidLine, Qt::RoundCap));
+            p.drawArc(ring, -(loadingPhase_ * 24) * 16, 105 * 16);
         }
         p.restore();
         p.setPen(QPen(QColor(UiMode::pick("#DFE6F0", "#435168")), 1));
@@ -1281,6 +1545,8 @@ protected:
 
 private:
     QImage image_;
+    bool loading_ = false;
+    int loadingPhase_ = 0;
 };
 
 class StickerTabButton : public QAbstractButton
@@ -1337,6 +1603,40 @@ protected:
     }
 };
 
+class StickerDialogSurface : public QWidget
+{
+public:
+    explicit StickerDialogSurface(QWidget *parent = nullptr)
+        : QWidget(parent)
+    {
+        setAttribute(Qt::WA_TranslucentBackground);
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        const QRectF body = QRectF(rect()).adjusted(18, 18, -18, -18);
+        // 用少量叠层替代对整个弹窗做高斯模糊的 QGraphicsEffect，
+        // 首帧打开更快，同时保留边缘层次。
+        const int alpha = UiMode::isDark() ? 18 : 7;
+        for (int i = 6; i >= 1; --i) {
+            QColor shadow(8, 18, 34);
+            shadow.setAlpha(alpha);
+            p.setPen(Qt::NoPen);
+            p.setBrush(shadow);
+            p.drawRoundedRect(
+                body.adjusted(-i * 1.1, -i * 0.7 + 5,
+                              i * 1.1, i * 1.1 + 5),
+                18 + i * 0.6, 18 + i * 0.6);
+        }
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(UiMode::pick("#FFFFFF", "#222B3A")));
+        p.drawRoundedRect(body, 18, 18);
+    }
+};
+
 class StickerDialog : public QDialog
 {
 public:
@@ -1355,26 +1655,11 @@ public:
         outer->setContentsMargins(0, 0, 0, 0);
         outer->setSpacing(0);
 
-        auto *surfaceHost = new QWidget(this);
-        surfaceHost->setAttribute(Qt::WA_TranslucentBackground);
+        auto *surfaceHost = new StickerDialogSurface(this);
         auto *surfaceLayout = new QGridLayout(surfaceHost);
-        // 阴影只能画在 backdrop 外侧的透明留白里，因此留白必须属于 backdrop 的父级。
         surfaceLayout->setContentsMargins(18, 18, 18, 18);
         surfaceLayout->setSpacing(0);
         outer->addWidget(surfaceHost);
-
-        // 阴影只挂在空的背景层上，不能挂在包含子控件的 card 上。
-        // 父级 QGraphicsEffect 会把整个子树缓存成离屏图，在 125%/150% 缩放下
-        // 子控件局部的抗锯齿重绘可能残留上一行像素（贴图卡片顶部的红边）。
-        auto *backdrop = new QFrame(surfaceHost);
-        backdrop->setObjectName(QStringLiteral("stickerDialogBackdrop"));
-        backdrop->setAttribute(Qt::WA_StyledBackground, true);
-        auto *shadow = new QGraphicsDropShadowEffect(backdrop);
-        shadow->setBlurRadius(30);
-        shadow->setOffset(0, 9);
-        shadow->setColor(QColor(8, 18, 34, UiMode::isDark() ? 125 : 48));
-        backdrop->setGraphicsEffect(shadow);
-        surfaceLayout->addWidget(backdrop, 0, 0);
 
         auto *card = new QFrame(surfaceHost);
         card_ = card;
@@ -1405,15 +1690,6 @@ public:
         builtTab_->setChecked(true);
 
         head->addStretch(1);
-        auto *multiHint = new QLabel(QObject::tr("单选，保留透明背景"), card);
-        multiHint->setObjectName(QStringLiteral("stickerHeaderHint"));
-        head->addWidget(multiHint);
-        head->addSpacing(6);
-        importButton_ = new QPushButton(QObject::tr("导入贴图"), card);
-        importButton_->setObjectName(QStringLiteral("stickerImportButton"));
-        importButton_->setCursor(Qt::PointingHandCursor);
-        importButton_->setFocusPolicy(Qt::NoFocus);
-        head->addWidget(importButton_);
 
         auto *close = new QPushButton(QStringLiteral("×"), card);
         close->setObjectName(QStringLiteral("stickerDialogClose"));
@@ -1452,7 +1728,7 @@ public:
         customPageLayout->setContentsMargins(0, 0, 0, 0);
         customPageLayout->setSpacing(0);
         customEmpty_ = new QLabel(
-            QObject::tr("还没有我的贴画，点击右上角导入贴图"), customPage);
+            QObject::tr("还没有我的贴画，点击右下角导入贴画"), customPage);
         customEmpty_->setObjectName(QStringLiteral("stickerEmptyText"));
         customEmpty_->setAlignment(Qt::AlignLeft | Qt::AlignTop);
         customPageLayout->addWidget(customEmpty_, 0, Qt::AlignLeft | Qt::AlignTop);
@@ -1519,6 +1795,12 @@ public:
         nav->addStretch(1);
         footer->addWidget(navWrap);
         footer->addStretch(1);
+        importButton_ = new QPushButton(QObject::tr("导入贴画"), card);
+        importButton_->setObjectName(QStringLiteral("stickerImportButton"));
+        importButton_->setCursor(Qt::PointingHandCursor);
+        importButton_->setFocusPolicy(Qt::NoFocus);
+        importButton_->setFixedSize(156, 42);
+        footer->addWidget(importButton_);
         useButton_ = new QPushButton(QObject::tr("使用贴画"), card);
         useButton_->setObjectName(QStringLiteral("stickerUseButton"));
         useButton_->setCursor(Qt::PointingHandCursor);
@@ -1550,7 +1832,14 @@ public:
             previewKey_ = 0;
         }
         refreshCurrentPage();
-        updatePreview();
+
+        loadingTimer_ = new QTimer(this);
+        loadingTimer_->setInterval(80);
+        connect(loadingTimer_, &QTimer::timeout,
+                this, &StickerDialog::advanceLoadingAnimation);
+        loadingTimer_->start();
+        // 先让对话框完成首帧显示，再在后台生成 / 解码原始 512px 图片。
+        QTimer::singleShot(35, this, &StickerDialog::beginAsyncLoad);
 
         const QString surfaceColor = UiMode::pick("#FFFFFF", "#222B3A");
         const QString subSurface = UiMode::pick("#F8FAFD", "#1C2534");
@@ -1558,38 +1847,34 @@ public:
         const QString text = UiMode::pick("#172337", "#EEF4FF");
         const QString muted = UiMode::pick("#718096", "#9CACC1");
         const QString hover = UiMode::pick("#EEF3FA", "#303B4E");
-        backdrop->setStyleSheet(
-            QStringLiteral("QFrame#stickerDialogBackdrop{background:%1;border-radius:18px;}")
-                .arg(surfaceColor));
         setStyleSheet(QStringLiteral(
             "QFrame#stickerDialogCard{background:%1;border:1px solid %2;border-radius:18px;}"
             "QFrame#stickerPreviewCard{background:%3;border:1px solid %2;border-radius:14px;}"
             "QLabel#stickerDialogTitle{color:%4;font-size:21px;font-weight:800;}"
-            "QLabel#stickerHeaderHint{color:%5;font-size:13px;}"
             "QLabel#stickerPreviewName{color:%4;font-size:16px;font-weight:750;}"
             "QLabel#stickerPreviewMeta,QLabel#stickerPreviewHint{color:%5;font-size:12px;}"
             "QLabel#stickerPageLabel{color:%5;font-size:13px;min-width:42px;}"
             "QLabel#stickerEmptyText{color:%5;font-size:14px;padding:18px 0;}"
             "QStackedWidget#stickerPages,QWidget#stickerPage{background:transparent;}"
-            "QPushButton#stickerDialogClose{background:transparent;border:0;border-radius:8px;"
+            "QPushButton#stickerDialogClose{background:transparent;border:0;border-radius:14px;"
             "color:%5;font-size:20px;padding:0;}"
-            "QPushButton#stickerDialogClose:hover{background:%6;color:%4;}"
+            "QPushButton#stickerDialogClose:hover{background:#E5484D;color:#FFFFFF;}"
+            "QPushButton#stickerDialogClose:pressed{background:#D83E44;color:#FFFFFF;}"
             "QPushButton#stickerTileRemove{background:%1;border:1px solid %2;"
             "border-radius:11px;color:%5;font-size:14px;padding:0;}"
             "QPushButton#stickerTileRemove:hover{background:#FCE8EB;border-color:#E47782;"
             "color:#C83E49;}"
-            "QPushButton#stickerImportButton{min-height:36px;padding:0 17px;border-radius:9px;"
-            "background:%7;border:1px solid %7;color:white;font-size:13px;font-weight:750;}"
-            "QPushButton#stickerImportButton:hover{background:%8;border-color:%8;}"
+            "QPushButton#stickerUseButton,QPushButton#stickerImportButton{border-radius:10px;"
+            "background:%7;border:1px solid %7;color:white;font-size:14px;font-weight:750;}"
+            "QPushButton#stickerUseButton:hover,QPushButton#stickerImportButton:hover{"
+            "background:%8;border-color:%8;}"
+            "QPushButton#stickerUseButton:disabled,QPushButton#stickerImportButton:disabled{"
+            "background:#BFC8D5;border-color:#BFC8D5;color:#F4F7FB;}"
             "QPushButton#stickerPageButton{min-height:34px;padding:0 15px;border-radius:8px;"
             "background:%6;border:1px solid transparent;color:%5;font-size:13px;}"
             "QPushButton#stickerPageButton:hover{background:%3;color:%4;}"
             "QPushButton#stickerPageButton:disabled{color:#AEB8C7;background:%9;}"
-            "QPushButton#stickerUseButton{border-radius:10px;background:%7;border:1px solid %7;"
-            "color:white;font-size:14px;font-weight:750;}"
-            "QPushButton#stickerUseButton:hover{background:%8;border-color:%8;}"
-            "QPushButton#stickerUseButton:disabled{background:#BFC8D5;border-color:#BFC8D5;"
-            "color:#F4F7FB;}")
+        )
             .arg(surfaceColor, border, subSurface, text, muted, hover,
                  Accent::hex(), Accent::base().darker(112).name(),
                  UiMode::pick("#F2F5F9", "#253043")));
@@ -1604,8 +1889,10 @@ protected:
             if (auto *button = dynamic_cast<StickerTileButton *>(watched)) {
                 const int index = button->property("stickerIndex").toInt();
                 if (index >= 0 && index < entries_.size()) {
+                    const Entry &entry = entries_.at(index);
+                    if (entry.loading || entry.image.isNull()) return true;
                     chosenImages_.clear();
-                    chosenImages_.append(entries_.at(index).image);
+                    chosenImages_.append(entry.image);
                     accept();
                     return true;
                 }
@@ -1620,6 +1907,7 @@ private:
         QString name;
         QString path;
         bool builtIn = false;
+        bool loading = false;
     };
 
     static QImage loadStickerImage(const QString &path)
@@ -1635,18 +1923,17 @@ private:
 
     void loadEntries()
     {
-        const QVector<QImage> stickers = builtInStickers();
         const QStringList builtNames = {
             QObject::tr("心动"), QObject::tr("小星星"), QObject::tr("棉花糖"),
             QObject::tr("墨镜酷仔"), QObject::tr("闪电"), QObject::tr("神秘特工"),
             QObject::tr("橘子猫"), QObject::tr("糯米兔"), QObject::tr("小棕熊"),
             QObject::tr("小柴犬"), QObject::tr("团子熊猫"), QObject::tr("青蛙王子")
         };
-        for (int i = 0; i < stickers.size(); ++i) {
+        for (int i = 0; i < builtNames.size(); ++i) {
             Entry entry;
-            entry.image = stickers.at(i);
-            entry.name = builtNames.value(i, QObject::tr("内置贴画 %1").arg(i + 1));
+            entry.name = builtNames.at(i);
             entry.builtIn = true;
+            entry.loading = true;
             entries_.append(entry);
         }
 
@@ -1656,14 +1943,170 @@ private:
         for (const QString &path : customPaths) {
             const QFileInfo info(path);
             if (!info.exists() || !info.isFile()) continue;
-            const QImage image = loadStickerImage(path);
-            if (image.isNull()) continue;
             Entry entry;
-            entry.image = image;
             entry.name = info.completeBaseName();
             entry.path = path;
+            entry.loading = true;
             entries_.append(entry);
         }
+    }
+
+    class BuiltInLoadTask : public QRunnable
+    {
+    public:
+        explicit BuiltInLoadTask(StickerDialog *dialog) : dialog_(dialog) {}
+        void run() override
+        {
+            const QVector<QImage> images = builtInStickers();
+            const QPointer<StickerDialog> dialog = dialog_;
+            if (!dialog) return;
+            QMetaObject::invokeMethod(dialog.data(), [dialog, images]{
+                if (dialog) dialog->applyBuiltInImages(images);
+            }, Qt::QueuedConnection);
+        }
+
+    private:
+        QPointer<StickerDialog> dialog_;
+    };
+
+    struct CustomJob {
+        QString path;
+    };
+
+    class CustomLoadTask : public QRunnable
+    {
+    public:
+        CustomLoadTask(StickerDialog *dialog, const QVector<CustomJob> &jobs)
+            : dialog_(dialog), jobs_(jobs) {}
+
+        void run() override
+        {
+            QVector<QPair<QString, QImage>> loaded;
+            loaded.reserve(jobs_.size());
+            for (const CustomJob &job : jobs_) {
+                const QImage image = StickerDialog::loadStickerImage(job.path);
+                loaded.append(qMakePair(job.path, image));
+            }
+            const QPointer<StickerDialog> dialog = dialog_;
+            if (!dialog) return;
+            QMetaObject::invokeMethod(dialog.data(), [dialog, loaded]{
+                if (dialog) dialog->applyCustomImages(loaded);
+            }, Qt::QueuedConnection);
+        }
+
+    private:
+        QPointer<StickerDialog> dialog_;
+        QVector<CustomJob> jobs_;
+    };
+
+    void beginAsyncLoad()
+    {
+        if (loadStarted_) return;
+        loadStarted_ = true;
+        QThreadPool::globalInstance()->start(new BuiltInLoadTask(this));
+
+        QVector<CustomJob> customJobs;
+        for (int i = 0; i < entries_.size(); ++i) {
+            const Entry &entry = entries_.at(i);
+            if (!entry.builtIn && entry.loading)
+                customJobs.append({ entry.path });
+        }
+        if (!customJobs.isEmpty())
+            QThreadPool::globalInstance()->start(new CustomLoadTask(this, customJobs));
+    }
+
+    void applyBuiltInImages(const QVector<QImage> &images)
+    {
+        int imageIndex = 0;
+        for (Entry &entry : entries_) {
+            if (!entry.builtIn) continue;
+            if (imageIndex < images.size())
+                entry.image = images.at(imageIndex);
+            ++imageIndex;
+            entry.loading = false;
+        }
+        syncVisibleTiles();
+        updatePreview();
+        updateLoadingTimer();
+    }
+
+    void applyCustomImages(const QVector<QPair<QString, QImage>> &loaded)
+    {
+        for (const auto &item : loaded) {
+            const QString &path = item.first;
+            for (Entry &entry : entries_) {
+                if (entry.builtIn || entry.path != path) continue;
+                entry.image = item.second;
+                entry.loading = false;
+                break;
+            }
+        }
+        syncVisibleTiles();
+        updatePreview();
+        updateLoadingTimer();
+    }
+
+    void syncVisibleTiles()
+    {
+        for (QGridLayout *grid : { builtGrid_, customGrid_ }) {
+            if (!grid) continue;
+            for (int i = 0; i < grid->count(); ++i) {
+                QLayoutItem *item = grid->itemAt(i);
+                if (!item) continue;
+                auto *button = dynamic_cast<StickerTileButton *>(item->widget());
+                if (!button) continue;
+                const int key = button->property("stickerIndex").toInt();
+                if (key < 0 || key >= entries_.size()) continue;
+                const Entry &entry = entries_.at(key);
+                if (!entry.image.isNull()) button->setImage(entry.image);
+                else button->setLoading(entry.loading);
+                button->setLoadingPhase(loadingPhase_);
+            }
+        }
+    }
+
+    void advanceLoadingAnimation()
+    {
+        loadingPhase_ = (loadingPhase_ + 1) % 15;
+        bool anyLoading = false;
+        for (const Entry &entry : entries_) {
+            if (entry.loading) {
+                anyLoading = true;
+                break;
+            }
+        }
+        if (!anyLoading) {
+            if (loadingTimer_) loadingTimer_->stop();
+            syncVisibleTiles();
+            return;
+        }
+        for (QGridLayout *grid : { builtGrid_, customGrid_ }) {
+            if (!grid) continue;
+            for (int i = 0; i < grid->count(); ++i) {
+                QLayoutItem *item = grid->itemAt(i);
+                if (!item) continue;
+                auto *button = dynamic_cast<StickerTileButton *>(item->widget());
+                if (!button) continue;
+                const int key = button->property("stickerIndex").toInt();
+                if (key >= 0 && key < entries_.size() && entries_.at(key).loading)
+                    button->setLoadingPhase(loadingPhase_);
+            }
+        }
+        if (previewWidget_) previewWidget_->setLoadingPhase(loadingPhase_);
+    }
+
+    void updateLoadingTimer()
+    {
+        bool anyLoading = false;
+        for (const Entry &entry : entries_) {
+            if (entry.loading) {
+                anyLoading = true;
+                break;
+            }
+        }
+        if (!loadingTimer_) return;
+        if (anyLoading) loadingTimer_->start();
+        else loadingTimer_->stop();
     }
 
     QVector<int> entryIndicesForTab(int tab) const
@@ -1690,7 +2133,9 @@ private:
     StickerTileButton *makeTile(int index, QWidget *parent)
     {
         const Entry &entry = entries_.at(index);
-        auto *button = new StickerTileButton(entry.image, entry.name, parent);
+        auto *button = new StickerTileButton(entry.image, entry.loading,
+                                             entry.name, parent);
+        button->setLoadingPhase(loadingPhase_);
         button->setProperty("stickerIndex", index);
         button->setChecked(selectedKey_ == index);
         button->installEventFilter(this);
@@ -1776,26 +2221,39 @@ private:
         key = selectedKey_;
         previewKey_ = key;
         if (key < 0) {
-            previewWidget_->setImage(QImage());
+            previewWidget_->setImage(QImage(), false);
             previewName_->setText(QObject::tr("未选择贴画"));
             previewMeta_->clear();
         } else {
             const Entry &entry = entries_.at(key);
-            previewWidget_->setImage(entry.image);
+            previewWidget_->setImage(entry.image, entry.loading);
+            previewWidget_->setLoadingPhase(loadingPhase_);
             previewName_->setText(entry.name);
-            previewMeta_->setText((entry.builtIn
-                ? QObject::tr("内置贴画 · %1 × %2 px")
-                : QObject::tr("我的贴画 · %1 × %2 px"))
-                .arg(entry.image.width()).arg(entry.image.height()));
+            if (entry.loading) {
+                previewMeta_->setText(QObject::tr("正在加载贴画…"));
+            } else if (entry.image.isNull()) {
+                previewMeta_->setText(QObject::tr("图片无法读取"));
+            } else {
+                previewMeta_->setText((entry.builtIn
+                    ? QObject::tr("内置贴画 · %1 × %2 px")
+                    : QObject::tr("我的贴画 · %1 × %2 px"))
+                    .arg(entry.image.width()).arg(entry.image.height()));
+            }
         }
-        if (useButton_) useButton_->setEnabled(selectedKey_ >= 0);
+        const bool ready = selectedKey_ >= 0 && selectedKey_ < entries_.size()
+            && !entries_.at(selectedKey_).loading
+            && !entries_.at(selectedKey_).image.isNull();
+        if (useButton_) useButton_->setEnabled(ready);
     }
 
     void acceptSelection()
     {
         chosenImages_.clear();
-        if (selectedKey_ >= 0 && selectedKey_ < entries_.size())
-            chosenImages_.append(entries_.at(selectedKey_).image);
+        if (selectedKey_ >= 0 && selectedKey_ < entries_.size()) {
+            const Entry &entry = entries_.at(selectedKey_);
+            if (!entry.loading && !entry.image.isNull())
+                chosenImages_.append(entry.image);
+        }
         if (!chosenImages_.isEmpty()) accept();
     }
 
@@ -1889,12 +2347,15 @@ private:
     QPushButton *previousButton_ = nullptr;
     QPushButton *nextButton_ = nullptr;
     QPushButton *useButton_ = nullptr;
+    QTimer *loadingTimer_ = nullptr;
     QVector<Entry> entries_;
     int selectedKey_ = -1;
     QVector<QImage> chosenImages_;
     int previewKey_ = -1;
     int currentTab_ = 0;
     int currentPage_ = 0;
+    int loadingPhase_ = 0;
+    bool loadStarted_ = false;
 };
 
 // 贴图窗口只在截图结果生成后创建，生命周期与截图蒙层相互独立。
@@ -2007,6 +2468,19 @@ private:
 
 } // namespace
 
+void warmUpStickerAssets()
+{
+    class WarmStickerTask : public QRunnable
+    {
+    public:
+        void run() override
+        {
+            builtInStickers();
+        }
+    };
+    QThreadPool::globalInstance()->start(new WarmStickerTask);
+}
+
 ScreenshotOverlay::ScreenshotOverlay(StateStore *store, QWidget *parent)
     : QWidget(parent)
 {
@@ -2026,6 +2500,11 @@ ScreenshotOverlay::ScreenshotOverlay(StateStore *store, QWidget *parent)
     buildToolbars();
     updateUndoRedo();
     updateToolbars();
+}
+
+ScreenshotOverlay::~ScreenshotOverlay()
+{
+    if (longShotWheel_) longShotWheel_->stop();
 }
 
 void ScreenshotOverlay::captureScreens()
@@ -2151,8 +2630,8 @@ void ScreenshotOverlay::buildToolbars()
     addSeparator(mainLayout, toolbar_);
     addTool(Tool::Mosaic, ShotIcon::Mosaic, tr("马赛克 (M)"));
 
-    QAbstractButton *longShotButton = addButton(mainLayout, toolbar_, ShotIcon::LongShot,
-        tr("长截图：滚动窗口自动拼接"), ShotButtonRole::Normal);
+    longShotButton_ = addButton(mainLayout, toolbar_, ShotIcon::LongShot,
+        tr("长截图：纵向 / 横向 / 全向滚动拼接"), ShotButtonRole::Normal);
     QAbstractButton *ocrButton = addButton(mainLayout, toolbar_, ShotIcon::Ocr,
         tr("文字识别：识别选区内文字"), ShotButtonRole::Normal);
     QAbstractButton *translateButton = addButton(mainLayout, toolbar_, ShotIcon::Translate,
@@ -2179,7 +2658,41 @@ void ScreenshotOverlay::buildToolbars()
     });
     connect(undoButton_, &QAbstractButton::clicked, this, &ScreenshotOverlay::undo);
     connect(redoButton_, &QAbstractButton::clicked, this, &ScreenshotOverlay::redo);
-    connect(longShotButton, &QAbstractButton::clicked, this, &ScreenshotOverlay::startLongShot);
+    connect(longShotButton_, &QAbstractButton::clicked, this, [this]{
+        auto *popup = new LongShotModePopup([this](int mode) {
+            static constexpr LongShotDirection directions[] = {
+                LongShotDirection::Vertical,
+                LongShotDirection::Horizontal,
+                LongShotDirection::Omnidirectional
+            };
+            longShotDirection_ = directions[qBound(0, mode, 2)];
+            startLongShot();
+        }, this);
+        popup->adjustSize();
+
+        const QPoint buttonTopLeft = longShotButton_->mapToGlobal(QPoint(0, 0));
+        QScreen *screen = QGuiApplication::screenAt(
+            longShotButton_->mapToGlobal(longShotButton_->rect().center()));
+        if (!screen) screen = QGuiApplication::primaryScreen();
+        const QRect avail = screen ? screen->availableGeometry()
+                                   : QRect(0, 0, 1280, 800);
+        int x = buttonTopLeft.x() + longShotButton_->width() / 2
+            - popup->width() / 2;
+        x = qBound(avail.left() + 8, x,
+                   qMax(avail.left() + 8,
+                        avail.right() - popup->width() - 8));
+        int y = buttonTopLeft.y() + longShotButton_->height() + 6;
+        if (y + popup->height() > avail.bottom() - 7) {
+            y = buttonTopLeft.y() - popup->height() - 6;
+        }
+        y = qBound(avail.top() + 8, y,
+                   qMax(avail.top() + 8,
+                        avail.bottom() - popup->height() - 8));
+        popup->move(x, y);
+        popup->show();
+        popup->raise();
+        popup->setFocus(Qt::PopupFocusReason);
+    });
     connect(ocrButton, &QAbstractButton::clicked, this, &ScreenshotOverlay::startOcr);
     connect(translateButton, &QAbstractButton::clicked, this,
             &ScreenshotOverlay::startOcrAndTranslate);
@@ -2309,6 +2822,7 @@ void ScreenshotOverlay::updateToolbars()
     if (!toolbar_ || !optionsBar_) return;
     const bool visible = hasSelection() && !autoWindowSelection_
         && operation_ != Operation::CreateSelection;
+    if (longShotButton_) longShotButton_->setVisible(!longShotEditorActive_);
     toolbar_->setVisible(visible);
     optionsBar_->setVisible(visible && tool_ != Tool::Select);
     if (normalOptions_ && mosaicOptions_) {
@@ -2433,6 +2947,7 @@ void ScreenshotOverlay::clearSelection()
     movingAnnotationIndex_ = -1;
     selectedStickerIndex_ = -1;
     stickerTransformIndex_ = -1;
+    stickerResizeHandle_ = -1;
     cancelTextEditor();
     updateUndoRedo();
     updateToolbars();
@@ -2746,8 +3261,17 @@ int ScreenshotOverlay::stickerTransformHandleAt(const QPointF &pos) const
     if (QLineF(pos, stickerRotationHandle(annotation)).length() <= 11.0)
         return 1;
     const QVector<QPointF> corners = stickerCorners(annotation);
-    for (const QPointF &corner : corners) {
-        if (QLineF(pos, corner).length() <= 10.0) return 2;
+    for (int i = 0; i < corners.size(); ++i) {
+        if (QLineF(pos, corners.at(i)).length() <= 10.0) return 2 + i;
+    }
+    const QPointF edges[] = {
+        (corners.at(0) + corners.at(1)) / 2.0,
+        (corners.at(1) + corners.at(2)) / 2.0,
+        (corners.at(2) + corners.at(3)) / 2.0,
+        (corners.at(3) + corners.at(0)) / 2.0
+    };
+    for (int i = 0; i < 4; ++i) {
+        if (QLineF(pos, edges[i]).length() <= 9.0) return 6 + i;
     }
     return 0;
 }
@@ -2756,11 +3280,23 @@ Qt::CursorShape ScreenshotOverlay::annotationTransformCursor(
     const QPointF &pos, int handle) const
 {
     if (handle == 1) return Qt::PointingHandCursor;
-    if (handle == 2 && selectedStickerIndex_ >= 0
+    if (handle >= 6 && selectedStickerIndex_ >= 0
         && selectedStickerIndex_ < annotations_.size()) {
-        const QPointF center =
-            annotationLocalBounds(annotations_.at(selectedStickerIndex_)).center();
-        const QPointF delta = pos - center;
+        const Annotation &annotation = annotations_.at(selectedStickerIndex_);
+        static constexpr qreal vx[4] = { 0.0, 1.0, 0.0, -1.0 };
+        static constexpr qreal vy[4] = { -1.0, 0.0, 1.0, 0.0 };
+        const int edge = handle - 6;
+        const QPointF local(vx[edge], vy[edge]);
+        const QPointF world = rotatedPoint(local, QPointF(), annotation.rotation);
+        return qAbs(world.x()) > qAbs(world.y())
+            ? Qt::SizeHorCursor : Qt::SizeVerCursor;
+    }
+    if (handle >= 2 && selectedStickerIndex_ >= 0
+        && selectedStickerIndex_ < annotations_.size()) {
+        const Annotation &annotation = annotations_.at(selectedStickerIndex_);
+        const QPointF center = annotationLocalBounds(annotation).center();
+        const QPointF local = rotatedPoint(pos, center, -annotation.rotation);
+        const QPointF delta = local - center;
         // 左上/右下为 FDiag（↖↘），右上/左下为 BDiag（↗↙）。
         return delta.x() * delta.y() >= 0.0
             ? Qt::SizeFDiagCursor : Qt::SizeBDiagCursor;
@@ -2788,24 +3324,137 @@ void ScreenshotOverlay::updateStickerTransform(const QPointF &pos)
     }
 
     if (operation_ != Operation::ResizeSticker) return;
-    const qreal distance = QLineF(center, pos).length();
-    qreal scale = qBound<qreal>(0.12, distance / qMax<qreal>(1.0, stickerStartDistance_),
-                                12.0);
-    const qreal radians = qDegreesToRadians(transformStartAnnotation_.rotation);
-    const qreal c = qAbs(qCos(radians));
-    const qreal s = qAbs(qSin(radians));
-    const qreal halfW = stickerStartRect_.width() / 2.0;
-    const qreal halfH = stickerStartRect_.height() / 2.0;
-    const qreal extentX = c * halfW + s * halfH;
-    const qreal extentY = s * halfW + c * halfH;
-    const qreal maxHalfX = qMax<qreal>(0.0, qMin(center.x() - selection_.left(),
-                                                  selection_.right() - center.x()));
-    const qreal maxHalfY = qMax<qreal>(0.0, qMin(center.y() - selection_.top(),
-                                                  selection_.bottom() - center.y()));
-    const qreal fitScale = qMin(extentX > 0.01 ? maxHalfX / extentX : 12.0,
-                                extentY > 0.01 ? maxHalfY / extentY : 12.0);
-    scale = qBound<qreal>(0.12, qMin(scale, fitScale), 12.0);
-    scaleAnnotationFrom(annotation, transformStartAnnotation_, scale, center);
+    if (stickerResizeHandle_ < 0 || stickerResizeHandle_ > 7) return;
+    const QPointF clamped = clampToSelection(pos);
+    const QVector<QPointF> startCorners = stickerCorners(transformStartAnnotation_);
+    if (startCorners.size() != 4) return;
+    const QPointF anchorWorld = [&]() {
+        if (stickerResizeHandle_ <= 3)
+            return startCorners.at((stickerResizeHandle_ + 2) % 4);
+        switch (stickerResizeHandle_) {
+        case 4: return (startCorners.at(2) + startCorners.at(3)) / 2.0;
+        case 5: return (startCorners.at(0) + startCorners.at(3)) / 2.0;
+        case 6: return (startCorners.at(0) + startCorners.at(1)) / 2.0;
+        default: return (startCorners.at(1) + startCorners.at(2)) / 2.0;
+        }
+    }();
+    const QRectF selectionBounds = QRectF(selection_).adjusted(-0.5, -0.5, 0.5, 0.5);
+    auto fitsSelection = [&](const Annotation &candidate) {
+        const QVector<QPointF> corners = stickerCorners(candidate);
+        if (corners.size() != 4) return false;
+        for (const QPointF &corner : corners)
+            if (!selectionBounds.contains(corner)) return false;
+        return true;
+    };
+
+    Annotation candidate = resizedAnnotationFromHandle(
+        transformStartAnnotation_, stickerResizeHandle_, clamped);
+    if (!fitsSelection(candidate)) {
+        // 旋转后的框在斜向拖动时可能先碰到选区边界。沿“对角锚点 → 指针”
+        // 方向二分，保留允许的最大宽高，避免整个标注越出导出范围。
+        QPointF low = anchorWorld;
+        QPointF high = clamped;
+        Annotation best = resizedAnnotationFromHandle(
+            transformStartAnnotation_, stickerResizeHandle_, low);
+        if (fitsSelection(best)) {
+            for (int i = 0; i < 22; ++i) {
+                const QPointF mid = (low + high) / 2.0;
+                const Annotation test = resizedAnnotationFromHandle(
+                    transformStartAnnotation_, stickerResizeHandle_, mid);
+                if (fitsSelection(test)) {
+                    low = mid;
+                    best = test;
+                } else {
+                    high = mid;
+                }
+            }
+        }
+        candidate = best;
+    }
+    annotation = candidate;
+}
+
+ScreenshotOverlay::Annotation ScreenshotOverlay::resizedAnnotationFromHandle(
+    const Annotation &start, int handle, const QPointF &pointerWorld) const
+{
+    Annotation target = start;
+    const QRectF startBounds = annotationLocalBounds(start);
+    if (startBounds.width() < 0.001 || startBounds.height() < 0.001)
+        return target;
+    const QVector<QPointF> corners = stickerCorners(start);
+    if (corners.size() != 4 || handle < 0 || handle > 7) return target;
+
+    static constexpr qreal signsX[8] = {
+        -1.0, 1.0, 1.0, -1.0, 0.0, 1.0, 0.0, -1.0
+    };
+    static constexpr qreal signsY[8] = {
+        -1.0, -1.0, 1.0, 1.0, -1.0, 0.0, 1.0, 0.0
+    };
+    QPointF anchorWorld;
+    if (handle <= 3) {
+        anchorWorld = corners.at((handle + 2) % 4);
+    } else {
+        switch (handle) {
+        case 4: anchorWorld = (corners.at(2) + corners.at(3)) / 2.0; break;
+        case 5: anchorWorld = (corners.at(0) + corners.at(3)) / 2.0; break;
+        case 6: anchorWorld = (corners.at(0) + corners.at(1)) / 2.0; break;
+        default: anchorWorld = (corners.at(1) + corners.at(2)) / 2.0; break;
+        }
+    }
+    const QPointF pointerLocal = rotatedPoint(
+        pointerWorld, anchorWorld, -start.rotation);
+    const QPointF delta = pointerLocal - anchorWorld;
+    const qreal minSize = (start.type == Annotation::Type::Arrow
+                           || start.type == Annotation::Type::Pen) ? 28.0 : 12.0;
+    const bool resizeX = signsX[handle] != 0.0;
+    const bool resizeY = signsY[handle] != 0.0;
+    const qreal width = resizeX
+        ? qMax(minSize, delta.x() * signsX[handle]) : startBounds.width();
+    const qreal height = resizeY
+        ? qMax(minSize, delta.y() * signsY[handle]) : startBounds.height();
+    const QPointF localCenter(resizeX ? signsX[handle] * width / 2.0 : 0.0,
+                              resizeY ? signsY[handle] * height / 2.0 : 0.0);
+    const QPointF centerWorld = anchorWorld
+        + rotatedPoint(localCenter, QPointF(), start.rotation);
+    const qreal scaleX = width / startBounds.width();
+    const qreal scaleY = height / startBounds.height();
+    const QPointF oldCenter = startBounds.center();
+    const auto mapPoint = [&](const QPointF &point) {
+        return centerWorld + QPointF((point.x() - oldCenter.x()) * scaleX,
+                                     (point.y() - oldCenter.y()) * scaleY);
+    };
+
+    switch (start.type) {
+    case Annotation::Type::Rectangle:
+    case Annotation::Type::Ellipse:
+    case Annotation::Type::Sticker:
+        target.rect = QRectF(centerWorld - QPointF(width / 2.0, height / 2.0),
+                             QSizeF(width, height));
+        break;
+    case Annotation::Type::Arrow:
+        target.p1 = mapPoint(start.p1);
+        target.p2 = mapPoint(start.p2);
+        break;
+    case Annotation::Type::Pen:
+        target.points.clear();
+        target.points.reserve(start.points.size());
+        for (const QPointF &point : start.points)
+            target.points.append(mapPoint(point));
+        break;
+    case Annotation::Type::Text: {
+        target.stretchX = qBound<qreal>(0.05, start.stretchX * scaleX, 20.0);
+        target.stretchY = qBound<qreal>(0.05, start.stretchY * scaleY, 20.0);
+        target.rect = QRectF(QPointF(0, 0), QSizeF(1, 1));
+        const QRectF zeroRect = textAnnotationRect(target);
+        const QPointF desiredTopLeft =
+            centerWorld - QPointF(width / 2.0, height / 2.0);
+        target.rect.moveTopLeft(desiredTopLeft - zeroRect.topLeft());
+        break;
+    }
+    case Annotation::Type::Mosaic:
+        break;
+    }
+    return target;
 }
 
 void ScreenshotOverlay::scaleAnnotationFrom(Annotation &target, const Annotation &start,
@@ -2875,6 +3524,38 @@ void ScreenshotOverlay::updateMovingAnnotation(const QPointF &pos)
 
 void ScreenshotOverlay::updateResizingSelection(const QPointF &pos)
 {
+    if (longShotEditorActive_) {
+        const QRect full = longShotEditorViewport_.toAlignedRect();
+        if (full.isEmpty()) return;
+        const QPoint current(qBound(full.left(), qRound(pos.x()), full.right()),
+                             qBound(full.top(), qRound(pos.y()), full.bottom()));
+        int left = pressSelection_.left();
+        int top = pressSelection_.top();
+        int right = pressSelection_.right();
+        int bottom = pressSelection_.bottom();
+        if (activeHandle_ == 0 || activeHandle_ == 6 || activeHandle_ == 7)
+            left = current.x();
+        if (activeHandle_ == 2 || activeHandle_ == 3 || activeHandle_ == 4)
+            right = current.x();
+        if (activeHandle_ == 0 || activeHandle_ == 1 || activeHandle_ == 2)
+            top = current.y();
+        if (activeHandle_ == 4 || activeHandle_ == 5 || activeHandle_ == 6)
+            bottom = current.y();
+        selection_ = QRect(QPoint(left, top), QPoint(right, bottom))
+                         .normalized().intersected(full);
+        if (!selection_.isEmpty() && longShotEditorScale_ > 0.0001) {
+            longShotEditorCropEdited_ = true;
+            longShotEditorCrop_ = QRectF(
+                (selection_.left() - longShotEditorViewport_.left())
+                    / longShotEditorScale_,
+                (selection_.top() - longShotEditorViewport_.top())
+                    / longShotEditorScale_,
+                selection_.width() / longShotEditorScale_,
+                selection_.height() / longShotEditorScale_)
+                    .intersected(QRectF(longShotEditorSource_.rect()));
+        }
+        return;
+    }
     const QPoint current = clampToWindow(pos);
     int left = pressSelection_.left();
     int top = pressSelection_.top();
@@ -3104,6 +3785,7 @@ void ScreenshotOverlay::finishPointerOperation(bool commit)
     movingTextIndex_ = -1;
     movingAnnotationIndex_ = -1;
     stickerTransformIndex_ = -1;
+    stickerResizeHandle_ = -1;
     annotationsBeforeMove_.clear();
 
     if (finished == Operation::CreateSelection) {
@@ -3175,8 +3857,17 @@ QRectF ScreenshotOverlay::textAnnotationRect(const Annotation &annotation) const
     // drawText 以 (rect.left(), rect.top() + ascent + 2) 为基线原点绘制。
     const QPointF baseline(annotation.rect.left(),
                            annotation.rect.top() + metrics.ascent() + 2);
-    return metrics.boundingRect(annotation.text).translated(baseline)
+    const QRectF base = metrics.boundingRect(annotation.text).translated(baseline)
         .adjusted(-3, -3, 3, 3);
+    const QPointF anchor = annotation.rect.topLeft();
+    const auto stretched = [&](const QPointF &point) {
+        return anchor + QPointF((point.x() - anchor.x())
+                                    * qMax<qreal>(0.05, annotation.stretchX),
+                                (point.y() - anchor.y())
+                                    * qMax<qreal>(0.05, annotation.stretchY));
+    };
+    return QRectF(stretched(base.topLeft()), stretched(base.bottomRight()))
+        .normalized();
 }
 
 int ScreenshotOverlay::textAnnotationAt(const QPointF &pos) const
@@ -3570,9 +4261,16 @@ void ScreenshotOverlay::drawAnnotation(QPainter &p, const Annotation &annotation
         p.setPen(color);
         p.setBrush(Qt::NoBrush);
         const QFontMetricsF metrics(font);
+        const QPointF anchor = annotation.rect.topLeft();
+        p.save();
+        p.translate(anchor);
+        p.scale(qMax<qreal>(0.05, annotation.stretchX),
+                qMax<qreal>(0.05, annotation.stretchY));
+        p.translate(-anchor);
         p.drawText(QPointF(annotation.rect.left(),
                            annotation.rect.top() + metrics.ascent() + 2),
                    annotation.text);
+        p.restore();
         break;
     }
     }
@@ -3623,33 +4321,17 @@ void ScreenshotOverlay::paintEvent(QPaintEvent *)
     p.setRenderHint(QPainter::Antialiasing);
     p.setRenderHint(QPainter::SmoothPixmapTransform);
     if (longShotEditorActive_ && !longShotEditorSource_.isNull()) {
-        p.fillRect(rect(), QColor(7, 12, 22, 220));
+        // 窗口启用了 WA_OpaquePaintEvent，Qt 不会在重绘前清空后备缓冲。
+        // 缩放后视口会改变，必须用 Source 模式写入不透明底色覆盖整张旧画面，
+        // 否则上一次放大时留在视口外的像素会变成虚影。
+        p.setCompositionMode(QPainter::CompositionMode_Source);
+        p.fillRect(rect(), QColor(7, 12, 22));
+        p.setCompositionMode(QPainter::CompositionMode_SourceOver);
         p.save();
-        p.setOpacity(0.46);
-        p.drawImage(longShotEditorViewport_, longShotEditorSource_);
+        p.setClipRect(QRectF(rect()));
+        p.drawImage(longShotEditorViewport_, longShotEditorSource_,
+                    QRectF(longShotEditorSource_.rect()));
         p.restore();
-        if (!selection_.isNull() && selection_.isValid()) {
-            const QRectF visible = QRectF(selection_).intersected(longShotEditorViewport_);
-            const QRectF source(
-                (visible.left() - longShotEditorViewport_.left()) / longShotEditorScale_,
-                (visible.top() - longShotEditorViewport_.top()) / longShotEditorScale_,
-                visible.width() / longShotEditorScale_,
-                visible.height() / longShotEditorScale_);
-            p.drawImage(visible, longShotEditorSource_, source);
-        }
-        QFont editFont = p.font();
-        editFont.setPixelSize(13);
-        editFont.setBold(true);
-        p.setFont(editFont);
-        const QString editHint = tr("长截图编辑 · 拖动选区边缘可裁剪，完成后双击选区或按 Enter");
-        const QFontMetrics editMetrics(editFont);
-        QRectF editChip(0, 0, editMetrics.horizontalAdvance(editHint) + 28, 30);
-        editChip.moveCenter(QPointF(longShotEditorViewport_.center().x(), 25));
-        p.setPen(Qt::NoPen);
-        p.setBrush(QColor(16, 24, 39, 225));
-        p.drawRoundedRect(editChip, 8, 8);
-        p.setPen(Qt::white);
-        p.drawText(editChip, Qt::AlignCenter, editHint);
     } else {
         p.drawImage(QRectF(rect()), desktop_, QRectF(desktop_.rect()));
 
@@ -3750,6 +4432,17 @@ void ScreenshotOverlay::paintEvent(QPaintEvent *)
                 p.setBrush(Qt::white);
                 p.drawRect(QRectF(corner.x() - 5, corner.y() - 5, 10, 10));
             }
+            const QPointF edges[] = {
+                (corners.at(0) + corners.at(1)) / 2.0,
+                (corners.at(1) + corners.at(2)) / 2.0,
+                (corners.at(2) + corners.at(3)) / 2.0,
+                (corners.at(3) + corners.at(0)) / 2.0
+            };
+            for (const QPointF &edge : edges) {
+                p.setPen(QPen(Accent::strong(), 1.4));
+                p.setBrush(Qt::white);
+                p.drawEllipse(edge, 4.3, 4.3);
+            }
             p.restore();
         }
     }
@@ -3829,6 +4522,7 @@ void ScreenshotOverlay::mousePressEvent(QMouseEvent *event)
             stickerRotationOffset_ = stickerStartRotation_ - currentAngle;
             stickerStartDistance_ = qMax<qreal>(
                 1.0, QLineF(stickerStartRect_.center(), pos).length());
+            stickerResizeHandle_ = stickerHandle >= 2 ? stickerHandle - 2 : -1;
             operation_ = stickerHandle == 1
                 ? Operation::RotateSticker : Operation::ResizeSticker;
             redoAnnotations_.clear();
@@ -3848,6 +4542,35 @@ void ScreenshotOverlay::mousePressEvent(QMouseEvent *event)
             redoAnnotations_.clear();
             updateUndoRedo();
             setCursor(Qt::ClosedHandCursor);
+            update();
+            return;
+        }
+        if (longShotEditorActive_) {
+            pressPoint_ = pos;
+            pressSelection_ = selection_;
+            const int cropHandle = handleAt(pos);
+            if (cropHandle >= 0) {
+                selectedStickerIndex_ = -1;
+                operation_ = Operation::ResizeSelection;
+                activeHandle_ = cropHandle;
+            } else {
+                const int hit = annotationAt(pos);
+                if (hit >= 0) {
+                    selectedStickerIndex_ = annotationCanTransform(annotations_.at(hit))
+                        ? hit : -1;
+                    operation_ = Operation::MoveAnnotation;
+                    movingAnnotationIndex_ = hit;
+                    annotationPressPoint_ = pos;
+                    annotationBeforeMove_ = annotations_.at(hit);
+                    setCursor(Qt::ClosedHandCursor);
+                } else {
+                    selectedStickerIndex_ = -1;
+                    operation_ = Operation::PanLongShot;
+                    longShotEditorPanning_ = true;
+                    longShotEditorPanStart_ = longShotEditorPan_;
+                    setCursor(Qt::ClosedHandCursor);
+                }
+            }
             update();
             return;
         }
@@ -4014,6 +4737,10 @@ void ScreenshotOverlay::mouseMoveEvent(QMouseEvent *event)
     case Operation::ResizeSticker:
         updateStickerTransform(pos);
         break;
+    case Operation::PanLongShot:
+        longShotEditorPan_ = longShotEditorPanStart_ + (pos - pressPoint_);
+        updateLongShotEditorView();
+        break;
     case Operation::WindowClick: {
         // 点在高亮窗口内后移动：超过拖拽阈值即转为自定义框选（锚点为按下位置）
         const QPointF delta = pos - pressPoint_;
@@ -4068,7 +4795,8 @@ void ScreenshotOverlay::mouseMoveEvent(QMouseEvent *event)
     }
     }
     if (operation_ == Operation::MoveSelection
-        || operation_ == Operation::ResizeSelection) {
+        || operation_ == Operation::ResizeSelection
+        || operation_ == Operation::PanLongShot) {
         updateToolbars();
     }
     update();
@@ -4140,6 +4868,12 @@ void ScreenshotOverlay::mouseReleaseEvent(QMouseEvent *event)
         updateStickerTransform(event->position());
         operation_ = Operation::None;
         stickerTransformIndex_ = -1;
+        stickerResizeHandle_ = -1;
+        break;
+    case Operation::PanLongShot:
+        longShotEditorPanning_ = false;
+        operation_ = Operation::None;
+        setCursor(Qt::OpenHandCursor);
         break;
     case Operation::WindowClick:
         // 未拖动（纯点击）→ 确认高亮窗口为正式选区
@@ -4205,6 +4939,24 @@ void ScreenshotOverlay::keyPressEvent(QKeyEvent *event)
         close();
         return;
     }
+    if (longShotEditorActive_) {
+        if (event->key() == Qt::Key_0) {
+            longShotEditorZoom_ = 1.0;
+            longShotEditorPan_ = QPointF();
+            updateLongShotEditorView();
+            updateToolbars();
+            update();
+            return;
+        }
+        if (event->key() == Qt::Key_Plus || event->key() == Qt::Key_Equal) {
+            zoomLongShotEditor(longShotEditorArea_.center(), 1.15);
+            return;
+        }
+        if (event->key() == Qt::Key_Minus) {
+            zoomLongShotEditor(longShotEditorArea_.center(), 1.0 / 1.15);
+            return;
+        }
+    }
     if (event->modifiers().testFlag(Qt::ControlModifier)
         || event->modifiers().testFlag(Qt::AltModifier)
         || event->modifiers().testFlag(Qt::MetaModifier)) {
@@ -4231,6 +4983,15 @@ void ScreenshotOverlay::keyPressEvent(QKeyEvent *event)
 
 void ScreenshotOverlay::wheelEvent(QWheelEvent *event)
 {
+    if (longShotEditorActive_) {
+        const int delta = event->angleDelta().y();
+        if (delta != 0) {
+            zoomLongShotEditor(event->position(),
+                               delta > 0 ? 1.15 : (1.0 / 1.15));
+            event->accept();
+            return;
+        }
+    }
     if (tool_ != Tool::Select || !hasSelection()
         || !QRectF(selection_).contains(event->position())) {
         QWidget::wheelEvent(event);
@@ -4339,11 +5100,15 @@ void ScreenshotOverlay::showEvent(QShowEvent *event)
 void ScreenshotOverlay::resizeEvent(QResizeEvent *event)
 {
     QWidget::resizeEvent(event);
+    if (longShotEditorActive_) updateLongShotEditorView();
     updateToolbars();
 }
 
 void ScreenshotOverlay::closeEvent(QCloseEvent *event)
 {
+    if (longShotWheel_) longShotWheel_->stop();
+    if (longShotAutoTimer_) longShotAutoTimer_->stop();
+    if (longShotWheelTimer_) longShotWheelTimer_->stop();
     smudgeDragging_ = false;
     if (smudgeTimer_) {
         smudgeTimer_->stop();
@@ -4351,6 +5116,11 @@ void ScreenshotOverlay::closeEvent(QCloseEvent *event)
         smudgeTimer_ = nullptr;
     }
     if (operation_ != Operation::None || hasDraft_) finishPointerOperation(false);
+    if (longShotEditorBar_) {
+        longShotEditorBar_->hide();
+        longShotEditorBar_->deleteLater();
+        longShotEditorBar_ = nullptr;
+    }
     cancelTextEditor();
     QWidget::closeEvent(event);
 }
@@ -4456,185 +5226,273 @@ void ScreenshotOverlay::placeStickersAutomatically(const QVector<QImage> &images
 
 namespace {
 
-constexpr int kLongShotMaxHeight = 20000;   // 拼接高度上限，避免内存失控
+constexpr int kLongShotMaxExtent = 30000;   // 任一方向的上限，避免内存失控
 
-// 每行平均灰度：行投影特征，对水平方向的抗锯齿与轻微缩放不敏感
-QVector<double> rowMeansOf(const QImage &gray)
+QPoint longShotDirectionVector(int direction)
 {
-    const int width = gray.width();
-    const int height = gray.height();
-    QVector<double> means(height, 0.0);
-    const int colStep = qMax(1, width / 64);
-    int samples = 0;
-    for (int x = 0; x < width; x += colStep) ++samples;
-    if (samples <= 0) return means;
-    for (int y = 0; y < height; ++y) {
-        const uchar *row = gray.constScanLine(y);
-        double sum = 0.0;
-        for (int x = 0; x < width; x += colStep) sum += row[x];
-        means[y] = sum / samples;
+    using Bridge = Win32::WheelBridge;
+    switch (direction) {
+    case Bridge::Down: return QPoint(0, 1);
+    case Bridge::Right: return QPoint(1, 0);
+    case Bridge::Up: return QPoint(0, -1);
+    case Bridge::Left: return QPoint(-1, 0);
+    default: return QPoint();
     }
-    return means;
 }
 
-// 模板放在 frame 第 y0 行时与原图的平均绝对差
-double templateDiffAt(const QImage &grayFrame, const QImage &grayTemplate, int y0)
+bool longShotMotionMatchesDirection(const QPoint &delta, int direction)
 {
-    const int height = grayTemplate.height();
-    const int width = grayTemplate.width();
-    if (y0 < 0 || y0 + height > grayFrame.height()) return 1e9;
+    using Bridge = Win32::WheelBridge;
+    return (direction == Bridge::Down && delta.y() > 0)
+        || (direction == Bridge::Up && delta.y() < 0)
+        || (direction == Bridge::Right && delta.x() > 0)
+        || (direction == Bridge::Left && delta.x() < 0);
+}
 
-    const int rowStep = qMax(1, height / 80);
-    const int colStep = qMax(1, width / 48);
+int longShotOppositeDirection(int direction)
+{
+    using Bridge = Win32::WheelBridge;
+    switch (direction) {
+    case Bridge::Down: return Bridge::Up;
+    case Bridge::Right: return Bridge::Left;
+    case Bridge::Up: return Bridge::Down;
+    case Bridge::Left: return Bridge::Right;
+    default: return -1;
+    }
+}
+
+int longShotLastHorizontalMethod()
+{
+    return static_cast<int>(Win32::WheelBridge::HorizontalMethod::HorizontalScroll);
+}
+
+int longShotMinOverlap(int extent)
+{
+    return qMax(24, qRound(extent * 0.08));
+}
+
+QVector<int> longShotOffsets(int range, int step)
+{
+    if (range <= 0) return { 0 };
+    step = qMax(1, step);
+    QVector<int> values;
+    for (int value = -range; value <= range; value += step)
+        values.append(value);
+    if (!values.contains(0)) values.append(0);
+    if (values.constLast() != range) values.append(range);
+    std::sort(values.begin(), values.end());
+    values.erase(std::unique(values.begin(), values.end()), values.end());
+    return values;
+}
+
+double longShotSampleCost(const QImage &frame, const QImage &buffer,
+                          const QRect &valid, const QPoint &frameTopLeft,
+                          bool fine)
+{
+    if (frame.isNull() || buffer.isNull() || valid.isEmpty()) return 1e9;
+    const QSize frameSize = frame.size();
+    const QRect overlap = QRect(frameTopLeft, frameSize).intersected(valid);
+    if (overlap.width() < longShotMinOverlap(frameSize.width())
+        || overlap.height() < longShotMinOverlap(frameSize.height())) {
+        return 1e9;
+    }
+
+    // 采样网格做确定性抖动，避免恰好与表格线 / 图标间距形成周期混叠。
+    const int cols = fine
+        ? qBound(18, overlap.width() / 5, 40)
+        : qBound(16, overlap.width() / 7, 30);
+    const int rows = fine
+        ? qBound(14, overlap.height() / 5, 30)
+        : qBound(12, overlap.height() / 7, 24);
     double sum = 0.0;
     int count = 0;
-    for (int i = 0; i < height; i += rowStep) {
-        const uchar *rowTemplate = grayTemplate.constScanLine(i);
-        const uchar *rowFrame = grayFrame.constScanLine(y0 + i);
-        for (int x = 0; x < width; x += colStep) {
-            sum += qAbs(int(rowTemplate[x]) - int(rowFrame[x]));
+    for (int rowIndex = 0; rowIndex < rows; ++rowIndex) {
+        int bufferY = overlap.top()
+            + int((qint64(2 * rowIndex + 1) * overlap.height()) / (2 * rows));
+        bufferY = qBound(overlap.top(), bufferY + ((rowIndex * 5) % 7) - 3,
+                         overlap.top() + overlap.height() - 1);
+        const int frameY = bufferY - frameTopLeft.y();
+        if (bufferY < 0 || bufferY >= buffer.height()
+            || frameY < 0 || frameY >= frame.height()) continue;
+        const uchar *bufferLine = buffer.constScanLine(bufferY);
+        const uchar *frameLine = frame.constScanLine(frameY);
+        for (int colIndex = 0; colIndex < cols; ++colIndex) {
+            int bufferX = overlap.left()
+                + int((qint64(2 * colIndex + 1) * overlap.width()) / (2 * cols));
+            bufferX = qBound(overlap.left(),
+                             bufferX + ((rowIndex * 11 + colIndex * 7) % 9) - 4,
+                             overlap.left() + overlap.width() - 1);
+            const int frameX = bufferX - frameTopLeft.x();
+            if (bufferX < 0 || bufferX >= buffer.width()
+                || frameX < 0 || frameX >= frame.width()) continue;
+            const uchar *bufferPixel = bufferLine + bufferX * 4;
+            const uchar *framePixel = frameLine + frameX * 4;
+            const int bufferGray = qGray(bufferPixel[2], bufferPixel[1], bufferPixel[0]);
+            const int frameGray = qGray(framePixel[2], framePixel[1], framePixel[0]);
+            sum += qAbs(bufferGray - frameGray);
             ++count;
         }
     }
     return count > 0 ? sum / count : 1e9;
 }
 
-// 行投影代价：整体亮度起伏是否吻合（0 最好）
-double meanProfileCost(const QVector<double> &tplMeans,
-                       const QVector<double> &frameMeans, int y0)
-{
-    const int count = tplMeans.size();
-    if (count <= 0 || y0 < 0 || y0 + count > frameMeans.size()) return 1.0;
-    double sum = 0.0;
-    for (int i = 0; i < count; ++i) sum += qAbs(tplMeans[i] - frameMeans[y0 + i]);
-    return qMin(1.0, (sum / count) / 255.0);
-}
+struct LongShotCandidate {
+    QPoint delta;
+    double cost = 1e9;
+    double rank = 1e9;
+};
 
-// 行间梯度代价：只比较相邻行的亮度变化，抗整体明暗的微小漂移
-double gradientProfileCost(const QVector<double> &tplMeans,
-                           const QVector<double> &frameMeans, int y0)
+struct LongShotMotion {
+    QPoint delta;
+    double cost = 1e9;
+    double confidence = 0.0;
+    bool valid = false;
+};
+
+[[maybe_unused]] LongShotMotion findLongShotMotion(
+    const QImage &frame, const QImage &buffer,
+    const QRect &valid, const QPoint &previousOrigin,
+    const QPoint &lastShift, LongShotDirection direction)
 {
-    const int count = tplMeans.size();
-    if (count < 2 || y0 < 0 || y0 + count > frameMeans.size()) return 1.0;
-    double sum = 0.0;
-    for (int i = 0; i + 1 < count; ++i) {
-        const double tplStep = tplMeans[i + 1] - tplMeans[i];
-        const double frameStep = frameMeans[y0 + i + 1] - frameMeans[y0 + i];
-        sum += qAbs(tplStep - frameStep);
+    LongShotMotion result;
+    if (frame.isNull() || buffer.isNull() || valid.isEmpty()) return result;
+    const int width = frame.width();
+    const int height = frame.height();
+    const int rangeX = direction == LongShotDirection::Vertical
+        ? 0 : width - longShotMinOverlap(width);
+    const int rangeY = direction == LongShotDirection::Horizontal
+        ? 0 : height - longShotMinOverlap(height);
+    const bool twoAxis = rangeX > 0 && rangeY > 0;
+    const qreal coarseDivisor = twoAxis ? 70.0 : 40.0;
+    const int stepX = rangeX > 0
+        ? qMax(2, qRound(qMax(width, height) / coarseDivisor)) : 1;
+    const int stepY = rangeY > 0
+        ? qMax(2, qRound(qMax(width, height) / coarseDivisor)) : 1;
+
+    auto ranked = [&](int dx, int dy, double cost, bool fine) {
+        if (cost > 1e8) return 1e9;
+        double motion = 0.0;
+        if (rangeX > 0)
+            motion += qAbs(dx - lastShift.x()) / qreal(qMax(1, width));
+        if (rangeY > 0)
+            motion += qAbs(dy - lastShift.y()) / qreal(qMax(1, height));
+        return cost + qMin(1.8, motion * (fine ? 1.2 : 1.5));
+    };
+    auto evaluate = [&](int dx, int dy, bool fine, LongShotCandidate *out) {
+        const double cost = longShotSampleCost(
+            frame, buffer, valid, previousOrigin + QPoint(dx, dy), fine);
+        const double rank = ranked(dx, dy, cost, fine);
+        if (out) {
+            out->delta = QPoint(dx, dy);
+            out->cost = cost;
+            out->rank = rank;
+        }
+        return rank;
+    };
+
+    QVector<LongShotCandidate> coarse;
+    const QVector<int> xValues = longShotOffsets(rangeX, stepX);
+    const QVector<int> yValues = longShotOffsets(rangeY, stepY);
+    coarse.reserve(xValues.size() * yValues.size());
+    for (int dy : yValues) {
+        for (int dx : xValues) {
+            LongShotCandidate candidate;
+            evaluate(dx, dy, false, &candidate);
+            if (candidate.cost < 1e8) coarse.append(candidate);
+        }
     }
-    return qMin(1.0, (sum / (count - 1)) / 48.0);
-}
+    if (coarse.isEmpty()) return result;
+    std::sort(coarse.begin(), coarse.end(), [](const LongShotCandidate &a,
+                                               const LongShotCandidate &b) {
+        if (qAbs(a.rank - b.rank) > 1e-9) return a.rank < b.rank;
+        return a.cost < b.cost;
+    });
 
-// 多指标融合：像素差 + 行投影 + 行梯度加权，单一指标失手时其它指标兜底
-double fusedMatchCost(const QImage &grayFrame, const QImage &grayTemplate,
-                      const QVector<double> &tplMeans,
-                      const QVector<double> &frameMeans, int y0)
-{
-    const double sad = templateDiffAt(grayFrame, grayTemplate, y0);
-    if (sad > 1e8) return 1e9;   // 越界
-    const double profile = meanProfileCost(tplMeans, frameMeans, y0);
-    const double gradient = gradientProfileCost(tplMeans, frameMeans, y0);
-    return 0.45 * (sad / 255.0) + 0.35 * profile + 0.20 * gradient;
-}
-
-// 在 frame 中查找模板（已拼接图的底部条带）的起始行；找不到返回 -1。
-// 以已拼接长图为绝对锚点：只追加模板之后的新内容，避免误差累积。
-int findTemplateY(const QImage &grayTemplate, const QImage &grayFrame)
-{
-    if (grayTemplate.isNull() || grayFrame.isNull()) return -1;
-    if (grayTemplate.width() != grayFrame.width()) return -1;
-    if (grayTemplate.height() < 40 || grayFrame.height() < grayTemplate.height()) return -1;
-
-    // 模板过于平坦（纯色 / 空白）时无法可靠定位，宁愿这一帧不拼
-    const QVector<double> tplMeans = rowMeansOf(grayTemplate);
-    if (tplMeans.size() < 2) return -1;
-    double mean = 0.0;
-    for (double value : tplMeans) mean += value;
-    mean /= tplMeans.size();
-    double variance = 0.0;
-    for (double value : tplMeans) variance += (value - mean) * (value - mean);
-    variance /= tplMeans.size();
-    if (variance < 3.0) return -1;
-
-    const int width = grayTemplate.width();
-    // 模板本身不高时不能缩放得太狠：缩放后行数太少会丢失区分度，导致误配
-    int sampleWidth = qMin(160, width);
-    const int minSmallRows = 40;
-    if (grayTemplate.height() > 0) {
-        const int needed = qCeil(qreal(minSmallRows) * width / grayTemplate.height());
-        if (needed > sampleWidth) sampleWidth = qMin(width, needed);
-    }
-    const qreal scale = qreal(sampleWidth) / width;
-    const int smallTH = qMax(1, qRound(grayTemplate.height() * scale));
-    const int smallFH = qMax(1, qRound(grayFrame.height() * scale));
-    const QImage smallTemplate = grayTemplate.scaled(sampleWidth, smallTH, Qt::IgnoreAspectRatio,
-                                                     Qt::SmoothTransformation);
-    const QImage smallFrame = grayFrame.scaled(sampleWidth, smallFH, Qt::IgnoreAspectRatio,
-                                               Qt::SmoothTransformation);
-    if (smallTH > smallFH) return -1;
-
-    const int maxY = smallFH - smallTH;
-    const int stepX = qMax(1, sampleWidth / 40);
-    const int rowStep = qMax(1, smallTH / 60);
-
-    // 粗搜：缩放图上逐位置求像素差，同时保留全部代价用于置信度判断
-    QVector<double> coarseCosts(maxY + 1, 1e9);
-    double bestCoarse = 1e9;
-    int bestSmallY = -1;
-    for (int y0 = maxY; y0 >= 0; --y0) {
-        double sum = 0.0;
-        int count = 0;
-        for (int i = 0; i < smallTH; i += rowStep) {
-            const uchar *rowTemplate = smallTemplate.constScanLine(i);
-            const uchar *rowFrame = smallFrame.constScanLine(y0 + i);
-            for (int x = 0; x < sampleWidth; x += stepX) {
-                sum += qAbs(int(rowTemplate[x]) - int(rowFrame[x]));
-                ++count;
+    const int coarseRadius = qMax(stepX, stepY);
+    const int middleStep = qMax(1, coarseRadius / 3);
+    QVector<LongShotCandidate> seeds;
+    const int seedSeparation = qMax(1, coarseRadius / 2);
+    for (const LongShotCandidate &candidate : coarse) {
+        bool distinct = true;
+        for (const LongShotCandidate &seed : seeds) {
+            if (qAbs(candidate.delta.x() - seed.delta.x()) <= seedSeparation
+                && qAbs(candidate.delta.y() - seed.delta.y()) <= seedSeparation) {
+                distinct = false;
+                break;
             }
         }
-        if (count == 0) continue;
-        const double cost = sum / count;
-        coarseCosts[y0] = cost;
-        if (cost < bestCoarse - 0.2) {
-            bestCoarse = cost;
-            bestSmallY = y0;
+        if (distinct) seeds.append(candidate);
+        if (seeds.size() >= 24) break;
+    }
+
+    LongShotCandidate best{ seeds.constFirst().delta, 1e9, 1e9 };
+    for (const LongShotCandidate &seed : seeds) {
+        LongShotCandidate center = seed;
+        for (int stage = 0; stage < 2; ++stage) {
+            const int radius = stage == 0 ? coarseRadius : middleStep;
+            const int step = stage == 0 ? middleStep : 1;
+            LongShotCandidate stageBest{ center.delta, 1e9, 1e9 };
+            QVector<int> yCandidates;
+            QVector<int> xCandidates;
+            if (rangeY == 0) {
+                yCandidates.append(0);
+            } else {
+                for (int dy = center.delta.y() - radius;
+                     dy <= center.delta.y() + radius; dy += step) {
+                    yCandidates.append(dy);
+                }
+            }
+            if (rangeX == 0) {
+                xCandidates.append(0);
+            } else {
+                for (int dx = center.delta.x() - radius;
+                     dx <= center.delta.x() + radius; dx += step) {
+                    xCandidates.append(dx);
+                }
+            }
+            for (int dy : yCandidates) {
+                if (qAbs(dy) > rangeY) continue;
+                for (int dx : xCandidates) {
+                    if (qAbs(dx) > rangeX) continue;
+                    LongShotCandidate candidate;
+                    evaluate(dx, dy, true, &candidate);
+                    if (candidate.rank < stageBest.rank) stageBest = candidate;
+                }
+            }
+            center = stageBest;
+        }
+        if (center.cost < best.cost) best = center;
+    }
+
+    if (best.cost > 22.0) return result;
+    double secondCost = 1e9;
+    const int separationX = rangeX > 0 ? qMax(2, stepX * 2) : 1;
+    const int separationY = rangeY > 0 ? qMax(2, stepY * 2) : 1;
+    for (const LongShotCandidate &candidate : coarse) {
+        if (qAbs(candidate.delta.x() - best.delta.x()) > separationX
+            || qAbs(candidate.delta.y() - best.delta.y()) > separationY) {
+            secondCost = candidate.cost;
+            break;
         }
     }
-    if (bestSmallY < 0 || bestCoarse > 16.0) return -1;
 
-    // 置信度：最优位置必须明显优于其它位置，否则说明画面重复、判断不可靠
-    double secondCoarse = 1e9;
-    for (int y0 = 0; y0 <= maxY; ++y0) {
-        if (qAbs(y0 - bestSmallY) <= 2) continue;
-        if (coarseCosts[y0] < secondCoarse) secondCoarse = coarseCosts[y0];
-    }
-    if (secondCoarse < 1e9) {
-        const double peakRatio = secondCoarse / qMax(0.5, bestCoarse);
-        if (peakRatio < 1.25) return -1;
-    }
+    const bool nearExact = best.cost <= 4.5;
+    const bool distinct = secondCost > 1e8
+        || (secondCost - best.cost >= 3.0
+            && secondCost >= best.cost * 1.18);
+    if (!nearExact && !distinct) return result;
 
-    const qreal scaleY = qreal(smallFH) / grayFrame.height();
-    const int guess = qRound(bestSmallY / (scaleY > 0 ? scaleY : 1.0));
-    const int radius = qMax(4, qRound(2.0 / (scaleY > 0 ? scaleY : 1.0)));
-    const QVector<double> frameMeans = rowMeansOf(grayFrame);
-
-    int bestY = -1;
-    double bestExact = 1e9;
-    const int upper = grayFrame.height() - grayTemplate.height();
-    for (int y0 = qMax(0, guess - radius); y0 <= qMin(upper, guess + radius); ++y0) {
-        const double cost = fusedMatchCost(grayFrame, grayTemplate, tplMeans, frameMeans, y0);
-        // 并列时保留更靠下的位置：重叠更多、追加更少，绝不重复拼接
-        if (cost <= bestExact) {
-            bestExact = cost;
-            bestY = y0;
-        }
-    }
-    if (bestY < 0 || bestExact > 0.24) return -1;
-    return bestY;
+    result.delta = best.delta;
+    result.cost = best.cost;
+    result.confidence = secondCost > 1e8 ? 1.0
+        : qMax<qreal>(0.0, (secondCost - best.cost)
+                             / qMax<qreal>(1.0, secondCost));
+    result.valid = true;
+    return result;
 }
 
 // 轻量变化检测：只比较缩放后的灰度图，画面没动时直接跳过昂贵匹配
-bool framesDiffer(const QImage &a, const QImage &b)
+[[maybe_unused]] bool framesDiffer(const QImage &a, const QImage &b)
 {
     if (a.isNull() || b.isNull() || a.size() != b.size()) return true;
     const int width = qMax(1, a.width() / 8);
@@ -4664,10 +5522,10 @@ QImage ScreenshotOverlay::grabRegion(const QRect &globalLogical) const
 {
     if (globalLogical.isEmpty()) return QImage();
     const auto physX = [this](qreal logicalX) {
-        return qRound(logicalX * pixelScaleX_);
+        return qRound((logicalX - virtualGeometry_.left()) * pixelScaleX_);
     };
     const auto physY = [this](qreal logicalY) {
-        return qRound(logicalY * pixelScaleY_);
+        return qRound((logicalY - virtualGeometry_.top()) * pixelScaleY_);
     };
     const int globalLeft = physX(globalLogical.left());
     const int globalRight = physX(globalLogical.left() + globalLogical.width());
@@ -4686,7 +5544,7 @@ QImage ScreenshotOverlay::grabRegion(const QRect &globalLogical) const
         const QRect inter = geometry.intersected(globalLogical);
         if (inter.isEmpty()) continue;
         const QPixmap pixmap = screen->grabWindow(0);
-        if (pixmap.isNull()) continue;
+        if (pixmap.isNull()) return QImage();
         const QImage image = pixmap.toImage();
         const qreal ratioX = geometry.width() > 0
             ? qreal(image.width()) / geometry.width()
@@ -4700,12 +5558,11 @@ QImage ScreenshotOverlay::grabRegion(const QRect &globalLogical) const
                             physY(inter.top()) - globalTop,
                             physX(interRight) - physX(inter.left()),
                             physY(interBottom) - physY(inter.top()));
-        const QRectF source((inter.left() - geometry.left()) * ratioX,
-                            (inter.top() - geometry.top()) * ratioY,
-                            (interRight - geometry.left()) * ratioX
-                                - (inter.left() - geometry.left()) * ratioX,
-                            (interBottom - geometry.top()) * ratioY
-                                - (inter.top() - geometry.top()) * ratioY);
+        // 与首帧一致，按物理像素端点裁剪，避免 125%/150% 缩放每帧重新插值。
+        const int sx = qRound((inter.left() - geometry.left()) * ratioX);
+        const int sy = qRound((inter.top() - geometry.top()) * ratioY);
+        const QRectF source(sx, sy, qRound((interRight - geometry.left()) * ratioX) - sx,
+                            qRound((interBottom - geometry.top()) * ratioY) - sy);
         painter.drawImage(target, image, source);
     }
     return result;
@@ -4716,7 +5573,8 @@ void ScreenshotOverlay::buildLongShotBar()
     if (longShotBar_) return;
 
     longShotBar_ = new QWidget(nullptr,
-        Qt::Tool | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint);
+        Qt::Tool | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint
+            | Qt::WindowDoesNotAcceptFocus);
     longShotBar_->setAttribute(Qt::WA_StyledBackground, true);
     longShotBar_->setStyleSheet(QStringLiteral(
         "QWidget{background:#FCFDFF;border:1px solid #D8DEE8;border-radius:9px;}"
@@ -4724,23 +5582,46 @@ void ScreenshotOverlay::buildLongShotBar()
         "QPushButton{background:#FFFFFF;border:1px solid #DCE2EC;border-radius:7px;"
         "padding:4px 14px;color:#33405A;font-size:13px;}"
         "QPushButton:hover{border-color:#BFC9DA;}"));
-    longShotBar_->setFocusPolicy(Qt::StrongFocus);
+    longShotBar_->setFocusPolicy(Qt::NoFocus);
     longShotBar_->installEventFilter(this);
 
     auto *layout = new QHBoxLayout(longShotBar_);
     layout->setContentsMargins(14, 8, 12, 8);
     layout->setSpacing(10);
 
-    longShotStatus_ = new QLabel(tr("滚动截图中：请用滚轮上下滚动窗口"), longShotBar_);
+    QString directionName;
+    switch (longShotDirection_) {
+    case LongShotDirection::Vertical: directionName = tr("纵向"); break;
+    case LongShotDirection::Horizontal: directionName = tr("横向"); break;
+    case LongShotDirection::Omnidirectional: directionName = tr("全向"); break;
+    }
+    longShotStatus_ = new QLabel(
+        tr("%1长截图：请滚动窗口，或点击「自动滚动」").arg(directionName),
+        longShotBar_);
     layout->addWidget(longShotStatus_);
 
+    longShotAutoButton_ = new QPushButton(tr("自动滚动"), longShotBar_);
+    longShotAutoButton_->setFocusPolicy(Qt::NoFocus);
+    longShotAutoButton_->setCursor(Qt::PointingHandCursor);
+    longShotAutoButton_->setCheckable(true);
+    layout->addWidget(longShotAutoButton_);
+
     auto *doneBtn = new QPushButton(tr("完成"), longShotBar_);
+    doneBtn->setFocusPolicy(Qt::NoFocus);
     doneBtn->setCursor(Qt::PointingHandCursor);
     auto *cancelBtn = new QPushButton(tr("取消"), longShotBar_);
+    cancelBtn->setFocusPolicy(Qt::NoFocus);
     cancelBtn->setCursor(Qt::PointingHandCursor);
     layout->addWidget(doneBtn);
     layout->addWidget(cancelBtn);
 
+    longShotAutoTimer_ = new QTimer(longShotBar_);
+    longShotAutoTimer_->setInterval(80);
+    connect(longShotAutoTimer_, &QTimer::timeout,
+            this, &ScreenshotOverlay::stepLongShotAutoScroll);
+    connect(longShotAutoButton_, &QAbstractButton::clicked, this, [this]{
+        setLongShotAutoScroll(!longShotAutoScroll_);
+    });
     connect(doneBtn, &QPushButton::clicked, this, &ScreenshotOverlay::finishLongShot);
     connect(cancelBtn, &QPushButton::clicked, this, &ScreenshotOverlay::cancelLongShot);
 
@@ -4765,7 +5646,17 @@ void ScreenshotOverlay::updateLongShotPreview()
 {
     if (!longShotPreview_) return;
     auto *preview = static_cast<LongShotPreviewWindow *>(longShotPreview_);
-    preview->setPreview(longShotImage_);
+    if (longShotStitcher_ && longShotStitcher_->isValid()) {
+        QRect previewBounds = longShotStitcher_->bounds();
+        if (longShotOmniTargetValid_) {
+            previewBounds = longShotOmniTarget_
+                .translated(longShotStitcher_->canvasShift())
+                .intersected(longShotStitcher_->canvas().rect());
+        }
+        preview->setPreview(longShotStitcher_->canvas(), previewBounds);
+    } else {
+        preview->setPreview(QImage(), QRect());
+    }
 
     const QSize size = preview->size();
     QScreen *screen = QGuiApplication::screenAt(longShotGlobal_.center());
@@ -4801,9 +5692,55 @@ void ScreenshotOverlay::startLongShot()
 
     longShotGlobal_ = selection_.translated(virtualGeometry_.topLeft());
     // 首帧取打开截图时抓到的原始画面（不含蒙层与标注）
-    longShotImage_ = selectionImage(false);
-    if (longShotImage_.isNull()) return;
-    longShotLast_ = longShotImage_;
+    const QPoint origin(qRound(selection_.x() * pixelScaleX_), qRound(selection_.y() * pixelScaleY_));
+    const QImage firstFrame = desktop_.copy(QRect(origin, QSize(
+        qRound((selection_.x() + selection_.width()) * pixelScaleX_) - origin.x(),
+        qRound((selection_.y() + selection_.height()) * pixelScaleY_) - origin.y())));
+    if (firstFrame.isNull()) return;
+    const ScrollStitchAxis stitchAxis =
+        longShotDirection_ == LongShotDirection::Vertical
+        ? ScrollStitchAxis::Vertical
+        : longShotDirection_ == LongShotDirection::Horizontal
+            ? ScrollStitchAxis::Horizontal
+            : ScrollStitchAxis::Omnidirectional;
+    longShotStitcher_ = std::make_unique<ScrollStitcher>(
+        firstFrame, stitchAxis, kLongShotMaxExtent, 64000000);
+    if (!longShotStitcher_->isValid()) return;
+
+    longShotClock_.start();
+    longShotLastFrame_ = QImage();
+    longShotRejectedFrame_ = QImage();
+    longShotRejectedAt_ = -1;
+    longShotFrameChangedAt_ = 0;
+    longShotWarningShown_ = false;
+    longShotAutoScroll_ = false;
+    longShotAutoAwaiting_ = false;
+    longShotAutoSawMotion_ = false;
+    longShotAutoSawUnmatched_ = false;
+    longShotAutoRecovering_ = false;
+    longShotAutoRecoveryDirection_ = -1;
+    longShotAutoRecoveryCount_ = 0;
+    longShotAutoLastMotionAt_ = 0;
+    longShotAutoSentAt_ = 0;
+    longShotAutoNextAt_ = 0;
+    longShotAutoNoProgress_ = 0;
+    longShotAutoDirection_ = Win32::WheelBridge::Down;
+    longShotOmniVerticalDirection_ = Win32::WheelBridge::Down;
+    longShotOmniMovingSideways_ = false;
+    longShotOmniHorizontalDiscovery_ = false;
+    longShotColumnAdvance_ = 0;
+    longShotHorizontalMethod_ =
+        static_cast<int>(Win32::WheelBridge::HorizontalMethod::NativeWheel);
+    longShotHorizontalVerified_ = false;
+    longShotWheelAwaiting_ = false;
+    longShotWheelSawMotion_ = false;
+    longShotWheelLastMotionAt_ = 0;
+    longShotWheelSentAt_ = 0;
+    longShotWheelLastDirection_ = -1;
+    longShotWheelLastMethod_ = -1;
+    longShotManualInputSerial_ = 0;
+    longShotOmniTarget_ = QRect();
+    longShotOmniTargetValid_ = false;
 
     longShotActive_ = true;
     hide();                    // 隐藏蒙层，后续抓帧才能拿到真实画面
@@ -4816,22 +5753,81 @@ void ScreenshotOverlay::startLongShot()
     buildLongShotBar();
     longShotBar_->show();
     longShotBar_->raise();
-    longShotBar_->activateWindow();
-    longShotBar_->setFocus();
 
-    // 右侧实时预览：显示已拼接的长图整体
+    // 实时预览只保存缩小后的预览图，不能持有长图画布的共享引用，
+    // 否则画布每次追加都会触发整张 QImage 写时复制。
     longShotPreview_ = new LongShotPreviewWindow();
     updateLongShotPreview();
     longShotBar_->raise();
 
+    longShotWheel_ = std::make_unique<Win32::WheelBridge>();
+    QList<qintptr> ignoredWindows;
+    for (QWidget *window : { longShotFrame_, longShotBar_, longShotPreview_ }) {
+        if (window) ignoredWindows.append(qintptr(window->winId()));
+    }
+    const Win32::WheelBridge::Axis wheelAxis =
+        longShotDirection_ == LongShotDirection::Vertical
+        ? Win32::WheelBridge::Axis::Vertical
+        : longShotDirection_ == LongShotDirection::Horizontal
+            ? Win32::WheelBridge::Axis::Horizontal
+            : Win32::WheelBridge::Axis::Omnidirectional;
+    const bool wheelStarted =
+        longShotWheel_->start(longShotGlobal_, ignoredWindows, wheelAxis);
+    // 纵向 / 全向手动模式直接透传真实滚轮，避免人为排队造成卡顿；
+    // 横向模式保留拦截，以便把普通纵向滚轮统一映射为横向步进。
+    if (wheelStarted) {
+        longShotWheel_->setManualIntercept(
+            wheelAxis == Win32::WheelBridge::Axis::Horizontal);
+        longShotManualInputSerial_ = longShotWheel_->manualInputSerial();
+    }
+    if (longShotAutoButton_) longShotAutoButton_->setEnabled(wheelStarted);
+    if (!wheelStarted && longShotStatus_) {
+        longShotStatus_->setText(
+            tr("未识别到可滚动目标，仍可手动滚动并用「完成」拼接"));
+    }
+
     longShotTimer_ = new QTimer(this);
     connect(longShotTimer_, &QTimer::timeout, this, &ScreenshotOverlay::appendLongShotFrame);
-    longShotTimer_->start(80);
+    longShotTimer_->start(45);
+
+    longShotWheelTimer_ = new QTimer(this);
+    longShotWheelTimer_->setInterval(50);
+    connect(longShotWheelTimer_, &QTimer::timeout,
+            this, &ScreenshotOverlay::stepLongShotManualWheel);
+    longShotWheelTimer_->start();
+}
+
+double ScreenshotOverlay::longShotOmniCoverage() const
+{
+    if (!longShotStitcher_ || !longShotOmniTargetValid_
+        || longShotOmniTarget_.isEmpty()) {
+        return 0.0;
+    }
+    const QRegion missing = QRegion(longShotOmniTarget_)
+        .subtracted(longShotStitcher_->coveredInContent());
+    const qint64 total = qint64(longShotOmniTarget_.width())
+        * qint64(longShotOmniTarget_.height());
+    if (total <= 0) return 0.0;
+    qint64 missingArea = 0;
+    const auto rects = missing.rects();
+    for (const QRect &rect : rects)
+        missingArea += qint64(rect.width()) * qint64(rect.height());
+    return qBound(0.0, 1.0 - double(missingArea) / double(total), 1.0);
+}
+
+void ScreenshotOverlay::completeLongShotAutoScroll()
+{
+    if (!longShotActive_) return;
+    if (longShotAutoScroll_) stopLongShotAutoScroll();
+    longShotWarningShown_ = false;
+    if (longShotStatus_) {
+        longShotStatus_->setText(tr("全向拼接已完成，点击「完成」生成长图"));
+    }
 }
 
 void ScreenshotOverlay::appendLongShotFrame()
 {
-    if (!longShotActive_) return;
+    if (!longShotActive_ || !longShotStitcher_) return;
 
     // 控制条若与选区重叠会被拍进画面，抓帧前临时隐藏
     bool hidBar = false;
@@ -4842,74 +5838,545 @@ void ScreenshotOverlay::appendLongShotFrame()
     }
     const QImage frame = grabRegion(longShotGlobal_);
     if (hidBar) longShotBar_->show();
-    if (frame.isNull() || longShotImage_.isNull()) return;
-    if (frame.width() != longShotImage_.width()) return;   // 缩放变化，放弃该帧
+    if (frame.isNull() || frame.size() != longShotStitcher_->frameSize()) return;
+    const qint64 now = longShotClock_.elapsed();
+    if (frame == longShotLastFrame_) return;
+    longShotLastFrame_ = frame;
+    longShotFrameChangedAt_ = now;
 
-    // 画面未变化（用户还没滚动）时直接跳过，不做昂贵匹配
-    if (!longShotLast_.isNull() && longShotLast_.size() == frame.size()
-        && !framesDiffer(longShotLast_, frame)) {
+    // 同一张已经拒绝的画面不反复跑完整搜索，直到下一帧真正发生变化。
+    if (frame == longShotRejectedFrame_) return;
+
+    const bool autoAwaiting = longShotAutoScroll_ && longShotAutoAwaiting_;
+    const bool manualAwaiting = !longShotAutoScroll_ && longShotWheelAwaiting_;
+    int activeDirection = -1;
+    if (autoAwaiting) {
+        activeDirection = longShotAutoRecovering_
+            ? longShotAutoRecoveryDirection_ : longShotAutoDirection_;
+    } else if (manualAwaiting) {
+        activeDirection = longShotWheelLastDirection_;
+    }
+    const QPoint hint = longShotDirectionVector(activeDirection);
+    const auto motion = longShotStitcher_->findMotion(frame, hint);
+    if (!motion.valid && !motion.unchanged) {
+        longShotRejectedFrame_ = frame;
+        if (longShotRejectedAt_ < 0) longShotRejectedAt_ = now;
+        if (autoAwaiting) longShotAutoSawUnmatched_ = true;
         return;
     }
+    if (motion.unchanged) return;
 
-    // 以已拼接图为绝对锚点定位。滚动越快，单帧位移越大，越需要更小的模板
-    // 来覆盖更大的位移：依次尝试 45% / 30% / 20% 高度的底部条带。
-    // 全部失败就放弃这一帧——宁可缺一小段，也绝不错位。
-    const QImage grayFrame = frame.convertToFormat(QImage::Format_Grayscale8);
-    int matchedY = -1;
-    int templateHeight = 0;
-    for (int percent : {45, 30, 20}) {
-        const int height = qMin(longShotImage_.height(),
-                                qRound(frame.height() * percent / 100.0));
-        if (height < 60) continue;
-        const QImage grayTemplate =
-            longShotImage_.copy(0, longShotImage_.height() - height,
-                                longShotImage_.width(), height)
-                .convertToFormat(QImage::Format_Grayscale8);
-        const int y0 = findTemplateY(grayTemplate, grayFrame);
-        if (y0 >= 0) {
-            // 模板顶到帧顶：真实滚动量可能超出该模板的可测上限，
-            // 结果会被钳制成「帧高 - 模板高」，换更小的模板继续尝试
-            if (y0 <= 2 && percent > 20) continue;
-            matchedY = y0;
-            templateHeight = height;
-            break;
+    bool addedNewContent = false;
+    if (!longShotStitcher_->addFrame(motion.delta, &addedNewContent)) {
+        if (longShotStitcher_->limitReached()) {
+            if (longShotStatus_)
+                longShotStatus_->setText(tr("长截图已达到尺寸上限，正在生成结果…"));
+            QMetaObject::invokeMethod(this, [this]{ finishLongShot(); },
+                                      Qt::QueuedConnection);
+        }
+        return;
+    }
+    longShotRejectedFrame_ = QImage();
+    longShotRejectedAt_ = -1;
+    if (longShotWarningShown_) updateLongShotStatus();
+    longShotWarningShown_ = false;
+    if (!longShotAutoScroll_ && longShotWheel_
+        && longShotDirection_ == LongShotDirection::Horizontal
+        && !longShotWheelAwaiting_) {
+        // 手动横向模式曾因无法配准临时放行原始滚轮；成功找回重叠区后
+        // 恢复普通滚轮 → 横向滚轮的映射。
+        longShotWheel_->setManualIntercept(true);
+    }
+    bool clearedOmniTarget = false;
+    if (!longShotAutoScroll_ && longShotWheel_
+        && longShotDirection_ == LongShotDirection::Omnidirectional
+        && longShotOmniTargetValid_) {
+        const quint64 serial = longShotWheel_->manualInputSerial();
+        if (serial != longShotManualInputSerial_) {
+            longShotManualInputSerial_ = serial;
+            longShotOmniTargetValid_ = false;
+            clearedOmniTarget = true;
+        }
+    }
+    const int dx = motion.delta.x();
+    const bool expectedMotion =
+        longShotMotionMatchesDirection(motion.delta, activeDirection);
+    const bool horizontalDirection =
+        activeDirection == Win32::WheelBridge::Right
+        || activeDirection == Win32::WheelBridge::Left;
+    if ((autoAwaiting || manualAwaiting) && expectedMotion && horizontalDirection) {
+        if (!longShotAutoScroll_) longShotHorizontalMethod_ = longShotWheelLastMethod_;
+        longShotHorizontalVerified_ = true;
+        if (longShotWheel_) {
+            longShotWheel_->setHorizontalMethod(
+                static_cast<Win32::WheelBridge::HorizontalMethod>(longShotHorizontalMethod_));
+        }
+    }
+    if (longShotAutoScroll_) {
+        if (autoAwaiting && expectedMotion) {
+            if (longShotAutoRecovering_) {
+                longShotAutoRecovering_ = false;
+                longShotAutoAwaiting_ = false;
+                longShotAutoSawMotion_ = false;
+                longShotAutoSawUnmatched_ = false;
+                longShotAutoNextAt_ = now + 70;
+            } else {
+                longShotAutoSawMotion_ = true;
+                longShotAutoSawUnmatched_ = false;
+                longShotAutoLastMotionAt_ = now;
+                longShotAutoNoProgress_ = 0;
+                if (addedNewContent) longShotAutoRecoveryCount_ = 0;
+                if (longShotOmniMovingSideways_
+                    && activeDirection == Win32::WheelBridge::Right) {
+                    longShotColumnAdvance_ += dx;
+                }
+            }
+        } else if (autoAwaiting) {
+            // 例如目标把 Shift+滚轮当成纵滚。不要反复发送错误方向的输入。
+            stopLongShotAutoScroll();
+        }
+    } else if (manualAwaiting) {
+        if (expectedMotion) {
+            longShotWheelSawMotion_ = true;
+            longShotWheelLastMotionAt_ = now;
+        } else {
+            longShotWheelAwaiting_ = false;
+            longShotWheelSawMotion_ = false;
+        }
+    } else {
+        longShotWheelAwaiting_ = false;
+        longShotWheelSawMotion_ = false;
+        longShotWheelLastDirection_ = -1;
+        longShotWheelLastMethod_ = -1;
+    }
+    if (addedNewContent || clearedOmniTarget) updateLongShotPreview();
+    updateLongShotStatus();
+    if (longShotAutoScroll_
+        && longShotDirection_ == LongShotDirection::Omnidirectional
+        && longShotOmniTargetValid_
+        && longShotOmniCoverage() >= 1.0 - 1e-9) {
+        completeLongShotAutoScroll();
+    }
+}
+
+void ScreenshotOverlay::updateLongShotStatus()
+{
+    if (longShotStatus_) {
+        const QRect bounds = longShotOmniTargetValid_
+            ? longShotOmniTarget_ : longShotStitcher_->bounds();
+        const double coverage = longShotOmniTargetValid_
+            ? longShotOmniCoverage() : longShotStitcher_->coverage();
+        const int coveragePercent = coverage >= 1.0 - 1e-9
+            ? 100 : qBound(0, int(coverage * 100.0), 99);
+        QString detail;
+        if (longShotAutoScroll_) {
+            detail = tr("自动滚动中");
+        } else if (longShotDirection_ == LongShotDirection::Omnidirectional) {
+            detail = tr("覆盖率 %1%")
+                .arg(coveragePercent);
+        } else if (longShotWheel_ && longShotWheel_->pendingSteps() > 0) {
+            detail = tr("分步滚动中 · 剩余 %1 步")
+                .arg(longShotWheel_->pendingSteps());
+        } else {
+            detail = tr("可继续滚动");
+        }
+        if (longShotAutoScroll_
+            && longShotDirection_ == LongShotDirection::Omnidirectional) {
+            detail += tr(" · 覆盖率 %1%")
+                .arg(coveragePercent);
+        }
+        longShotStatus_->setText(
+            tr("已拼接 %1 × %2 像素 · %3")
+                .arg(bounds.width()).arg(bounds.height()).arg(detail));
+    }
+}
+
+void ScreenshotOverlay::setLongShotAutoScroll(bool enabled)
+{
+    if (!longShotActive_) return;
+    if (longShotAutoScroll_ == enabled) return;
+    if (enabled
+        && longShotDirection_ == LongShotDirection::Omnidirectional
+        && longShotStitcher_) {
+        longShotOmniTarget_ = longShotStitcher_->contentBounds();
+        longShotOmniTargetValid_ = true;
+        if (longShotOmniCoverage() >= 1.0 - 1e-9) {
+            if (longShotAutoButton_) {
+                const bool blocked = longShotAutoButton_->blockSignals(true);
+                longShotAutoButton_->setChecked(false);
+                longShotAutoButton_->blockSignals(blocked);
+                longShotAutoButton_->setText(tr("自动滚动"));
+            }
+            completeLongShotAutoScroll();
+            return;
+        }
+    }
+    longShotAutoScroll_ = enabled;
+    if (longShotAutoButton_) {
+        const bool blocked = longShotAutoButton_->blockSignals(true);
+        longShotAutoButton_->setChecked(enabled);
+        longShotAutoButton_->blockSignals(blocked);
+        longShotAutoButton_->setText(enabled ? tr("暂停滚动") : tr("自动滚动"));
+    }
+
+    if (enabled) {
+        if (longShotWarningShown_) {
+            longShotWarningShown_ = false;
+        }
+        if (longShotWheel_) {
+            longShotWheel_->clearQueuedSteps();
+            longShotWheel_->setManualIntercept(false);
+            longShotManualInputSerial_ = longShotWheel_->manualInputSerial();
+        }
+        longShotWheelAwaiting_ = false;
+        longShotWheelSawMotion_ = false;
+        longShotWheelLastMotionAt_ = 0;
+        longShotWheelLastDirection_ = -1;
+        longShotWheelLastMethod_ = -1;
+        longShotAutoAwaiting_ = false;
+        longShotAutoSawMotion_ = false;
+        longShotAutoSawUnmatched_ = false;
+        longShotAutoRecovering_ = false;
+        longShotAutoRecoveryDirection_ = -1;
+        longShotAutoRecoveryCount_ = 0;
+        longShotAutoLastMotionAt_ = 0;
+        longShotAutoNoProgress_ = 0;
+        longShotAutoNextAt_ = longShotClock_.elapsed() + 60;
+        // 全向先定位左上角，再逐列蛇形扫描，不再重复遍历起始列。
+        longShotOmniVerticalDirection_ = Win32::WheelBridge::Up;
+        longShotOmniMovingSideways_ = false;
+        longShotColumnAdvance_ = 0;
+        longShotOmniHorizontalDiscovery_ = longShotDirection_ == LongShotDirection::Omnidirectional;
+        if (!longShotHorizontalVerified_) longShotHorizontalMethod_ = 0;
+        if (longShotDirection_ == LongShotDirection::Vertical) {
+            longShotAutoDirection_ = Win32::WheelBridge::Down;
+        } else if (longShotDirection_ == LongShotDirection::Horizontal) {
+            longShotAutoDirection_ = Win32::WheelBridge::Right;
+        } else {
+            longShotAutoDirection_ = Win32::WheelBridge::Up;
+        }
+        if (longShotRejectedAt_ >= 0) {
+            // 若用户是在一次未配准的移动后重新开启自动滚动，先反向退回
+            // 已知重叠区，而不是继续向无重叠的方向推进。
+            longShotAutoRecovering_ = true;
+            longShotAutoRecoveryDirection_ =
+                longShotOppositeDirection(longShotAutoDirection_);
+            longShotAutoRecoveryCount_ = 1;
+        }
+        if (longShotAutoTimer_) longShotAutoTimer_->start();
+        if (longShotStatus_ && (!longShotWheel_ || longShotWheel_->isActive())) {
+            longShotStatus_->setText(
+                longShotDirection_ == LongShotDirection::Omnidirectional
+                ? tr("全向自动滚动中…将逐列往返补齐，请保持目标窗口位于前台")
+                : tr("自动滚动中…可继续操作鼠标，请保持目标窗口位于前台"));
+        }
+    } else {
+        longShotAutoAwaiting_ = false;
+        longShotAutoSawMotion_ = false;
+        longShotAutoSawUnmatched_ = false;
+        longShotAutoRecovering_ = false;
+        longShotAutoRecoveryDirection_ = -1;
+        if (longShotAutoTimer_) longShotAutoTimer_->stop();
+        if (longShotWheel_) {
+            longShotWheel_->clearQueuedSteps();
+            longShotWheel_->setManualIntercept(
+                longShotDirection_ == LongShotDirection::Horizontal);
+            longShotManualInputSerial_ = longShotWheel_->manualInputSerial();
+        }
+        longShotWheelAwaiting_ = false;
+        longShotWheelSawMotion_ = false;
+        if (longShotStatus_ && longShotStitcher_) {
+            const QRect bounds = longShotOmniTargetValid_
+                ? longShotOmniTarget_ : longShotStitcher_->bounds();
+            QString text = tr("已拼接 %1 × %2 像素")
+                .arg(bounds.width()).arg(bounds.height());
+            if (longShotDirection_ == LongShotDirection::Omnidirectional) {
+                const double coverage = longShotOmniTargetValid_
+                    ? longShotOmniCoverage() : longShotStitcher_->coverage();
+                const int coveragePercent = coverage >= 1.0 - 1e-9
+                    ? 100 : qBound(0, int(coverage * 100.0), 99);
+                text += tr(" · 覆盖率 %1%")
+                    .arg(coveragePercent);
+            }
+            longShotStatus_->setText(
+                text + tr(" · 可继续滚动或点击「完成」"));
+        }
+    }
+}
+
+void ScreenshotOverlay::stopLongShotAutoScroll()
+{
+    if (longShotAutoScroll_)
+        setLongShotAutoScroll(false);
+}
+
+void ScreenshotOverlay::stepLongShotAutoScroll()
+{
+    if (!longShotActive_ || !longShotAutoScroll_ || !longShotWheel_) return;
+    // 用户正在点击或拖动时不抢输入；松开后自动滚动继续。
+    if (Win32::asyncKeyDown(0x01) || Win32::asyncKeyDown(0x02)) return;
+    const qint64 now = longShotClock_.elapsed();
+    using Bridge = Win32::WheelBridge;
+    const bool omni = longShotDirection_ == LongShotDirection::Omnidirectional;
+    const int lastHorizontalMethod = longShotLastHorizontalMethod();
+    if (omni && longShotOmniTargetValid_
+        && longShotOmniCoverage() >= 1.0 - 1e-9) {
+        completeLongShotAutoScroll();
+        return;
+    }
+    auto pauseForAlignment = [this] {
+        stopLongShotAutoScroll();
+        longShotWarningShown_ = true;
+        if (longShotStatus_) {
+            longShotStatus_->setText(
+                tr("已保留拼接结果，请小幅回滚或手动滚动继续"));
+        }
+    };
+    if (longShotAutoAwaiting_) {
+        const qint64 elapsed = now - longShotAutoSentAt_;
+        if (longShotAutoRecovering_) {
+            if (elapsed >= 450) {
+                longShotAutoAwaiting_ = false;
+                longShotAutoSawMotion_ = false;
+                longShotAutoSawUnmatched_ = false;
+                pauseForAlignment();
+            }
+            return;
+        }
+        if (longShotAutoSawMotion_) {
+            if (now - longShotAutoLastMotionAt_ >= 90 && elapsed >= 120) {
+                longShotAutoAwaiting_ = false;
+                longShotAutoSawMotion_ = false;
+                longShotAutoSawUnmatched_ = false;
+                longShotAutoNextAt_ = now + 25;
+                return;
+            }
+            if (elapsed < 850) return;
+            longShotAutoAwaiting_ = false;
+            longShotAutoSawMotion_ = false;
+            longShotAutoSawUnmatched_ = false;
+            longShotAutoNextAt_ = now + 25;
+            return;
+        }
+        if (longShotAutoSawUnmatched_) {
+            // 页面仍在平滑滚动 / 动画时先等它稳定；稳定后仍无法配准则
+            // 自动反向退回一步找回重叠区，而不是永久卡死或一路滚出重叠范围。
+            if (elapsed < 850 && now - longShotFrameChangedAt_ < 120) return;
+            longShotAutoAwaiting_ = false;
+            longShotAutoSawMotion_ = false;
+            longShotAutoSawUnmatched_ = false;
+            if (longShotAutoRecoveryCount_ < 2) {
+                ++longShotAutoRecoveryCount_;
+                longShotAutoRecovering_ = true;
+                longShotAutoRecoveryDirection_ = longShotOppositeDirection(
+                    longShotAutoDirection_);
+                longShotAutoNextAt_ = now;
+                return;
+            }
+            pauseForAlignment();
+            return;
+        }
+        if (elapsed < 360) return;
+        longShotAutoAwaiting_ = false;
+        longShotAutoNextAt_ = now + 35;
+        const bool horizontal =
+            longShotAutoDirection_ == Bridge::Right
+            || longShotAutoDirection_ == Bridge::Left;
+        if (horizontal && !longShotHorizontalVerified_
+            && longShotHorizontalMethod_ < lastHorizontalMethod) {
+            ++longShotHorizontalMethod_;
+            return;
+        }
+        if (++longShotAutoNoProgress_ < 2) return;
+        longShotAutoNoProgress_ = 0;
+        stopLongShotAutoScroll();
+        if (longShotStatus_) {
+            if (horizontal && !longShotHorizontalVerified_)
+                longShotStatus_->setText(tr("未检测到横移，可拖动横向滚动条或点击「完成」"));
+            else if (omni && (!longShotOmniTargetValid_
+                              || longShotOmniCoverage() < 1.0 - 1e-9))
+                longShotStatus_->setText(tr("还有空缺，请手动滚动补齐"));
+            else
+                longShotStatus_->setText(tr("已到达末尾，点击「完成」生成长图"));
+        }
+        return;
+    }
+    if (now < longShotAutoNextAt_) return;
+
+    if (omni && longShotOmniTargetValid_ && !longShotAutoRecovering_) {
+        const QPoint current = longShotStitcher_->positionInContent();
+        const QSize frameSize = longShotStitcher_->frameSize();
+        const QRect target = longShotOmniTarget_;
+        if (!longShotOmniMovingSideways_) {
+            const bool atEdge =
+                longShotOmniVerticalDirection_ == Bridge::Up
+                ? current.y() <= target.top()
+                : current.y() + frameSize.height() >= target.bottom();
+            if (atEdge) {
+                longShotOmniMovingSideways_ = true;
+                longShotColumnAdvance_ = 0;
+                longShotAutoDirection_ = longShotOmniHorizontalDiscovery_
+                    ? Bridge::Left : Bridge::Right;
+            }
+        }
+        if (longShotOmniMovingSideways_) {
+            if (longShotOmniHorizontalDiscovery_) {
+                if (current.x() <= target.left()) {
+                    longShotOmniHorizontalDiscovery_ = false;
+                    longShotOmniMovingSideways_ = false;
+                    longShotOmniVerticalDirection_ = Bridge::Down;
+                    longShotAutoDirection_ = Bridge::Down;
+                    longShotColumnAdvance_ = 0;
+                }
+            } else {
+                const bool atRight =
+                    current.x() + frameSize.width() >= target.right();
+                const bool movedEnough =
+                    longShotColumnAdvance_ * 2 >= frameSize.width();
+                if (atRight || movedEnough) {
+                    if (atRight && longShotColumnAdvance_ == 0) {
+                        stopLongShotAutoScroll();
+                        if (longShotStatus_) {
+                            longShotStatus_->setText(
+                                tr("还有空缺，请手动滚动补齐"));
+                        }
+                        return;
+                    }
+                    longShotOmniMovingSideways_ = false;
+                    longShotColumnAdvance_ = 0;
+                    longShotOmniVerticalDirection_ =
+                        longShotOmniVerticalDirection_ == Bridge::Up
+                        ? Bridge::Down : Bridge::Up;
+                    longShotAutoDirection_ = longShotOmniVerticalDirection_;
+                }
+            }
         }
     }
 
-    longShotLast_ = frame;
-    if (matchedY < 0) return;
-
-    const int newTop = matchedY + templateHeight;
-    if (newTop >= frame.height()) return;   // 画面没有新内容
-    int addRows = frame.height() - newTop;
-
-    addRows = qMin(addRows, frame.height());
-    if (longShotImage_.height() + addRows > kLongShotMaxHeight) {
-        finishLongShot();
+    const int direction = longShotAutoRecovering_
+        ? longShotAutoRecoveryDirection_ : longShotAutoDirection_;
+    const bool horizontal = direction == Win32::WheelBridge::Right
+        || direction == Win32::WheelBridge::Left;
+    int methodValue = horizontal ? longShotHorizontalMethod_ : 0;
+    bool sent = false;
+    while (!sent) {
+        const auto method = static_cast<Win32::WheelBridge::HorizontalMethod>(
+            methodValue);
+        sent = longShotWheel_->sendStep(direction, method);
+        if (sent || !horizontal || longShotHorizontalVerified_
+            || methodValue >= lastHorizontalMethod) {
+            break;
+        }
+        ++methodValue;
+        longShotHorizontalMethod_ = methodValue;
+    }
+    if (!sent) {
+        stopLongShotAutoScroll();
+        if (longShotStatus_)
+            longShotStatus_->setText(tr("无法发送自动滚动输入，请手动滚动"));
         return;
     }
+    longShotAutoAwaiting_ = true;
+    longShotAutoSentAt_ = now;
+    longShotAutoSawMotion_ = false;
+    longShotAutoSawUnmatched_ = false;
+}
 
-    QImage merged(longShotImage_.width(),
-                  longShotImage_.height() + addRows,
-                  QImage::Format_ARGB32_Premultiplied);
-    merged.fill(Qt::black);
-    QPainter painter(&merged);
-    painter.drawImage(0, 0, longShotImage_);
-    painter.drawImage(0, longShotImage_.height(), frame,
-                      0, frame.height() - addRows, merged.width(), addRows);
-    painter.end();
-    longShotImage_ = merged;
-    updateLongShotPreview();
-
-    if (longShotStatus_) {
-        longShotStatus_->setText(tr("已拼接 %1 像素，滚动到底后点「完成」")
-                                     .arg(longShotImage_.height()));
+void ScreenshotOverlay::stepLongShotManualWheel()
+{
+    if (!longShotActive_ || longShotAutoScroll_ || !longShotWheel_) return;
+    if (longShotDirection_ == LongShotDirection::Omnidirectional
+        && longShotOmniTargetValid_) {
+        const quint64 serial = longShotWheel_->manualInputSerial();
+        if (serial != longShotManualInputSerial_) {
+            // 自动补齐结束或暂停后，用户又真实滚动了窗口：手动轨迹已变化，
+            // 后续应重新以新的覆盖包围盒为目标，而不是继续裁剪旧目标。
+            longShotManualInputSerial_ = serial;
+            longShotOmniTargetValid_ = false;
+        }
     }
+    if (Win32::asyncKeyDown(0x01) || Win32::asyncKeyDown(0x02)) return;
+    const qint64 now = longShotClock_.elapsed();
+    if (longShotRejectedAt_ >= 0 && !longShotWarningShown_
+        && now - longShotRejectedAt_ >= 900
+        && now - longShotFrameChangedAt_ >= 120) {
+        longShotWheel_->clearQueuedSteps();
+        longShotWheelAwaiting_ = false;
+        longShotWheelSawMotion_ = false;
+        longShotWheel_->setManualIntercept(false);
+        longShotWarningShown_ = true;
+        if (longShotStatus_) {
+            longShotStatus_->setText(
+                tr("已保留拼接结果，请小幅回滚或手动滚动继续"));
+        }
+    }
+    const int lastHorizontalMethod = longShotLastHorizontalMethod();
+    int direction = 0;
+    int method = 0;
+    bool retry = false;
+    if (longShotWheelAwaiting_) {
+        const qint64 elapsed = now - longShotWheelSentAt_;
+        if (longShotWheelSawMotion_) {
+            if (now - longShotWheelLastMotionAt_ < 90 || elapsed < 115) return;
+            longShotWheelAwaiting_ = false;
+            longShotWheelSawMotion_ = false;
+        } else {
+            if (elapsed < 420) return;
+            longShotWheelAwaiting_ = false;
+        }
+        const bool horizontal =
+            longShotWheelLastDirection_ == Win32::WheelBridge::Right
+            || longShotWheelLastDirection_ == Win32::WheelBridge::Left;
+        if (horizontal && !longShotHorizontalVerified_
+            && longShotWheelLastMethod_ < lastHorizontalMethod
+            && longShotRejectedAt_ < 0) {
+            retry = true;
+            direction = longShotWheelLastDirection_;
+            method = longShotWheelLastMethod_ + 1;
+        } else {
+            if (horizontal && !longShotHorizontalVerified_) {
+                longShotWheel_->clearQueuedSteps();
+                longShotWheel_->setManualIntercept(false);
+            }
+            if (!longShotWarningShown_) updateLongShotStatus();
+            return;
+        }
+    }
+    if (!retry && !longShotWheel_->takeStep(&direction, &method)) return;
+    const bool horizontal = direction == Win32::WheelBridge::Right
+        || direction == Win32::WheelBridge::Left;
+    bool sent = false;
+    while (!sent) {
+        sent = longShotWheel_->sendStep(
+            direction, static_cast<Win32::WheelBridge::HorizontalMethod>(method));
+        if (sent || !horizontal || longShotHorizontalVerified_
+            || method >= lastHorizontalMethod) {
+            break;
+        }
+        ++method;
+    }
+    if (!sent) {
+        longShotWheel_->setManualIntercept(false);
+        if (longShotStatus_)
+            longShotStatus_->setText(tr("无法向目标窗口发送滚轮，请手动滚动"));
+        return;
+    }
+    longShotWheelAwaiting_ = true;
+    longShotWheelSawMotion_ = false;
+    longShotWheelSentAt_ = now;
+    longShotWheelLastDirection_ = direction;
+    longShotWheelLastMethod_ = method;
 }
 
 void ScreenshotOverlay::finishLongShot()
 {
     if (!longShotActive_) return;
+    appendLongShotFrame();
+    stopLongShotAutoScroll();
+    if (longShotWheel_) {
+        longShotWheel_->clearQueuedSteps();
+        longShotWheel_->stop();
+    }
     longShotActive_ = false;
 
     if (longShotTimer_) {
@@ -4917,12 +6384,19 @@ void ScreenshotOverlay::finishLongShot()
         longShotTimer_->deleteLater();
         longShotTimer_ = nullptr;
     }
+    if (longShotWheelTimer_) {
+        longShotWheelTimer_->stop();
+        longShotWheelTimer_->deleteLater();
+        longShotWheelTimer_ = nullptr;
+    }
     if (longShotBar_) {
         longShotBar_->removeEventFilter(this);
         longShotBar_->hide();
         longShotBar_->deleteLater();
         longShotBar_ = nullptr;
     }
+    longShotAutoTimer_ = nullptr;
+    longShotAutoButton_ = nullptr;
     if (longShotFrame_) {
         longShotFrame_->hide();
         longShotFrame_->deleteLater();
@@ -4934,15 +6408,90 @@ void ScreenshotOverlay::finishLongShot()
         longShotPreview_ = nullptr;
     }
     longShotStatus_ = nullptr;
-    longShotLast_ = QImage();
+    longShotWheelAwaiting_ = false;
+    longShotWheelSawMotion_ = false;
+    longShotAutoAwaiting_ = false;
+    longShotAutoRecovering_ = false;
+    longShotManualInputSerial_ = 0;
+    longShotLastFrame_ = QImage();
+    longShotRejectedFrame_ = QImage();
 
-    const QImage result = longShotImage_;
-    longShotImage_ = QImage();
+    QImage result;
+    if (longShotStitcher_ && longShotStitcher_->isValid()) {
+        QRect output = longShotStitcher_->bounds();
+        if (longShotOmniTargetValid_) {
+            const QRect targetCanvas = longShotOmniTarget_
+                .translated(longShotStitcher_->canvasShift());
+            const QRect clipped = targetCanvas.intersected(
+                QRect(QPoint(0, 0), longShotStitcher_->canvas().size()));
+            if (!clipped.isEmpty()) output = clipped;
+        }
+        result = longShotStitcher_->canvas().copy(output);
+    }
+    longShotOmniTarget_ = QRect();
+    longShotOmniTargetValid_ = false;
+    longShotStitcher_.reset();
+    longShotWheel_.reset();
     if (result.isNull()) {
         close();
         return;
     }
     enterLongShotEditor(result);
+}
+
+void ScreenshotOverlay::updateLongShotEditorView()
+{
+    if (!longShotEditorActive_ || longShotEditorSource_.isNull()
+        || longShotEditorArea_.isEmpty()) return;
+    const qreal scale = longShotEditorFitScale_ * longShotEditorZoom_;
+    const QSizeF shownSize(longShotEditorSource_.width() * scale,
+                           longShotEditorSource_.height() * scale);
+
+    const qreal maxPanX = qMax<qreal>(
+        0.0, (shownSize.width() - longShotEditorArea_.width()) / 2.0);
+    const qreal maxPanY = qMax<qreal>(
+        0.0, (shownSize.height() - longShotEditorArea_.height()) / 2.0);
+    longShotEditorPan_.setX(qBound(-maxPanX, longShotEditorPan_.x(), maxPanX));
+    longShotEditorPan_.setY(qBound(-maxPanY, longShotEditorPan_.y(), maxPanY));
+
+    const QPointF topLeft = longShotEditorArea_.center() + longShotEditorPan_
+        - QPointF(shownSize.width() / 2.0, shownSize.height() / 2.0);
+    longShotEditorViewport_ = QRectF(topLeft, shownSize);
+    longShotEditorScale_ = scale;
+    if (!longShotEditorCropEdited_) {
+        longShotEditorCrop_ = QRectF(longShotEditorSource_.rect());
+        selection_ = longShotEditorViewport_.toAlignedRect();
+    } else {
+        const QRectF crop = longShotEditorCrop_.intersected(
+            QRectF(longShotEditorSource_.rect()));
+        const QPointF cropTopLeft = longShotEditorViewport_.topLeft()
+            + QPointF(crop.left(), crop.top()) * scale;
+        selection_ = QRectF(cropTopLeft,
+                            QSizeF(crop.width(), crop.height()) * scale)
+                         .toAlignedRect();
+    }
+}
+
+void ScreenshotOverlay::zoomLongShotEditor(const QPointF &anchor, qreal factor)
+{
+    if (!longShotEditorActive_ || longShotEditorSource_.isNull()) return;
+    const qreal oldScale = longShotEditorScale_;
+    const qreal nextZoom = qBound<qreal>(1.0, longShotEditorZoom_ * factor, 12.0);
+    if (qAbs(nextZoom - longShotEditorZoom_) < 0.0001) return;
+
+    const QPointF contentPoint =
+        (anchor - longShotEditorViewport_.topLeft()) / qMax<qreal>(0.0001, oldScale);
+    const qreal newScale = longShotEditorFitScale_ * nextZoom;
+    const QSizeF shownSize(longShotEditorSource_.width() * newScale,
+                           longShotEditorSource_.height() * newScale);
+    const QPointF desiredTopLeft = anchor - contentPoint * newScale;
+    const QPointF desiredCenter = desiredTopLeft
+        + QPointF(shownSize.width() / 2.0, shownSize.height() / 2.0);
+    longShotEditorZoom_ = nextZoom;
+    longShotEditorPan_ = desiredCenter - longShotEditorArea_.center();
+    updateLongShotEditorView();
+    updateToolbars();
+    update();
 }
 
 void ScreenshotOverlay::enterLongShotEditor(const QImage &image)
@@ -4960,6 +6509,7 @@ void ScreenshotOverlay::enterLongShotEditor(const QImage &image)
     autoWindowSelection_ = false;
     selectedStickerIndex_ = -1;
     stickerTransformIndex_ = -1;
+    stickerResizeHandle_ = -1;
     movingTextIndex_ = -1;
     movingAnnotationIndex_ = -1;
     tool_ = Tool::Select;
@@ -4973,24 +6523,76 @@ void ScreenshotOverlay::enterLongShotEditor(const QImage &image)
     mouseInside_ = false;
     longShotEditorActive_ = true;
     longShotEditorSource_ = image;
-    longShotImage_ = QImage();
-    longShotLast_ = QImage();
+    longShotStitcher_.reset();
 
     QRect screenArea = virtualGeometry_;
     if (QScreen *screen = QGuiApplication::screenAt(longShotGlobal_.center())) {
         screenArea = screen->availableGeometry().translated(-virtualGeometry_.topLeft());
     }
-    const QRectF fitArea = QRectF(screenArea).adjusted(42, 58, -42, -58);
-    longShotEditorScale_ = qMin<qreal>(1.0,
-        qMin(fitArea.width() / qMax(1, image.width()),
-             fitArea.height() / qMax(1, image.height())));
-    longShotEditorScale_ = qMax<qreal>(0.01, longShotEditorScale_);
-    const QSizeF shownSize(image.width() * longShotEditorScale_,
-                           image.height() * longShotEditorScale_);
-    const QPointF topLeft(fitArea.center().x() - shownSize.width() / 2.0,
-                          fitArea.center().y() - shownSize.height() / 2.0);
-    longShotEditorViewport_ = QRectF(topLeft, shownSize);
+    longShotEditorArea_ = QRectF(screenArea).adjusted(24, 58, -24, -78);
+    longShotEditorFitScale_ = qMax<qreal>(0.01, qMin<qreal>(1.0,
+        qMin(longShotEditorArea_.width() / qMax(1, image.width()),
+             longShotEditorArea_.height() / qMax(1, image.height()))));
+    longShotEditorZoom_ = 1.0;
+    longShotEditorPan_ = QPointF();
+    longShotEditorPanning_ = false;
+    longShotEditorCropEdited_ = false;
+    longShotEditorCrop_ = QRectF(image.rect());
+    longShotEditorViewport_ = QRectF();
+    longShotEditorScale_ = longShotEditorFitScale_;
+    updateLongShotEditorView();
     selection_ = longShotEditorViewport_.toAlignedRect();
+
+    longShotEditorBar_ = new QWidget(this);
+    longShotEditorBar_->setObjectName(QStringLiteral("longShotEditorBar"));
+    longShotEditorBar_->setAttribute(Qt::WA_StyledBackground, true);
+    longShotEditorBar_->setGeometry(screenArea.left(), screenArea.top(),
+                                    screenArea.width(), 44);
+    longShotEditorBar_->setStyleSheet(QStringLiteral(
+        "QWidget#longShotEditorBar{background:%1;border:0;border-bottom:1px solid %2;}"
+        "QLabel{background:transparent;color:%3;font-size:14px;font-weight:650;}"
+        "QLabel#longShotEditorTitle{font-size:16px;font-weight:750;}"
+        "QPushButton{background:transparent;border:0;border-radius:14px;color:%4;"
+        "font-size:20px;font-weight:500;padding:0;}"
+        "QPushButton:hover{background:#E5484D;color:#FFFFFF;}"
+        "QPushButton:pressed{background:#D83E44;color:#FFFFFF;}")
+        .arg(UiMode::pick("#F8FAFD", "#252C38"),
+             UiMode::pick("#DCE4EF", "#3B4658"),
+             UiMode::pick("#263247", "#E7EEF9"),
+             UiMode::pick("#728096", "#9BA9BC")));
+    auto *editorHead = new QHBoxLayout(longShotEditorBar_);
+    editorHead->setContentsMargins(12, 4, 12, 4);
+    editorHead->setSpacing(0);
+    auto *leftWrap = new QWidget(longShotEditorBar_);
+    leftWrap->setFixedWidth(120);
+    auto *leftLayout = new QHBoxLayout(leftWrap);
+    leftLayout->setContentsMargins(0, 0, 0, 0);
+    auto *editorTitle = new QLabel(tr("长截图编辑"), leftWrap);
+    editorTitle->setObjectName(QStringLiteral("longShotEditorTitle"));
+    editorTitle->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+    leftLayout->addWidget(editorTitle);
+    editorHead->addWidget(leftWrap);
+
+    auto *editorHint = new QLabel(
+        tr("长截图编辑 · 拖动选区边缘可裁剪，完成后双击选区或按 Enter"),
+        longShotEditorBar_);
+    editorHint->setAlignment(Qt::AlignCenter);
+    editorHint->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+    editorHead->addWidget(editorHint, 1);
+
+    auto *rightWrap = new QWidget(longShotEditorBar_);
+    rightWrap->setFixedWidth(120);
+    auto *rightLayout = new QHBoxLayout(rightWrap);
+    rightLayout->setContentsMargins(0, 0, 0, 0);
+    rightLayout->addStretch(1);
+    auto *editorClose = new QPushButton(QStringLiteral("×"), longShotEditorBar_);
+    editorClose->setFixedSize(28, 28);
+    editorClose->setCursor(Qt::PointingHandCursor);
+    editorClose->setFocusPolicy(Qt::NoFocus);
+    editorClose->setToolTip(tr("关闭"));
+    connect(editorClose, &QPushButton::clicked, this, &QWidget::close);
+    rightLayout->addWidget(editorClose);
+    editorHead->addWidget(rightWrap);
 
     capturedEmitted_ = false;
     setCursor(Qt::CrossCursor);
@@ -5000,12 +6602,18 @@ void ScreenshotOverlay::enterLongShotEditor(const QImage &image)
     raise();
     activateWindow();
     setFocus();
+    longShotEditorBar_->raise();
     update();
 }
 
 void ScreenshotOverlay::cancelLongShot()
 {
     if (!longShotActive_) return;
+    stopLongShotAutoScroll();
+    if (longShotWheel_) {
+        longShotWheel_->clearQueuedSteps();
+        longShotWheel_->stop();
+    }
     longShotActive_ = false;
 
     if (longShotTimer_) {
@@ -5013,12 +6621,19 @@ void ScreenshotOverlay::cancelLongShot()
         longShotTimer_->deleteLater();
         longShotTimer_ = nullptr;
     }
+    if (longShotWheelTimer_) {
+        longShotWheelTimer_->stop();
+        longShotWheelTimer_->deleteLater();
+        longShotWheelTimer_ = nullptr;
+    }
     if (longShotBar_) {
         longShotBar_->removeEventFilter(this);
         longShotBar_->hide();
         longShotBar_->deleteLater();
         longShotBar_ = nullptr;
     }
+    longShotAutoTimer_ = nullptr;
+    longShotAutoButton_ = nullptr;
     if (longShotFrame_) {
         longShotFrame_->hide();
         longShotFrame_->deleteLater();
@@ -5030,8 +6645,17 @@ void ScreenshotOverlay::cancelLongShot()
         longShotPreview_ = nullptr;
     }
     longShotStatus_ = nullptr;
-    longShotImage_ = QImage();
-    longShotLast_ = QImage();
+    longShotWheelAwaiting_ = false;
+    longShotWheelSawMotion_ = false;
+    longShotAutoAwaiting_ = false;
+    longShotAutoRecovering_ = false;
+    longShotManualInputSerial_ = 0;
+    longShotLastFrame_ = QImage();
+    longShotRejectedFrame_ = QImage();
+    longShotOmniTarget_ = QRect();
+    longShotOmniTargetValid_ = false;
+    longShotStitcher_.reset();
+    longShotWheel_.reset();
     close();
 }
 

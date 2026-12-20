@@ -69,6 +69,7 @@ signals:
     void basketRequested();
     void textsRequested();
     void recordingsRequested();
+    void colorHistoryRequested();
     void captureRequested();
     void recordRequested();
     void colorPickerRequested();
@@ -106,6 +107,7 @@ private:
     ShelfButton *basketBtn_ = nullptr;
     ShelfButton *textsBtn_ = nullptr;
     ShelfButton *recordingsBtn_ = nullptr;
+    ShelfButton *colorHistoryBtn_ = nullptr;
     ShelfButton *captureBtn_ = nullptr;
     ShelfButton *recordBtn_ = nullptr;
     ShelfButton *pickerBtn_ = nullptr;

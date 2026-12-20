@@ -65,6 +65,7 @@ void TrayController::buildMenu()
     menu_->addAction(tr("图片篮子…"), this, &TrayController::basketRequested);
     menu_->addAction(tr("文字笔记…"), this, &TrayController::textsRequested);
     menu_->addAction(tr("录屏胶卷…"), this, &TrayController::recordingsRequested);
+    menu_->addAction(tr("取色记录…"), this, &TrayController::colorHistoryRequested);
     menu_->addSeparator();
     // 勾选 = 已开启“鼠标移到屏幕顶部自动弹出挂绳”，与设置界面同一份状态并持久化
     actEdge_ = menu_->addAction(tr("自动弹出挂绳"));
@@ -95,6 +96,11 @@ void TrayController::buildMenu()
     actRecord_ = more->addAction(tr("开始录屏…"), this, &TrayController::recordRequested);
     more->addAction(tr("打开收集文件夹"), this, &TrayController::openFolderRequested);
     more->addAction(tr("全部取下（保留文件）"), this, &TrayController::clearShelfRequested);
+
+    QMenu *tools = menu_->addMenu(tr("工具栏"));
+    tools->setStyle(QStyleFactory::create(QStringLiteral("Fusion")));
+    tools->setStyleSheet(menuStyle());
+    tools->addAction(tr("取色器"), this, &TrayController::colorPickerRequested);
 
     menu_->addSeparator();
     menu_->addAction(tr("退出图绳"), this, &TrayController::exitRequested);

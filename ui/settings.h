@@ -64,6 +64,7 @@ signals:
     void cleanupRequested();                       // 自动清理：用户确认立即按上限裁剪
     void clearImagesRequested();                   // 清空挂绳与图片篮子的全部图片
     void clearTextsRequested();                    // 清空全部文字笔记
+    void clearColorHistoryRequested();             // 清空全部取色记录
     void recordingsChanged();                      // 录屏文件被清理 / 清空后通知刷新
     void textRenderingChanged();                   // 文字渲染方式变更（已保存，需立即应用）
     void accentChanged();                          // 主题色变更（已保存，立即应用）
@@ -81,7 +82,7 @@ private:
     void buildShortcuts(QVBoxLayout *root);
     void buildTextTools(QVBoxLayout *root);   // 文字识别与翻译
     void applyHotkeyPlaceholder(QKeySequenceEdit *edit); // 为指定编辑器显示独立的居中等待提示
-    void applyLimitChange(int kind);   // 0 图片 / 1 文字 / 2 录屏：保存上限；低于当前数量时询问是否立即清理
+    void applyLimitChange(int kind);   // 0 图片 / 1 文字 / 2 录屏 / 3 取色记录
     void updateShelfDependentRows();      // 挂绳关闭时禁用依赖项（自动上绳 / 悬停预览）
     void buildAppearance(QVBoxLayout *root);
     void applyAccentColor(const QColor &color);    // 主题色：保存、同步行内面板并通知全局刷新
@@ -124,6 +125,7 @@ private:
     QCheckBox *ropeBasketCheck_ = nullptr;     // 细项：图片篮子
     QCheckBox *ropeTextsCheck_ = nullptr;      // 细项：文字笔记
     QCheckBox *ropeRecordingsCheck_ = nullptr; // 细项：录屏胶卷
+    QCheckBox *ropeColorHistoryCheck_ = nullptr; // 细项：取色记录
     QCheckBox *ropeSettingsCheck_ = nullptr;   // 细项：设置
     QCheckBox *ropeCaptureCheck_ = nullptr;    // 细项：截图快捷图标
     QCheckBox *ropeRecordCheck_ = nullptr;     // 细项：录屏快捷图标
@@ -135,6 +137,7 @@ private:
     QLineEdit *imageLimitEdit_ = nullptr; // 图片上限（挂绳 + 篮子合计）
     QLineEdit *textLimitEdit_ = nullptr;  // 文字笔记上限
     QLineEdit *recordLimitEdit_ = nullptr; // 录屏胶卷上限
+    QLineEdit *colorLimitEdit_ = nullptr; // 取色记录上限
     bool limitPrompting_ = false;        // 上限确认弹窗进行中，防止重复弹出
     QButtonGroup *sizeGroup_ = nullptr;    // 卡片尺寸（分段选择）
     QButtonGroup *opacityGroup_ = nullptr; // 挂绳不透明度
@@ -202,6 +205,7 @@ private:
     bool storageScanned_ = false;
     qint64 storageImgBytes_ = 0;
     qint64 storageRecBytes_ = 0;
+    qint64 storageTxtBytes_ = 0;
     int storageRecCount_ = 0;
     qint64 storageTotalBytes_ = 0;
 

@@ -187,7 +187,7 @@
       <article class="card span-4 tone-sky reveal">
         <div class="feature-head"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 012-2h2"/><path d="M16 4h2a2 2 0 012 2v2"/><path d="M20 16v2a2 2 0 01-2 2h-2"/><path d="M8 20H6a2 2 0 01-2-2v-2"/><circle cx="12" cy="12" r="3.2"/></svg></div></div>
         <h3>截图与标注</h3>
-        <p>Ctrl + Alt + S 调出区域截图，支持多屏、选区拖动缩放与放大镜；矩形、椭圆、箭头、画笔、文字与贴画均可移动、缩放、旋转，单击即可生成默认对象。马赛克提供矩形、圆形、连续涂抹与多种效果，截完直接上绳或贴图置顶。</p>
+        <p>Ctrl + Alt + S 调出区域截图，支持多屏、选区拖动缩放与放大镜；矩形、椭圆、箭头、画笔、文字与贴画均可移动、旋转并有 8 个缩放手柄：四角自由改变宽高，四边中点只改一个方向，文字可独立横向 / 纵向拉伸。马赛克提供矩形、圆形、连续涂抹与多种效果，截完可直接上绳或贴图置顶。</p>
         <div class="card-visual capture-visual">
           <div class="capture-frame"><i></i><i></i><i></i><i></i><span class="capture-arrow">↗</span><span class="capture-label">T</span></div>
         </div>
@@ -196,7 +196,7 @@
       <article class="card span-4 tone-indigo reveal">
         <div class="feature-head"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="12" height="18" rx="2.4"/><path d="M12 7.4v9.2"/><path d="M9.8 9.6L12 7.4l2.2 2.2"/><path d="M9.8 14.4L12 16.6l2.2-2.2"/></svg></div></div>
         <h3>长截图</h3>
-        <p>确认选区后滚动窗口即可自动拼接，选区外有取景框、右侧实时预览；以已拼接长图为锚点，快速滚动也不会错位。完成后进入长截图编辑画布，可继续裁剪与标注，并按原始分辨率导出。</p>
+        <p>点击长截图后以单行菜单选择纵向、横向或全向；横向自动滚动支持原生横向滚轮、Windows UI Automation、传统滚动条与 Shift+滚轮回退。全向模式以手动轨迹包围盒为固定目标补齐空缺，达到 100% 即停止并裁剪；鲁棒配准可容忍静止栏、悬停高亮和大位移，取景框不会截入主题色边框，编辑画布连续缩放无残影。</p>
         <div class="card-visual scroll-visual"><span class="scroll-page"><i></i><i></i><i></i></span><span class="scroll-stitch"></span><span class="scroll-rail"><i></i></span></div>
       </article>
 
@@ -238,14 +238,14 @@
       <article class="card span-3 tone-slate reveal">
         <div class="feature-head"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 5h14M5 10h14M5 15h9M5 20h6"/></svg></div></div>
         <h3>文字笔记</h3>
-        <p>复制的文字也会被收集，和图片一起管理：搜索、多选、一键复制，临时素材不再散落各处。</p>
+        <p>复制的文字也会被收集，和图片一起管理：搜索、多选、一键复制；取色器复制的 HEX / RGB 颜色值也会直接加入文字笔记，重复颜色自动去重。</p>
         <div class="card-visual notes-visual"><span></span><span></span><span></span><b>✓</b></div>
       </article>
 
       <article class="card span-3 tone-mint reveal">
         <div class="feature-head"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.5l4 4M13 7l4 4-7.4 7.4-4.8.8.8-4.8z"/><path d="M15.5 4.5a2.8 2.8 0 014 4"/></svg></div></div>
         <h3>取色器</h3>
-        <p>从挂绳菜单一键打开全屏取色，屏幕保持原亮度，像素放大镜实时显示光标颜色；左键选中后在屏幕右下角弹出固定尺寸、可拖动的结果卡片，颜色会即时刷新，分别复制 HEX 与 RGB，Esc 或右键可取消取色。</p>
+        <p>可从挂绳菜单或托盘「更多 → 工具栏 → 取色器」打开全屏取色，屏幕保持原亮度，像素放大镜实时显示光标颜色；左键选中后在右下角弹出固定尺寸结果卡片。每次取色自动进入「取色记录」：相同颜色合并置顶，一行三列色卡显示 HEX、RGB、最近时间与收藏星标，可按需滚动、搜索、复制和删除；清空操作位于设置的数据页。</p>
         <div class="card-visual picker-visual">
           <span class="picker-mag"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
           <span class="picker-read"><b>#42B5EF</b><i></i></span>
@@ -255,7 +255,7 @@
       <article class="card span-3 tone-pink reveal">
         <div class="feature-head"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17.3l-6.2 3.7 1.6-7L2 9.2l7.1-.6L12 2l2.9 6.6 7.1.6-5.4 4.8 1.6 7z"/></svg></div></div>
         <h3>收藏与主题</h3>
-        <p>图片、文字与录屏都能收藏，支持多选批量与收藏模式；五套挂绳主题、明暗模式与自定义主题色，界面和卡片一起切换。</p>
+        <p>图片、文字、录屏与取色记录都能收藏，支持多选批量与收藏模式；五套挂绳主题、明暗模式与自定义主题色，界面和卡片一起切换。设置状态按配置、文字笔记、图片路径、录屏路径和取色记录分别保存为 JSON。</p>
         <div class="card-visual theme-visual"><span class="theme-star">★</span><span class="theme-dot"></span><span class="theme-dot"></span><span class="theme-dot"></span><span class="theme-dot"></span><span class="theme-dot"></span></div>
       </article>
     </div>
@@ -442,7 +442,15 @@
         <a class="link-btn log-more" href="https://github.com/2058763315/qt_PicRope/releases" target="_blank" rel="noreferrer">全部更新记录 →</a>
       </div>
       <ul>
+        <li>取色记录与存储升级：每次取色自动保存，相同 HEX 合并置顶，默认上限 500 色并遵循自动清理；新增三列色卡面板、挂绳 / 托盘入口、收藏与设置内清空。状态拆分为 config.json、texts.json、image_paths.json、recording_paths.json、color_history.json，旧 state.json 自动迁移；存储扫描单独显示文字笔记文件大小，并把配置、路径索引、取色记录和日志计入「配置与其它」</li>
+        <li>长截图升级：点击按钮弹出单行左图标右文字三模式菜单；横向自动滚动新增 Windows UI Automation 等回退，全向模式改为补齐手动轨迹包围盒并在 100% 覆盖时停止裁剪；修复主题色取景框被拍入、连续缩放背景残影、自动滚动卡死与误判；长截图编辑画布重绘清空旧缓冲</li>
+        <li>标注自由缩放：矩形、椭圆、箭头/线、画笔、文字和贴图新增四边中点手柄，共 8 个拖动点；四角改宽高、边中点只改对应方向，支持旋转后独立拉伸，文字保存横纵拉伸倍率</li>
+        <li>界面细节：长截图取景框与选区增加透明间隔并禁用投影；收藏筛选按钮改为自绘 36px 外观，修复高 DPI 顶部高亮裁切和图片篮子按钮变矮；取色记录改为三列并按需显示滚动条；清空取色记录移至设置数据页</li>
         <li>截图编辑增强：矩形、椭圆、箭头、画笔与文字统一支持四角缩放、顶部旋转和拖动移动，单击可生成默认对象；贴画提供 12 个内置图案及「我的贴画」导入 / 删除，自动放置且可自由变换</li>
+        <li>贴画窗口重构：「导入贴画」移动到右下角，与「使用贴画」等宽并列；窗口先显示占位图和旋转加载圆环，再在后台载入 512×512 原图，打开更快且不牺牲图片质量</li>
+        <li>长截图升级：新增纵向 / 横向 / 全向模式和自动滚动；自动滚动不劫持鼠标、点击时暂停，接收帧支持静止栏、悬停高亮与大位移鲁棒配准；全向模式以手动轨迹包围盒为固定目标，达到 100% 覆盖即停止裁剪</li>
+        <li>长截图编辑画布：新增跟随明暗主题的顶部栏，左侧标题、中间说明、右侧关闭；支持滚轮缩放、拖动平移和查看器式操作，裁剪框使用原图坐标避免累计漂移，手动裁剪宽高独立，缩放平移时仍跟随对应图片内容</li>
+        <li>取色器与文字笔记联动：复制 HEX / RGB 时自动把颜色值加入文字笔记并去重；托盘「更多」下方新增「工具栏 → 取色器」，取色结果与贴画窗口关闭按钮统一为红底白叉悬停样式</li>
         <li>马赛克与长截图：马赛克独立菜单改为矩形 / 圆形 / 连续涂抹，以及小格 / 大格 / 模糊 / 波点 / 晶体 / 砖纹 / 全黑效果；长截图完成后进入编辑画布，可裁剪、标注并保留原始分辨率导出</li>
         <li>取色器与交互修复：固定取色结果窗口尺寸并改善颜色即时刷新，文件选择改用系统原生对话框，修复贴画选中残留边框与缩放指针方向</li>
         <li>新增录屏胶卷：挂绳菜单在文字笔记与设置之间新增入口并带数量角标，托盘菜单同步新增；一行 6 个首帧缩略图，支持搜索、多选、双击播放、右键定位与删除，底部显示数量与占用空间；无记录时显示「还没有录制的视频记录哦」</li>
@@ -505,8 +513,12 @@
         <p>点挂绳右侧的「录屏胶卷」按钮，或从托盘菜单打开「录屏胶卷…」。面板会为每个视频自动截取首帧作为缩略图，一行 6 个；支持搜索、多选、双击播放、右键收藏或删除。文件默认保存在 data/Recordings，可在「设置 → 录屏」更改。</p>
       </details>
       <details>
+        <summary>取色记录怎么保存和清空？</summary>
+        <p>每次左键确认取色后写入 data/color_history.json；相同 HEX 只保留一条并移到顶部，记录首次 / 最近时间和收藏状态。默认上限 500 色，开启自动清理后优先删除最旧的非收藏颜色。清空入口在「设置 → 数据 → 清空取色记录」。</p>
+      </details>
+      <details>
         <summary>改了自动清理上限，为什么没有立即清理？</summary>
-        <p>新上限低于当前已存数量时，确认后只会先保存上限；实际清理会在下一次添加或删除图片 / 文字 / 录屏时进行。超出部分会先删时间最早的未收藏内容，收藏内容作为最后删除项。</p>
+        <p>新上限低于当前已存数量时，确认后保存上限；按新上限清理时优先删除最早的未收藏内容，收藏内容最后删除。取色记录上限默认 500 色。</p>
       </details>
     </div>
   </div>
@@ -526,6 +538,6 @@
 </footer>
 
 <script src="site.js?v=1.2.0"></script>
-<script src="i18n.js?v=1.2.0-8"></script>
+<script src="i18n.js?v=1.2.0-10"></script>
 </body>
 </html>

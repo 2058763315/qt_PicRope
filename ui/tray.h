@@ -30,6 +30,7 @@ signals:
     void basketRequested();
     void textsRequested();
     void recordingsRequested();
+    void colorHistoryRequested();
     void edgePopupChanged(bool enabled);   // 顶部自动弹出的开关
     void collectClipboardChanged(bool on);
     void collectTextClipboardChanged(bool on);
@@ -37,6 +38,7 @@ signals:
     void settingsRequested();
     void captureRequested();
     void recordRequested();
+    void colorPickerRequested();
     void openFolderRequested();
     void clearShelfRequested();
     void exitRequested();

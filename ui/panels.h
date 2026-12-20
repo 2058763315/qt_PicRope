@@ -152,6 +152,42 @@ private:
     bool refreshing_ = false;
 };
 
+// 取色记录：相同 HEX 合并并置顶，支持搜索、复制、收藏与清理
+class ColorHistoryWindow : public PanelWindow
+{
+    Q_OBJECT
+public:
+    explicit ColorHistoryWindow(StateStore *store, QWidget *parent = nullptr);
+
+    void refresh();
+
+signals:
+    void changed();
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override;
+
+private:
+    void toggleFavorites();
+    void copySelected(bool rgb);
+    void deleteSelected();
+    void showListMenu(const QPoint &pos);
+    void flashStatus(const QString &text);
+    void updateGridSize(int shown);
+
+    StateStore *store_;
+    QLineEdit *search_ = nullptr;
+    QListWidget *list_ = nullptr;
+    QLabel *status_ = nullptr;
+    QPushButton *copyHexBtn_ = nullptr;
+    QPushButton *copyRgbBtn_ = nullptr;
+    QPushButton *deleteBtn_ = nullptr;
+    QPushButton *favoriteBtn_ = nullptr;
+    bool favoritesOnly_ = false;
+    QString lastQuery_;
+    bool refreshing_ = false;
+};
+
 // 录屏胶卷：列出录制好的视频文件，双击播放，可定位与删除
 class RecordingsWindow : public PanelWindow
 {
@@ -185,5 +221,6 @@ protected:
     QPushButton *deleteBtn_ = nullptr;
     QPushButton *favoriteBtn_ = nullptr;
     bool favoritesOnly_ = false;
+    QString lastQuery_;          // 上一次的搜索词，用于识别“清空搜索框”
     bool refreshing_ = false;
 };

@@ -64,6 +64,7 @@ public:
 
 signals:
     void closed();
+    void valueCopied(const QString &value);
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;

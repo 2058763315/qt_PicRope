@@ -67,8 +67,110 @@ QIcon clearTextIcon()
     return QIcon(pm);
 }
 
-void restoreSearchSelection(QListWidget *list, const QStringList &selectedIds,
-                            const QString &currentId)
+// 收藏筛选按钮：不使用样式表边框，避免高 DPI 下 Qt 把顶部 1px 边框裁成
+// 半像素而底部仍保留 2px；所有边线都在控件内部对称留出 1.5px。
+class FavoriteFilterButton : public QPushButton
+{
+public:
+    explicit FavoriteFilterButton(QWidget *parent = nullptr)
+        : QPushButton(parent)
+    {
+        setCheckable(true);
+        setFocusPolicy(Qt::NoFocus);
+        setCursor(Qt::PointingHandCursor);
+        setAttribute(Qt::WA_Hover);
+        setStyleSheet(QStringLiteral("background:transparent;border:none;padding:0;"));
+        QFont f = font();
+        f.setPixelSize(13);
+        f.setWeight(QFont::Medium);
+        setFont(f);
+        const QFontMetrics metrics(f);
+        const int width = qMax(metrics.horizontalAdvance(tr("进入收藏")),
+                               metrics.horizontalAdvance(tr("退出收藏"))) + 30;
+        // 外形本体绘制为 36px 高，额外 2px 用于完整容纳上下描边。
+        setFixedSize(qMax(86, width), 38);
+    }
+
+protected:
+    void enterEvent(QEnterEvent *event) override
+    {
+        QPushButton::enterEvent(event);
+        update();
+    }
+
+    void leaveEvent(QEvent *event) override
+    {
+        QPushButton::leaveEvent(event);
+        update();
+    }
+
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        const QRectF body = QRectF(rect()).adjusted(1.0, 1.0, -1.0, -1.0);
+        const bool checked = isChecked();
+        QColor background = checked
+            ? Accent::soft()
+            : (underMouse() ? UiMode::color("#F4F7FC", "#333B4A")
+                            : UiMode::color("#FFFFFF", "#2C323F"));
+        if (isDown())
+            background = UiMode::color("#E8EEF8", "#3A4352");
+        const QColor border = checked
+            ? Accent::strong() : UiMode::color("#D4DCE8", "#485267");
+        p.setPen(QPen(border, checked ? 1.5 : 1.0));
+        p.setBrush(background);
+        p.drawRoundedRect(body, 9, 9);
+        p.setPen(checked ? Accent::softText()
+                         : UiMode::color("#33405A", "#C9D2E2"));
+        p.setFont(font());
+        p.drawText(rect(), Qt::AlignCenter, text());
+    }
+};
+
+// 标题栏开关按钮独立留出上下空隙，避免圆角高亮贴到布局边缘被裁切。
+QWidget *wrapHeaderControl(QWidget *control, QWidget *parent)
+{
+    auto *wrap = new QWidget(parent);
+    wrap->setFixedHeight(44);
+    auto *layout = new QVBoxLayout(wrap);
+    layout->setContentsMargins(0, 3, 0, 3);
+    layout->setSpacing(0);
+    if (auto *button = qobject_cast<QPushButton *>(control))
+        button->setFixedHeight(38);
+    layout->addWidget(control);
+    return wrap;
+}
+
+struct ListSnapshot {
+    QStringList selectedIds;
+    QString currentId;
+    int scrollPos = 0;
+};
+
+ListSnapshot captureListSnapshot(QListWidget *list)
+{
+    ListSnapshot snapshot;
+    for (const QListWidgetItem *row : list->selectedItems())
+        snapshot.selectedIds.append(row->data(Qt::UserRole).toString());
+    if (const QListWidgetItem *row = list->currentItem())
+        snapshot.currentId = row->data(Qt::UserRole).toString();
+    snapshot.scrollPos = list->verticalScrollBar()->value();
+    return snapshot;
+}
+
+void resetListToTop(QListWidget *list)
+{
+    list->clearSelection();
+    list->setCurrentItem(nullptr);
+    list->doItemsLayout();
+    list->scrollToTop();
+}
+
+// 列表重建后恢复选中项与当前项：centerCurrent 为 true 时滚动定位到当前项
+// （清空搜索保持选中）；否则保留原滚动位置，并在当前项不可见时滚入视野。
+void restoreListState(QListWidget *list, const ListSnapshot &snapshot,
+                      bool centerCurrent)
 {
     list->clearSelection();
     QListWidgetItem *currentRow = nullptr;
@@ -77,19 +179,31 @@ void restoreSearchSelection(QListWidget *list, const QStringList &selectedIds,
         QListWidgetItem *row = list->item(i);
         if (!(row->flags() & Qt::ItemIsEnabled)) continue;
         const QString id = row->data(Qt::UserRole).toString();
-        if (selectedIds.contains(id)) {
+        if (!id.isEmpty() && snapshot.selectedIds.contains(id)) {
             row->setSelected(true);
             if (!firstSelected) firstSelected = row;
         }
-        if (!currentId.isEmpty() && id == currentId) currentRow = row;
+        if (!snapshot.currentId.isEmpty() && id == snapshot.currentId)
+            currentRow = row;
     }
     if (!currentRow) currentRow = firstSelected;
-    if (currentRow) {
+    if (currentRow)
         list->setCurrentItem(currentRow, QItemSelectionModel::NoUpdate);
-        list->scrollToItem(currentRow, QAbstractItemView::PositionAtCenter);
-    } else {
+    else
         list->setCurrentItem(nullptr);
-        list->scrollToTop();
+
+    list->doItemsLayout();
+    if (centerCurrent) {
+        if (currentRow)
+            list->scrollToItem(currentRow, QAbstractItemView::PositionAtCenter);
+        else
+            list->scrollToTop();
+    } else {
+        list->verticalScrollBar()->setValue(snapshot.scrollPos);
+        if (currentRow
+            && !list->visualItemRect(currentRow).intersects(list->viewport()->rect())) {
+            list->scrollToItem(currentRow, QAbstractItemView::PositionAtCenter);
+        }
     }
 }
 
@@ -211,6 +325,85 @@ public:
         painter->setFont(font);
         painter->drawText(option.rect.adjusted(0, 0, -12, 0),
                           Qt::AlignRight | Qt::AlignVCenter, QStringLiteral("★"));
+        painter->restore();
+    }
+};
+
+// 取色记录卡片：顶部整块色样，下方 HEX / RGB / 最近使用时间，右下角收藏星标
+class ColorHistoryDelegate : public QStyledItemDelegate
+{
+public:
+    using QStyledItemDelegate::QStyledItemDelegate;
+
+    QSize sizeHint(const QStyleOptionViewItem &, const QModelIndex &) const override
+    {
+        return QSize(220, 126);
+    }
+
+    void paint(QPainter *painter, const QStyleOptionViewItem &option,
+               const QModelIndex &index) const override
+    {
+        const QString hex = index.data(Qt::UserRole).toString();
+        if (hex.isEmpty()) {
+            QStyledItemDelegate::paint(painter, option, index);
+            return;
+        }
+        painter->save();
+        painter->setRenderHint(QPainter::Antialiasing);
+        const QRectF row = QRectF(option.rect).adjusted(4, 4, -4, -4);
+        const bool selected = option.state.testFlag(QStyle::State_Selected);
+        const bool hovered = option.state.testFlag(QStyle::State_MouseOver);
+        painter->setPen(QPen(selected ? Accent::strong()
+                                      : UiMode::color("#E2E8F1", "#414A5A"),
+                             selected ? 1.4 : 1));
+        painter->setBrush(selected ? Accent::soft()
+                                   : (hovered ? UiMode::color("#F5F8FC", "#303746")
+                                              : UiMode::color("#FAFBFD", "#272D39")));
+        painter->drawRoundedRect(row, 11, 11);
+
+        const bool favorite = index.data(Qt::UserRole + 1).toBool();
+        const QString rgb = index.data(Qt::UserRole + 2).toString();
+        const QString when = index.data(Qt::UserRole + 3).toString();
+
+        const QRectF swatch(row.left() + 10, row.top() + 10,
+                            row.width() - 20, 38);
+        painter->setPen(QPen(UiMode::color("#CBD5E3", "#536078"), 1));
+        painter->setBrush(QColor(hex));
+        painter->drawRoundedRect(swatch, 8, 8);
+        painter->setPen(QPen(QColor(255, 255, 255, 150), 1));
+        painter->setBrush(Qt::NoBrush);
+        painter->drawRoundedRect(swatch.adjusted(1.5, 1.5, -1.5, -1.5), 6.5, 6.5);
+
+        QFont hexFont = option.font;
+        hexFont.setPixelSize(14);
+        hexFont.setBold(true);
+        painter->setFont(hexFont);
+        painter->setPen(UiMode::color("#263247", "#E8EEF8"));
+        painter->drawText(QRectF(row.left() + 12, row.top() + 52,
+                                 row.width() - 24, 20),
+                          Qt::AlignLeft | Qt::AlignVCenter, hex);
+
+        QFont detailFont = option.font;
+        detailFont.setPixelSize(12);
+        painter->setFont(detailFont);
+        painter->setPen(UiMode::color("#6A7689", "#99A7BA"));
+        painter->drawText(QRectF(row.left() + 12, row.top() + 72,
+                                 row.width() - 24, 18),
+                          Qt::AlignLeft | Qt::AlignVCenter, rgb);
+        painter->drawText(QRectF(row.left() + 12, row.top() + 91,
+                                 row.width() - 24, 18),
+                          Qt::AlignLeft | Qt::AlignVCenter,
+                          QObject::tr("最近使用 %1").arg(when));
+
+        if (favorite) {
+            QFont starFont = option.font;
+            starFont.setPixelSize(21);
+            painter->setFont(starFont);
+            painter->setPen(QColor("#FFC400"));
+            painter->drawText(QRectF(row.right() - 38, row.bottom() - 30,
+                                     30, 26),
+                              Qt::AlignCenter, QStringLiteral("★"));
+        }
         painter->restore();
     }
 };
@@ -458,8 +651,8 @@ BasketWindow::BasketWindow(Gallery *gallery, StateStore *store, QWidget *parent)
     locateBtn_->setMinimumHeight(30);
     locateBtn_->setCursor(Qt::PointingHandCursor);
     locateBtn_->setToolTip(tr("在资源管理器中打开图片所在文件夹"));
-    favoriteBtn_ = new QPushButton(tr("进入收藏"), this);
-    favoriteBtn_->setMinimumHeight(30);
+    favoriteBtn_ = new FavoriteFilterButton(this);
+    favoriteBtn_->setText(tr("进入收藏"));
     favoriteBtn_->setCheckable(true);
     favoriteBtn_->setCursor(Qt::PointingHandCursor);
     favoriteBtn_->setToolTip(tr("只显示已收藏的图片"));
@@ -568,14 +761,7 @@ void BasketWindow::refresh()
     const bool cleared = !lastQuery_.isEmpty() && query.isEmpty();
     lastQuery_ = query;
     const bool keepSelection = cleared && store_->state.searchClearKeepSelection;
-    QStringList selectedPaths;
-    QString currentPath;
-    if (keepSelection) {
-        for (const QListWidgetItem *it : list_->selectedItems())
-            selectedPaths.append(it->data(Qt::UserRole).toString());
-        if (const QListWidgetItem *it = list_->currentItem())
-            currentPath = it->data(Qt::UserRole).toString();
-    }
+    const ListSnapshot snapshot = captureListSnapshot(list_);
     list_->clear();
 
     // 一行固定 6 张：格宽 = （列表总宽 - 边框 - 滚动条宽）/ 6，始终扣除滚动条宽度，
@@ -638,15 +824,10 @@ void BasketWindow::refresh()
         row->setTextAlignment(Qt::AlignHCenter | Qt::AlignBottom);
     }
 
-    if (cleared) {
-        if (keepSelection) {
-            restoreSearchSelection(list_, selectedPaths, currentPath);
-        } else {
-            list_->clearSelection();
-            list_->setCurrentItem(nullptr);
-            list_->scrollToTop();
-        }
-    }
+    if (cleared && !keepSelection)
+        resetListToTop(list_);
+    else
+        restoreListState(list_, snapshot, keepSelection);
 
     // 待挂 → 挂上绳子；已挂 → 取下绳子
     hangBtn_->setText(tab_ == 0 ? tr("挂上绳子")
@@ -813,12 +994,14 @@ TextsWindow::TextsWindow(TextCollection *texts, StateStore *store, QWidget *pare
     // 搜索框放到标题栏，紧跟“文字笔记”标题，与关闭按钮同排
     headerLayout()->insertSpacing(1, 12);
     headerLayout()->insertWidget(2, search_, 0, Qt::AlignVCenter);
-    favoriteBtn_ = new QPushButton(tr("进入收藏"), this);
+    favoriteBtn_ = new FavoriteFilterButton(this);
+    favoriteBtn_->setText(tr("进入收藏"));
     favoriteBtn_->setMinimumHeight(30);
     favoriteBtn_->setCheckable(true);
     favoriteBtn_->setCursor(Qt::PointingHandCursor);
     favoriteBtn_->setToolTip(tr("只显示已收藏的文字"));
-    headerLayout()->insertWidget(3, favoriteBtn_, 0, Qt::AlignVCenter);
+    headerLayout()->insertWidget(3, wrapHeaderControl(favoriteBtn_, this),
+                                 0, Qt::AlignVCenter);
 
     auto *mid = new QHBoxLayout;
     mid->setSpacing(14);
@@ -909,12 +1092,7 @@ void TextsWindow::refresh()
     const bool cleared = !lastQuery_.isEmpty() && query.isEmpty();
     lastQuery_ = query;
     const bool keepSelection = cleared && store_->state.searchClearKeepSelection;
-    QStringList selectedIds;
-    for (const QListWidgetItem *it : list_->selectedItems())
-        selectedIds.append(it->data(Qt::UserRole).toString());
-    const int scrollPos = list_->verticalScrollBar()->value();
-    const QString keep = ((cleared && !keepSelection) || !list_->currentItem())
-        ? QString() : list_->currentItem()->data(Qt::UserRole).toString();
+    const ListSnapshot snapshot = captureListSnapshot(list_);
     list_->clear();
 
     const QFontMetrics fm(list_->font());
@@ -936,28 +1114,10 @@ void TextsWindow::refresh()
     }
     refreshing_ = false;
 
-    if (cleared) {
-        if (keepSelection) {
-            restoreSearchSelection(list_, selectedIds, keep);
-        } else {
-            list_->clearSelection();
-            list_->setCurrentItem(nullptr);
-            list_->scrollToTop();
-        }
-    } else {
-        QListWidgetItem *currentRow = nullptr;
-        for (int i = 0; i < list_->count(); ++i) {
-            QListWidgetItem *row = list_->item(i);
-            const QString id = row->data(Qt::UserRole).toString();
-            if (selectedIds.contains(id)) row->setSelected(true);
-            if (!keep.isEmpty() && id == keep) currentRow = row;
-        }
-        if (currentRow)
-            list_->setCurrentItem(currentRow, QItemSelectionModel::NoUpdate);
-        // 所有行完成布局后再恢复视图，避免当前项被自动滚动到可视区域底部
-        list_->doItemsLayout();
-        list_->verticalScrollBar()->setValue(scrollPos);
-    }
+    if (cleared && !keepSelection)
+        resetListToTop(list_);
+    else
+        restoreListState(list_, snapshot, keepSelection);
 
     if (shown == 0) {
         preview_->setPlainText(QString());
@@ -1077,6 +1237,321 @@ bool TextsWindow::eventFilter(QObject *watched, QEvent *event)
         int notches = qRound(degrees / 15.0);
         if (notches == 0) notches = degrees > 0 ? 1 : -1;
         sb->setValue(sb->value() - notches * step);
+        return true;
+    }
+    return PanelWindow::eventFilter(watched, event);
+}
+
+// =====================================================================
+//  ColorHistoryWindow — 取色记录
+// =====================================================================
+ColorHistoryWindow::ColorHistoryWindow(StateStore *store, QWidget *parent)
+    : PanelWindow(tr("取色记录"), parent), store_(store)
+{
+    setFixedSize(760, 540);
+
+    search_ = new QLineEdit(this);
+    search_->setPlaceholderText(tr("搜索 HEX 或 RGB…"));
+    search_->setFixedWidth(360);
+    search_->setMinimumHeight(30);
+    auto *clearSearchBtn = new QToolButton(search_);
+    clearSearchBtn->setIcon(clearTextIcon());
+    clearSearchBtn->setIconSize(QSize(16, 16));
+    clearSearchBtn->setFixedSize(22, 22);
+    clearSearchBtn->setCursor(Qt::PointingHandCursor);
+    clearSearchBtn->setToolTip(tr("清空搜索"));
+    clearSearchBtn->setStyleSheet(QStringLiteral(
+        "QToolButton{background:transparent;border:none;border-radius:11px;}")
+        + "QToolButton:hover{background:" + UiMode::pick("#DCE4F2", "#3A4356") + ";}"
+        + "QToolButton:pressed{background:" + UiMode::pick("#C8D4E8", "#46516A") + ";}");
+    search_->ensurePolished();
+    clearSearchBtn->move(360 - 26, (search_->sizeHint().height() - 22) / 2);
+    connect(clearSearchBtn, &QToolButton::clicked, search_, &QLineEdit::clear);
+    search_->setTextMargins(10, 0, 28, 0);
+    headerLayout()->insertSpacing(1, 12);
+    headerLayout()->insertWidget(2, search_, 0, Qt::AlignVCenter);
+
+    favoriteBtn_ = new FavoriteFilterButton(this);
+    favoriteBtn_->setText(tr("进入收藏"));
+    favoriteBtn_->setMinimumHeight(30);
+    favoriteBtn_->setCheckable(true);
+    favoriteBtn_->setCursor(Qt::PointingHandCursor);
+    favoriteBtn_->setToolTip(tr("只显示已收藏的颜色"));
+    headerLayout()->insertWidget(3, wrapHeaderControl(favoriteBtn_, this),
+                                 0, Qt::AlignVCenter);
+
+    list_ = new QListWidget(this);
+    list_->setItemDelegate(new ColorHistoryDelegate(list_));
+    list_->setViewMode(QListView::IconMode);
+    list_->setResizeMode(QListView::Adjust);
+    list_->setMovement(QListView::Static);
+    list_->setUniformItemSizes(true);
+    list_->setSpacing(0);
+    list_->setGridSize(QSize(220, 126));
+    list_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    list_->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+    list_->setSelectionMode(QAbstractItemView::ExtendedSelection);
+    list_->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+    list_->setMouseTracking(true);
+    list_->viewport()->setMouseTracking(true);
+    list_->viewport()->installEventFilter(this);
+    contentLayout()->addWidget(list_, 1);
+
+    auto *bottom = new QHBoxLayout;
+    status_ = new QLabel(this);
+    status_->setObjectName(QStringLiteral("muted"));
+    QFont sf = status_->font();
+    sf.setPixelSize(14);
+    status_->setFont(sf);
+
+    copyHexBtn_ = new QPushButton(tr("复制 HEX"), this);
+    copyHexBtn_->setObjectName(QStringLiteral("primary"));
+    copyRgbBtn_ = new QPushButton(tr("复制 RGB"), this);
+    deleteBtn_ = new QPushButton(tr("删除所选"), this);
+    for (QPushButton *button : { copyHexBtn_, copyRgbBtn_, deleteBtn_ }) {
+        button->setMinimumHeight(36);
+        button->setCursor(Qt::PointingHandCursor);
+        button->setEnabled(false);
+    }
+    copyHexBtn_->setEnabled(false);
+    bottom->addWidget(status_, 0, Qt::AlignVCenter);
+    bottom->addStretch(1);
+    bottom->addWidget(copyHexBtn_);
+    bottom->addWidget(copyRgbBtn_);
+    bottom->addWidget(deleteBtn_);
+    contentLayout()->addLayout(bottom);
+
+    connect(search_, &QLineEdit::textChanged, this, [this]{ refresh(); });
+    connect(favoriteBtn_, &QPushButton::clicked, this, &ColorHistoryWindow::toggleFavorites);
+    connect(copyHexBtn_, &QPushButton::clicked, this, [this]{ copySelected(false); });
+    connect(copyRgbBtn_, &QPushButton::clicked, this, [this]{ copySelected(true); });
+    connect(deleteBtn_, &QPushButton::clicked, this, &ColorHistoryWindow::deleteSelected);
+    connect(list_, &QListWidget::itemSelectionChanged, this, [this]{
+        const bool any = !list_->selectedItems().isEmpty();
+        copyHexBtn_->setEnabled(any);
+        copyRgbBtn_->setEnabled(any);
+        deleteBtn_->setEnabled(any);
+    });
+    connect(list_, &QListWidget::itemDoubleClicked, this, [this](QListWidgetItem *item){
+        if (!item || item->data(Qt::UserRole).toString().isEmpty()) return;
+        QGuiApplication::clipboard()->setText(item->data(Qt::UserRole).toString());
+        flashStatus(tr("已复制 HEX"));
+    });
+    list_->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(list_, &QListWidget::customContextMenuRequested,
+            this, &ColorHistoryWindow::showListMenu);
+    refresh();
+}
+
+void ColorHistoryWindow::toggleFavorites()
+{
+    favoritesOnly_ = !favoritesOnly_;
+    favoriteBtn_->setChecked(favoritesOnly_);
+    favoriteBtn_->setText(favoritesOnly_ ? tr("退出收藏") : tr("进入收藏"));
+    list_->clearSelection();
+    list_->setCurrentItem(nullptr);
+    refresh();
+    list_->scrollToTop();
+}
+
+void ColorHistoryWindow::refresh()
+{
+    refreshing_ = true;
+    const QString query = search_->text().trimmed();
+    const bool cleared = !lastQuery_.isEmpty() && query.isEmpty();
+    lastQuery_ = query;
+    const bool keepSelection = cleared && store_->state.searchClearKeepSelection;
+    const ListSnapshot snapshot = captureListSnapshot(list_);
+    list_->clear();
+
+    int shown = 0;
+    for (const ColorRecord &record : store_->state.colorHistory) {
+        if (favoritesOnly_ && !record.favorite) continue;
+        const QColor color(record.hex);
+        if (!color.isValid()) continue;
+        const QString rgb = tr("RGB %1, %2, %3")
+            .arg(color.red()).arg(color.green()).arg(color.blue());
+        if (!query.isEmpty()
+            && !record.hex.contains(query, Qt::CaseInsensitive)
+            && !rgb.contains(query, Qt::CaseInsensitive)) {
+            continue;
+        }
+        auto *item = new QListWidgetItem(list_);
+        item->setData(Qt::UserRole, record.hex);
+        item->setData(Qt::UserRole + 1, record.favorite);
+        item->setData(Qt::UserRole + 2, rgb);
+        item->setData(Qt::UserRole + 3,
+                      record.lastPickedUtc.toLocalTime().toString(
+                          QStringLiteral("MM-dd HH:mm")));
+        item->setSizeHint(QSize(220, 126));
+        item->setToolTip(tr("%1\n%2\n首次 %3\n最近 %4")
+            .arg(record.hex, rgb,
+                 record.firstPickedUtc.toLocalTime().toString(
+                     QStringLiteral("yyyy-MM-dd HH:mm:ss")),
+                 record.lastPickedUtc.toLocalTime().toString(
+                     QStringLiteral("yyyy-MM-dd HH:mm:ss"))));
+        ++shown;
+    }
+
+    updateGridSize(shown);
+    if (shown == 0) {
+        QString empty;
+        if (!query.isEmpty()) empty = favoritesOnly_ ? tr("没有匹配的收藏颜色")
+                                                     : tr("没有匹配的颜色");
+        else if (favoritesOnly_ && !store_->state.colorHistory.isEmpty())
+            empty = tr("还没有收藏的颜色");
+        else empty = tr("还没有取色记录。使用取色器后会自动出现在这里");
+        auto *item = new QListWidgetItem(empty, list_);
+        item->setFlags(Qt::NoItemFlags);
+        item->setSizeHint(QSize(100, 110));
+        item->setTextAlignment(Qt::AlignCenter);
+    }
+    if (cleared && !keepSelection)
+        resetListToTop(list_);
+    else
+        restoreListState(list_, snapshot, keepSelection);
+
+    status_->setText(tr("共 %1 种颜色").arg(shown));
+    const bool any = !list_->selectedItems().isEmpty();
+    copyHexBtn_->setEnabled(any);
+    copyRgbBtn_->setEnabled(any);
+    deleteBtn_->setEnabled(any);
+    refreshing_ = false;
+}
+
+void ColorHistoryWindow::copySelected(bool rgb)
+{
+    QStringList values;
+    for (QListWidgetItem *item : list_->selectedItems()) {
+        const QString hex = item->data(Qt::UserRole).toString();
+        if (hex.isEmpty()) continue;
+        if (rgb) {
+            const QColor color(hex);
+            values.append(QStringLiteral("rgb(%1, %2, %3)")
+                              .arg(color.red()).arg(color.green()).arg(color.blue()));
+        } else {
+            values.append(hex);
+        }
+    }
+    if (values.isEmpty()) return;
+    QGuiApplication::clipboard()->setText(values.join(QLatin1Char('\n')));
+    flashStatus(rgb ? tr("已复制 RGB") : tr("已复制 HEX"));
+}
+
+void ColorHistoryWindow::deleteSelected()
+{
+    QStringList ids;
+    for (QListWidgetItem *item : list_->selectedItems()) {
+        const QString hex = item->data(Qt::UserRole).toString();
+        if (!hex.isEmpty()) ids.append(hex);
+    }
+    if (ids.isEmpty()) return;
+    for (int i = store_->state.colorHistory.size() - 1; i >= 0; --i) {
+        if (ids.contains(store_->state.colorHistory.at(i).hex,
+                         Qt::CaseInsensitive)) {
+            store_->state.colorHistory.removeAt(i);
+        }
+    }
+    store_->save();
+    refresh();
+    emit changed();
+}
+
+void ColorHistoryWindow::showListMenu(const QPoint &pos)
+{
+    QListWidgetItem *clicked = list_->itemAt(pos);
+    if (!clicked || !(clicked->flags() & Qt::ItemIsEnabled)) return;
+    if (!clicked->isSelected()) {
+        list_->clearSelection();
+        clicked->setSelected(true);
+        list_->setCurrentItem(clicked);
+    }
+
+    bool allFavorite = true;
+    for (QListWidgetItem *item : list_->selectedItems()) {
+        if (!item->data(Qt::UserRole + 1).toBool()) {
+            allFavorite = false;
+            break;
+        }
+    }
+    QMenu menu(this);
+    menu.setStyle(QStyleFactory::create(QStringLiteral("Fusion")));
+    menu.setStyleSheet(
+        QStringLiteral("QMenu{background:") + UiMode::pick("#FFFFFF", "#262B36")
+        + ";border:1px solid " + UiMode::pick("#E1E6EE", "#3A414F")
+        + ";border-radius:10px;padding:6px;}"
+        + "QMenu::item{padding:6px 26px 6px 14px;border-radius:6px;color:"
+        + UiMode::pick("#2A303A", "#DDE3EE") + ";}"
+        + "QMenu::item:selected{background:" + UiMode::pick("#EEF3FB", "#333B4A")
+        + ";color:" + UiMode::pick("#12233E", "#CFE0FF") + ";}");
+    QAction *copyHex = menu.addAction(tr("复制 HEX"));
+    QAction *copyRgb = menu.addAction(tr("复制 RGB"));
+    QAction *favorite = menu.addAction(allFavorite ? tr("取消收藏") : tr("收藏"));
+    QAction *remove = menu.addAction(tr("删除所选"));
+    QAction *chosen = menu.exec(list_->viewport()->mapToGlobal(pos));
+    if (!chosen) return;
+    if (chosen == copyHex) {
+        copySelected(false);
+    } else if (chosen == copyRgb) {
+        copySelected(true);
+    } else if (chosen == favorite) {
+        QStringList ids;
+        for (QListWidgetItem *item : list_->selectedItems()) {
+            const QString hex = item->data(Qt::UserRole).toString();
+            if (!hex.isEmpty()) ids.append(hex);
+        }
+        for (ColorRecord &record : store_->state.colorHistory) {
+            if (ids.contains(record.hex, Qt::CaseInsensitive))
+                record.favorite = !allFavorite;
+        }
+        store_->save();
+        refresh();
+        emit changed();
+    } else if (chosen == remove) {
+        deleteSelected();
+    }
+}
+
+void ColorHistoryWindow::updateGridSize(int shown)
+{
+    list_->ensurePolished();
+    if (QLayout *layout = this->layout()) layout->activate();
+    // 滚动条按需显示，但三列宽度始终按完整滚动条宽度预留，避免滚动条
+    // 出现 / 消失时最后一列变窄或整行重新排布。
+    const int scrollbar = list_->style()->pixelMetric(
+        QStyle::PM_ScrollBarExtent, nullptr, list_);
+    const int available = qMax(120, list_->width() - 2 * list_->frameWidth()
+                                      - scrollbar - 12);
+    if (shown == 0) {
+        list_->setGridSize(QSize(qMax(120, available), 126));
+        return;
+    }
+    // 固定三列；始终扣除滚动条宽度，出现滚动条前后每列宽度不变化。
+    list_->setGridSize(QSize(qMax(150, available / 3), 126));
+}
+
+void ColorHistoryWindow::flashStatus(const QString &text)
+{
+    status_->setText(text);
+    int shown = 0;
+    for (int i = 0; i < list_->count(); ++i) {
+        if (!list_->item(i)->data(Qt::UserRole).toString().isEmpty()) ++shown;
+    }
+    QTimer::singleShot(1600, this, [this, text, shown]{
+        if (status_->text() == text)
+            status_->setText(tr("共 %1 种颜色").arg(shown));
+    });
+}
+
+bool ColorHistoryWindow::eventFilter(QObject *watched, QEvent *event)
+{
+    if (watched == list_->viewport() && event->type() == QEvent::Wheel) {
+        auto *wheel = static_cast<QWheelEvent *>(event);
+        QScrollBar *bar = list_->verticalScrollBar();
+        const int degrees = wheel->angleDelta().y() / 8;
+        int notches = qRound(degrees / 15.0);
+        if (notches == 0) notches = degrees > 0 ? 1 : -1;
+        bar->setValue(bar->value() - notches * 42);
         return true;
     }
     return PanelWindow::eventFilter(watched, event);
@@ -1304,12 +1779,14 @@ RecordingsWindow::RecordingsWindow(StateStore *store, QWidget *parent)
     search_->setTextMargins(10, 0, 28, 0);
     headerLayout()->insertSpacing(1, 12);
     headerLayout()->insertWidget(2, search_, 0, Qt::AlignVCenter);
-    favoriteBtn_ = new QPushButton(tr("进入收藏"), this);
+    favoriteBtn_ = new FavoriteFilterButton(this);
+    favoriteBtn_->setText(tr("进入收藏"));
     favoriteBtn_->setMinimumHeight(30);
     favoriteBtn_->setCheckable(true);
     favoriteBtn_->setCursor(Qt::PointingHandCursor);
     favoriteBtn_->setToolTip(tr("只显示已收藏的录屏"));
-    headerLayout()->insertWidget(3, favoriteBtn_, 0, Qt::AlignVCenter);
+    headerLayout()->insertWidget(3, wrapHeaderControl(favoriteBtn_, this),
+                                 0, Qt::AlignVCenter);
 
     list_ = new QListWidget(this);
     list_->setViewMode(QListView::IconMode);
@@ -1385,6 +1862,10 @@ void RecordingsWindow::refresh()
 {
     refreshing_ = true;
     const QString query = search_->text().trimmed();
+    const bool cleared = !lastQuery_.isEmpty() && query.isEmpty();
+    lastQuery_ = query;
+    const bool keepSelection = cleared && store_->state.searchClearKeepSelection;
+    const ListSnapshot snapshot = captureListSnapshot(list_);
     list_->clear();
 
     // 一行固定 6 个：格宽 =（列表总宽 - 边框 - 滚动条宽）/ 6，始终预留滚动条位置，
@@ -1427,6 +1908,10 @@ void RecordingsWindow::refresh()
         empty->setSizeHint(QSize(112, 138));
         empty->setTextAlignment(Qt::AlignHCenter | Qt::AlignBottom);
     }
+    if (cleared && !keepSelection)
+        resetListToTop(list_);
+    else
+        restoreListState(list_, snapshot, keepSelection);
     refreshing_ = false;
     updateSummary();
 }

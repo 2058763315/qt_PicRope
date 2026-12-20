@@ -152,6 +152,9 @@ bool AppController::start()
         else activePickerHotkey_ = picker;
     });
 
+    // 启动后低优先级预热贴画，首次打开贴图选择界面时直接命中缓存。
+    QTimer::singleShot(0, this, []{ warmUpStickerAssets(); });
+
     running_ = true;
     return true;
 }
@@ -211,6 +214,7 @@ void AppController::connectAll()
     connect(shelf_, &ShelfWindow::basketRequested, this, &AppController::onBasket);
     connect(shelf_, &ShelfWindow::textsRequested, this, &AppController::onTexts);
     connect(shelf_, &ShelfWindow::recordingsRequested, this, &AppController::onRecordings);
+    connect(shelf_, &ShelfWindow::colorHistoryRequested, this, &AppController::onColorHistory);
     connect(shelf_, &ShelfWindow::captureRequested, this, &AppController::onCaptureShortcut);
     connect(shelf_, &ShelfWindow::recordRequested, this, &AppController::onRecordShortcut);
     connect(shelf_, &ShelfWindow::colorPickerRequested, this, &AppController::onColorPicker);
@@ -239,6 +243,7 @@ void AppController::connectAll()
     connect(tray_, &TrayController::basketRequested, this, &AppController::onBasket);
     connect(tray_, &TrayController::textsRequested, this, &AppController::onTexts);
     connect(tray_, &TrayController::recordingsRequested, this, &AppController::onRecordings);
+    connect(tray_, &TrayController::colorHistoryRequested, this, &AppController::onColorHistory);
     connect(tray_, &TrayController::edgePopupChanged, this, [this](bool enabled){
         if (shelf_) shelf_->setEdgePopupEnabled(enabled);
         store_->state.edgePopup = enabled;
@@ -262,6 +267,7 @@ void AppController::connectAll()
     connect(tray_, &TrayController::settingsRequested, this, &AppController::onSettings);
     connect(tray_, &TrayController::captureRequested, this, &AppController::onCaptureShortcut);
     connect(tray_, &TrayController::recordRequested, this, &AppController::onRecordShortcut);
+    connect(tray_, &TrayController::colorPickerRequested, this, &AppController::onColorPicker);
     connect(tray_, &TrayController::openFolderRequested, this, [this]{
         QDir().mkpath(store_->inbox);
         QDesktopServices::openUrl(QUrl::fromLocalFile(store_->inbox));
@@ -381,6 +387,16 @@ void AppController::enforceLimits()
         texts_->remove(victim);
     }
 
+    // 取色记录：新颜色在顶部，末尾最旧；先删未收藏，收藏项最后删。
+    const int colorsBefore = store_->state.colorHistory.size();
+    store_->pruneColorHistory(false);
+    if (store_->state.colorHistory.size() != colorsBefore) {
+        store_->save();
+        if (colorHistoryWin_ && colorHistoryWin_->isVisible())
+            colorHistoryWin_->refresh();
+        if (shelf_) shelf_->refreshBadges();
+    }
+
     // 录屏胶卷：按修改时间从旧到新，先删未收藏的，收藏的最后删
     {
         QString folder = store_->state.recordFolder;
@@ -450,6 +466,13 @@ void AppController::onRecordings()
     showPanelBesideDock(recordingsWin_);
 }
 
+void AppController::onColorHistory()
+{
+    ensurePanels();
+    colorHistoryWin_->refresh();
+    showPanelBesideDock(colorHistoryWin_);
+}
+
 void AppController::onColorPicker()
 {
     if (colorPicker_ && colorPicker_->isVisible()) return;
@@ -460,10 +483,18 @@ void AppController::onColorPicker()
         connect(colorPicker_, &ColorPickerOverlay::colorPicked, this,
                 [this](const QColor &color, const QPoint &globalPos){
             resumeColorResult_ = false;
+            store_->addColorRecord(color);
+            if (colorHistoryWin_ && colorHistoryWin_->isVisible())
+                colorHistoryWin_->refresh();
+            if (shelf_) shelf_->refreshBadges();
             if (!colorResult_) {
                 colorResult_ = new ColorPickerResult;
                 connect(colorResult_, &ColorPickerResult::closed, this, [this]{
                     if (shelf_) shelf_->slideIn(600);
+                });
+                connect(colorResult_, &ColorPickerResult::valueCopied,
+                        this, [this](const QString &value){
+                    if (texts_) texts_->add(value);
                 });
             }
             colorResult_->showColor(color, globalPos);
@@ -518,6 +549,13 @@ void AppController::onSettings()
         });
         connect(settings_, &SettingsDialog::clearTextsRequested, this, [this]{
             texts_->clear();
+        });
+        connect(settings_, &SettingsDialog::clearColorHistoryRequested, this, [this]{
+            store_->state.colorHistory.clear();
+            store_->save();
+            if (colorHistoryWin_ && colorHistoryWin_->isVisible())
+                colorHistoryWin_->refresh();
+            if (shelf_) shelf_->refreshBadges();
         });
         // 设置界面的顶部自动弹出与托盘菜单同一份状态，改动后同步两边
         connect(settings_, &SettingsDialog::shelfEnabledChanged, this, [this](bool on){
@@ -687,6 +725,7 @@ void AppController::applyAppearanceMode(int mode)
     if (basket_) basket_->refreshUiMode();
     if (textsWin_) textsWin_->refreshUiMode();
     if (recordingsWin_) recordingsWin_->refreshUiMode();
+    if (colorHistoryWin_) colorHistoryWin_->refreshUiMode();
     if (tray_) tray_->refreshUiMode();
 
     if (visible) {
@@ -814,6 +853,14 @@ void AppController::ensurePanels()
         connect(recordingsWin_, &PanelWindow::hidden, this, &AppController::syncShelfHold);
         recordingsWin_->winId();
     }
+    if (!colorHistoryWin_) {
+        colorHistoryWin_ = new ColorHistoryWindow(store_);
+        connect(colorHistoryWin_, &ColorHistoryWindow::changed, this, [this]{
+            if (shelf_) shelf_->refreshBadges();
+        });
+        connect(colorHistoryWin_, &PanelWindow::hidden, this, &AppController::syncShelfHold);
+        colorHistoryWin_->winId();
+    }
 }
 
 void AppController::showPanelBesideDock(PanelWindow *panel)
@@ -824,6 +871,7 @@ void AppController::showPanelBesideDock(PanelWindow *panel)
     if (basket_ && basket_ != panel) basket_->hide();
     if (textsWin_ && textsWin_ != panel) textsWin_->hide();
     if (recordingsWin_ && recordingsWin_ != panel) recordingsWin_->hide();
+    if (colorHistoryWin_ && colorHistoryWin_ != panel) colorHistoryWin_->hide();
 
     // 以鼠标所在屏幕为基准：绳子恰好在该屏展开时贴在工具托板旁，
     // 否则在该屏右上角兜底，保证多屏下呼出的面板落在鼠标当前所在的屏幕
@@ -849,7 +897,8 @@ void AppController::syncShelfHold()
     if (!shelf_) return;
     const bool open = (basket_ && basket_->isVisible())
         || (textsWin_ && textsWin_->isVisible())
-        || (recordingsWin_ && recordingsWin_->isVisible());
+        || (recordingsWin_ && recordingsWin_->isVisible())
+        || (colorHistoryWin_ && colorHistoryWin_->isVisible());
     shelf_->setHoldOpen(open);
 }
 

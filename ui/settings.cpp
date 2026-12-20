@@ -838,6 +838,7 @@ void SettingsDialog::syncFromState()
     syncCheck(ropeBasketCheck_, store_->state.ropeShowBasket);
     syncCheck(ropeTextsCheck_, store_->state.ropeShowTexts);
     syncCheck(ropeRecordingsCheck_, store_->state.ropeShowRecordings);
+    syncCheck(ropeColorHistoryCheck_, store_->state.ropeShowColorHistory);
     syncCheck(ropeSettingsCheck_, store_->state.ropeShowSettings);
     syncCheck(ropeCaptureCheck_, store_->state.ropeShowCapture);
     syncCheck(ropeRecordCheck_, store_->state.ropeShowRecord);
@@ -879,6 +880,7 @@ void SettingsDialog::syncFromState()
     if (imageLimitEdit_) imageLimitEdit_->setText(QString::number(store_->state.imageLimit));
     if (textLimitEdit_) textLimitEdit_->setText(QString::number(store_->state.textLimit));
     if (recordLimitEdit_) recordLimitEdit_->setText(QString::number(store_->state.recordLimit));
+    if (colorLimitEdit_) colorLimitEdit_->setText(QString::number(store_->state.colorHistoryLimit));
 
     syncSegmented(ocrLangGroup_, store_->state.ocrLanguage);
     syncSegmented(translateGroup_, store_->state.translateProvider);
@@ -1131,6 +1133,7 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
         ropeBasketCheck_ = addSubRow(tr("图片篮子"), store_->state.ropeShowBasket);
         ropeTextsCheck_ = addSubRow(tr("文字笔记"), store_->state.ropeShowTexts);
         ropeRecordingsCheck_ = addSubRow(tr("录屏胶卷"), store_->state.ropeShowRecordings);
+        ropeColorHistoryCheck_ = addSubRow(tr("取色记录"), store_->state.ropeShowColorHistory);
         ropeSettingsCheck_ = addSubRow(tr("设置"), store_->state.ropeShowSettings);
         ropeCaptureCheck_ = addSubRow(tr("截图"), store_->state.ropeShowCapture);
         ropeRecordCheck_ = addSubRow(tr("录屏"), store_->state.ropeShowRecord);
@@ -1138,8 +1141,8 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
 
         auto menuBoxes = [this]{
             return QVector<QCheckBox *>{ ropeBasketCheck_, ropeTextsCheck_,
-                                         ropeRecordingsCheck_, ropeSettingsCheck_,
-                                         ropeCaptureCheck_, ropeRecordCheck_,
+                                         ropeRecordingsCheck_, ropeColorHistoryCheck_,
+                                         ropeSettingsCheck_, ropeCaptureCheck_, ropeRecordCheck_,
                                          ropeColorPickerCheck_ };
         };
         auto bindSub = [this, menuBoxes](QCheckBox *box, bool SavedState::*field) {
@@ -1161,13 +1164,13 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
                 store_->state.*field = v;
                 store_->save();
                 const QVector<QCheckBox *> items = menuBoxes();
-                bool values[7] = { false, false, false, false, false, false, false };
-                for (int i = 0; i < items.size() && i < 7; ++i)
+                bool values[8] = { false, false, false, false, false, false, false, false };
+                for (int i = 0; i < items.size() && i < 8; ++i)
                     values[i] = items[i] && items[i]->isChecked();
-                const bool isDefault = values[0] && values[1] && values[2] && values[3]
-                    && !values[4] && !values[5] && !values[6];
+                const bool isDefault = values[0] && values[1] && values[2] && values[4]
+                    && !values[3] && !values[5] && !values[6] && !values[7];
                 const bool isHidden = !values[0] && !values[1] && !values[2] && !values[3]
-                    && !values[4] && !values[5] && !values[6];
+                    && !values[4] && !values[5] && !values[6] && !values[7];
                 ropeMenuCustomSelected_ = !isDefault && !isHidden;
                 emit ropeMenuChanged();
                 updateRopeMenuGroupState();
@@ -1176,6 +1179,7 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
         bindSub(ropeBasketCheck_, &SavedState::ropeShowBasket);
         bindSub(ropeTextsCheck_, &SavedState::ropeShowTexts);
         bindSub(ropeRecordingsCheck_, &SavedState::ropeShowRecordings);
+        bindSub(ropeColorHistoryCheck_, &SavedState::ropeShowColorHistory);
         bindSub(ropeSettingsCheck_, &SavedState::ropeShowSettings);
         bindSub(ropeCaptureCheck_, &SavedState::ropeShowCapture);
         bindSub(ropeRecordCheck_, &SavedState::ropeShowRecord);
@@ -1185,13 +1189,15 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
                 [this, menuBoxes](int id){
             const QVector<QCheckBox *> boxes = menuBoxes();
             bool SavedState::*fields[] = { &SavedState::ropeShowBasket, &SavedState::ropeShowTexts,
-                                           &SavedState::ropeShowRecordings, &SavedState::ropeShowSettings,
-                                           &SavedState::ropeShowCapture, &SavedState::ropeShowRecord,
+                                           &SavedState::ropeShowRecordings,
+                                           &SavedState::ropeShowColorHistory,
+                                           &SavedState::ropeShowSettings, &SavedState::ropeShowCapture,
+                                           &SavedState::ropeShowRecord,
                                            &SavedState::ropeShowColorPicker };
-            bool values[7] = { false, false, false, false, false, false, false };
+            bool values[8] = { false, false, false, false, false, false, false, false };
             if (id == 0) {
-                values[0] = values[1] = values[2] = values[3] = true;
-                values[4] = values[5] = values[6] = false;
+                values[0] = values[1] = values[2] = values[4] = true;
+                values[3] = values[5] = values[6] = values[7] = false;
                 ropeMenuCustomSelected_ = false;
             } else if (id == 1) {
                 // 自定义保留当前细项组合，只切换一级状态并允许继续调整。
@@ -1201,7 +1207,7 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
             } else {
                 ropeMenuCustomSelected_ = false;
             }
-            for (int i = 0; i < 7; ++i) {
+            for (int i = 0; i < 8; ++i) {
                 if (!boxes[i]) continue;
                 const QSignalBlocker block(boxes[i]);
                 boxes[i]->setChecked(values[i]);
@@ -1375,6 +1381,7 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
     imageLimitEdit_ = makeLimitRow(tr("图片篮子上限"), store_->state.imageLimit);
     textLimitEdit_ = makeLimitRow(tr("文字笔记上限"), store_->state.textLimit);
     recordLimitEdit_ = makeLimitRow(tr("录屏胶卷上限"), store_->state.recordLimit);
+    colorLimitEdit_ = makeLimitRow(tr("取色记录上限"), store_->state.colorHistoryLimit);
     // 以平铺选择的自然高度为准，与外观页一致；勾选框和二级设置也使用相同行高
     standardRowHeight_ = searchRow->sizeHint().height();
     for (QWidget *row : rows) row->setFixedHeight(standardRowHeight_);
@@ -1390,22 +1397,23 @@ void SettingsDialog::buildFeatures(QVBoxLayout *root)
     connect(imageLimitEdit_, &QLineEdit::editingFinished, this, [this]{ applyLimitChange(0); });
     connect(textLimitEdit_, &QLineEdit::editingFinished, this, [this]{ applyLimitChange(1); });
     connect(recordLimitEdit_, &QLineEdit::editingFinished, this, [this]{ applyLimitChange(2); });
+    connect(colorLimitEdit_, &QLineEdit::editingFinished, this, [this]{ applyLimitChange(3); });
 }
 
 void SettingsDialog::updateRopeMenuGroupState()
 {
     if (!ropeMenuGroup_) return;
     const QVector<QCheckBox *> boxes = {
-        ropeBasketCheck_, ropeTextsCheck_, ropeRecordingsCheck_, ropeSettingsCheck_,
-        ropeCaptureCheck_, ropeRecordCheck_, ropeColorPickerCheck_
+        ropeBasketCheck_, ropeTextsCheck_, ropeRecordingsCheck_, ropeColorHistoryCheck_,
+        ropeSettingsCheck_, ropeCaptureCheck_, ropeRecordCheck_, ropeColorPickerCheck_
     };
-    bool values[7] = { false, false, false, false, false, false, false };
-    for (int i = 0; i < boxes.size() && i < 7; ++i)
+    bool values[8] = { false, false, false, false, false, false, false, false };
+    for (int i = 0; i < boxes.size() && i < 8; ++i)
         values[i] = boxes[i] && boxes[i]->isChecked();
-    const bool isDefault = values[0] && values[1] && values[2] && values[3]
-        && !values[4] && !values[5] && !values[6];
+    const bool isDefault = values[0] && values[1] && values[2] && values[4]
+        && !values[3] && !values[5] && !values[6] && !values[7];
     const bool isHidden = !values[0] && !values[1] && !values[2] && !values[3]
-        && !values[4] && !values[5] && !values[6];
+        && !values[4] && !values[5] && !values[6] && !values[7];
     const bool isCustom = ropeMenuCustomSelected_ || (!isDefault && !isHidden);
     const int mode = isCustom ? 1 : (isDefault ? 0 : 2);
     syncSegmented(ropeMenuGroup_, mode);
@@ -1697,10 +1705,12 @@ void SettingsDialog::applyLimitChange(int kind)
     if (limitPrompting_) return;   // 弹窗获得焦点会再次触发 editingFinished，避免重复弹窗
     QLineEdit *edit = kind == 0 ? imageLimitEdit_
                     : kind == 1 ? textLimitEdit_ : recordLimitEdit_;
+    if (kind == 3) edit = colorLimitEdit_;
     if (!edit) return;
     int &limit = kind == 0 ? store_->state.imageLimit
                : kind == 1 ? store_->state.textLimit
-                           : store_->state.recordLimit;
+               : kind == 2 ? store_->state.recordLimit
+                           : store_->state.colorHistoryLimit;
 
     bool ok = false;
     const int value = edit->text().trimmed().toInt(&ok);
@@ -1715,11 +1725,13 @@ void SettingsDialog::applyLimitChange(int kind)
         current = store_->state.collection.size();
     } else if (kind == 1) {
         current = store_->state.texts.size();
-    } else {
+    } else if (kind == 2) {
         QString folder = store_->state.recordFolder;
         if (folder.isEmpty()) folder = QDir(store_->root).filePath(QStringLiteral("Recordings"));
         current = QDir(folder).entryList(QStringList() << QStringLiteral("*.mp4"),
                                          QDir::Files).size();
+    } else {
+        current = store_->state.colorHistory.size();
     }
     if (current > value) {
         // 当前数量已超过新上限：先确认，选「否」则取消本次修改
@@ -1729,7 +1741,10 @@ void SettingsDialog::applyLimitChange(int kind)
             : kind == 1
             ? tr("当前已存储 %1 条文字，超过新的上限 %2。是否确定修改？")
                   .arg(current).arg(value)
-            : tr("当前已存储 %1 个录屏，超过新的上限 %2。是否确定修改？")
+            : kind == 2
+            ? tr("当前已存储 %1 个录屏，超过新的上限 %2。是否确定修改？")
+                  .arg(current).arg(value)
+            : tr("当前已记录 %1 种颜色，超过新的上限 %2。是否确定修改？")
                   .arg(current).arg(value);
         QMessageBox box(QMessageBox::Question, tr("自动清理"), text,
                         QMessageBox::Yes | QMessageBox::No);
@@ -1745,13 +1760,14 @@ void SettingsDialog::applyLimitChange(int kind)
 
     limit = value;
     store_->save();
-    if (kind == 2) emit cleanupRequested();   // 录屏上限调整后按新上限立即清理
+    if (kind == 2 || kind == 3) emit cleanupRequested();
 }
 
 bool SettingsDialog::eventFilter(QObject *watched, QEvent *event)
 {
     // 上限输入框：回车提交后失焦，不再停留在编辑状态
-    if ((watched == imageLimitEdit_ || watched == textLimitEdit_ || watched == recordLimitEdit_)
+    if ((watched == imageLimitEdit_ || watched == textLimitEdit_
+         || watched == recordLimitEdit_ || watched == colorLimitEdit_)
         && event->type() == QEvent::KeyPress) {
         const int key = static_cast<QKeyEvent *>(event)->key();
         if (key == Qt::Key_Return || key == Qt::Key_Enter) {
@@ -2550,11 +2566,16 @@ void SettingsDialog::startStorageScan()
         "-ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum;"
         "$all = Get-ChildItem -LiteralPath $root -Recurse -File "
         "-ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum;"
+        "$textFile = Join-Path $root 'texts.json';"
+        "$textBytes = 0;"
+        "if (Test-Path -LiteralPath $textFile) "
+        "{ $textBytes = [int64](Get-Item -LiteralPath $textFile).Length };"
         "$total = [int64]$all.Sum;"
         "$rootPrefix = $root.TrimEnd($sep) + $sep;"
         "if (-not $recDir.StartsWith($rootPrefix, [StringComparison]::OrdinalIgnoreCase)) "
         "{ $total += [int64]$rec.Sum }"
-        "'{0}|{1}|{2}|{3}' -f [int64]$img.Sum, $total, [int64]$rec.Sum, [int]$rec.Count")
+        "'{0}|{1}|{2}|{3}|{4}' -f [int64]$img.Sum, $total, [int64]$rec.Sum, "
+        "[int]$rec.Count, $textBytes")
         .arg(QDir::toNativeSeparators(store_->root), recArg);
 
     storageProc_ = new QProcess(this);
@@ -2570,7 +2591,7 @@ void SettingsDialog::startStorageScan()
         storageBtn_->setText(tr("重新扫描"));
 
         const QStringList parts = out.split(QLatin1Char('|'), Qt::SkipEmptyParts);
-        const bool ok = (st == QProcess::NormalExit && code == 0 && parts.size() == 4);
+        const bool ok = (st == QProcess::NormalExit && code == 0 && parts.size() == 5);
         if (!ok) {
             storageSummary_->setStyleSheet(QStringLiteral("color:#C0392B;"));
             storageSummary_->setText(tr("扫描失败"));
@@ -2582,6 +2603,7 @@ void SettingsDialog::startStorageScan()
         storageTotalBytes_ = parts.at(1).toLongLong();
         storageRecBytes_ = parts.at(2).toLongLong();
         storageRecCount_ = parts.at(3).toInt();
+        storageTxtBytes_ = parts.at(4).toLongLong();
         storageScanned_ = true;
 
         refreshStorageDetail();
@@ -2608,7 +2630,9 @@ void SettingsDialog::refreshStorageDetail()
         img += tr("（上限 %1 张）").arg(store_->state.imageLimit);
     storageImg_->setText(img);
 
-    QString txt = tr("%1 条").arg(store_->state.texts.size());
+    QString txt = tr("%1 条 · %2")
+                      .arg(store_->state.texts.size())
+                      .arg(formatBytes(storageTxtBytes_));
     if (showLimit)
         txt += tr("（上限 %1 条）").arg(store_->state.textLimit);
     storageTxt_->setText(txt);
@@ -2619,7 +2643,7 @@ void SettingsDialog::refreshStorageDetail()
     if (storageRec_) storageRec_->setText(rec);
 
     storageOther_->setText(formatBytes(qMax<qint64>(
-        0, storageTotalBytes_ - storageImgBytes_ - storageRecBytes_)));
+        0, storageTotalBytes_ - storageImgBytes_ - storageRecBytes_ - storageTxtBytes_)));
     storageTotal_->setText(formatBytes(storageTotalBytes_));
 }
 
@@ -2788,11 +2812,20 @@ void SettingsDialog::buildData(QVBoxLayout *root)
     clearRecordingsRow->addWidget(clearRecordingsBtn);
     root->addLayout(clearRecordingsRow);
 
+    auto *clearColorRow = makeRow(tr("清空取色记录"));
+    clearColorRow->addStretch(1);
+    auto *clearColorBtn = new QPushButton(tr("清空"), this);
+    clearColorBtn->setCursor(Qt::PointingHandCursor);
+    clearColorBtn->setMinimumHeight(30);
+    clearColorRow->addWidget(clearColorBtn);
+    root->addLayout(clearColorRow);
+
     // 右侧操作按钮：中文下统一按 4 个汉字的宽度（含左右内边距）；
     // 英文文案更长时按实际文案宽度扩展，保证任何语言下不被截断且左右边缘对齐
     const QVector<QPushButton *> actionButtons = {
         storageBtn_, exportBtn_, importBtn_, openBtn,
-        orphanBtn, orphanVideoBtn, clearImagesBtn, clearTextsBtn, clearRecordingsBtn
+        orphanBtn, orphanVideoBtn, clearImagesBtn, clearTextsBtn, clearRecordingsBtn,
+        clearColorBtn
     };
     storageBtn_->ensurePolished();
     int actionWidth = storageBtn_->fontMetrics().horizontalAdvance(QStringLiteral("四个汉字")) + 36;
@@ -2946,6 +2979,22 @@ void SettingsDialog::buildData(QVBoxLayout *root)
         refreshStorageAfterChange();
     });
 
+    connect(clearColorBtn, &QPushButton::clicked, this, [this, refreshStorageAfterChange]{
+        if (store_->state.colorHistory.isEmpty()) {
+            QMessageBox::information(this, tr("清空取色记录"),
+                                     tr("取色记录已经是空的。"));
+            return;
+        }
+        if (QMessageBox::question(
+                this, tr("清空取色记录"),
+                tr("将永久删除全部取色记录，此操作无法撤销。是否继续？"),
+                QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes) {
+            return;
+        }
+        emit clearColorHistoryRequested();
+        refreshStorageAfterChange();
+    });
+
     connect(openBtn, &QPushButton::clicked, this, [this]{
         QDesktopServices::openUrl(QUrl::fromLocalFile(store_->root));
     });
@@ -3029,7 +3078,7 @@ void SettingsDialog::buildData(QVBoxLayout *root)
                            {QStringLiteral("-NoProfile"), QStringLiteral("-Command"), ps});
     });
 
-    // 导入备份：异步解压到临时目录，定位含 state.json 的根，再合并覆盖到 data/；
+    // 导入备份：异步解压到临时目录，定位含 config.json（或旧 state.json）的根，再合并覆盖到 data/；
     // 兼容本应用导出的包（内容直接在根）与带顶层文件夹的压缩包
     connect(importBtn_, &QPushButton::clicked, this, [this]{
         if (importProc_) return;
@@ -3048,7 +3097,8 @@ void SettingsDialog::buildData(QVBoxLayout *root)
             "$tmp = Join-Path $env:TEMP ('PicRope_import_' + [guid]::NewGuid().ToString());"
             "Expand-Archive -Path '%1' -DestinationPath $tmp -Force;"
             "$d = $tmp;"
-            "if (-not (Test-Path (Join-Path $d 'state.json'))) {"
+            "if (-not (Test-Path (Join-Path $d 'config.json')) -and "
+            "-not (Test-Path (Join-Path $d 'state.json'))) {"
             " $sub = Get-ChildItem -Path $tmp -Directory | Select-Object -First 1;"
             " if ($sub) { $d = $sub.FullName }"
             "};"
@@ -3145,6 +3195,7 @@ void SettingsDialog::buildOther(QVBoxLayout *root)
         def.favoriteImages = store_->state.favoriteImages;
         def.recordingFavorites = store_->state.recordingFavorites;
         def.texts = store_->state.texts;
+        def.colorHistory = store_->state.colorHistory;
         store_->state = def;
         store_->save();
 

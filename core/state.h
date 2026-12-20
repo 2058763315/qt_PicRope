@@ -1,13 +1,16 @@
 #pragma once
 // =====================================================================
 //  core/state.h — 状态持久化（对应原 PicRope 的 SavedState + StateStore）
-//  设置与收藏路径保存在程序旁 data/ 目录（state.json）
+//  数据按类别拆分保存在程序旁 data/ 目录：
+//  config.json / texts.json / image_paths.json / recording_paths.json / color_history.json
 // =====================================================================
 
 #include <QString>
 #include <QStringList>
 #include <QDateTime>
 #include <QVector>
+
+class QColor;
 
 // 一条文字收藏
 struct TextItem {
@@ -18,7 +21,15 @@ struct TextItem {
     bool    marked = false;   // 是否被勾选（仅内存态，不持久化）
 };
 
-// 百度翻译开放平台内置默认账号：开箱即用；用户替换后以 state.json 中保存的值为准。
+// 一条取色记录：相同 HEX 合并，保留首次与最近取色时间
+struct ColorRecord {
+    QString   hex;               // #RRGGBB（大写）
+    QDateTime firstPickedUtc;
+    QDateTime lastPickedUtc;
+    bool      favorite = false;
+};
+
+// 百度翻译开放平台内置默认账号：开箱即用；用户替换后以 config.json 中保存的值为准。
 inline QString builtinTranslateAppId() { return QStringLiteral("20261212002731717"); }
 inline QString builtinTranslateKey() { return QStringLiteral("dIYrgqcVILs3PtY465TG"); }
 
@@ -67,6 +78,7 @@ struct SavedState {
     bool   ropeShowBasket          = true;
     bool   ropeShowTexts           = true;
     bool   ropeShowRecordings      = true;
+    bool   ropeShowColorHistory    = false;
     bool   ropeShowSettings        = true;
     bool   ropeShowCapture         = false;
     bool   ropeShowRecord          = false;
@@ -76,6 +88,8 @@ struct SavedState {
     QStringList favoriteImages;            // 已收藏的图片路径
     QStringList recordingFavorites;        // 已收藏的录屏路径
     QVector<TextItem> texts;
+    QVector<ColorRecord> colorHistory;     // 最近使用的不同颜色，新记录在前
+    int    colorHistoryLimit       = 500;
 };
 
 class QJsonObject;
@@ -90,12 +104,19 @@ public:
     const QString inbox;     // data/Captures
     SavedState state;
 
-    bool load();             // 读取 state.json；不存在则用默认值
-    bool save();             // 原子写入 state.json
+    bool load();             // 读取拆分文件；旧 state.json 会自动迁移
+    bool save();             // 原子写入全部拆分文件
+    bool addColorRecord(const QColor &color);   // 合并同色并移到顶部，随后保存
+    bool pruneColorHistory(bool saveNow = true); // 自动清理时按上限移除
     void logError(const QString &message);
 
 private:
-    QString file_;
+    QString configFile_;
+    QString textsFile_;
+    QString imagesFile_;
+    QString recordingsFile_;
+    QString colorsFile_;
+    QString legacyFile_;
 };
 
 // 解析 / 序列化（供内部使用）

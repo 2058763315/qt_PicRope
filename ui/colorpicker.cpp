@@ -408,11 +408,11 @@ void ColorPickerResult::applyStyle()
         .arg(border, hex_));
 
     const QString closeStyle = QStringLiteral(
-        "QPushButton{background:transparent;border:0;border-radius:8px;color:%1;"
+        "QPushButton{background:transparent;border:0;border-radius:14px;color:%1;"
         "font-size:20px;font-weight:500;padding:0;}"
-        "QPushButton:hover{background:%2;color:%3;}")
-        .arg(muted, UiMode::pick("#EEF3FA", "#303B4E"),
-             UiMode::pick("#172337", "#FFFFFF"));
+        "QPushButton:hover{background:#E5484D;color:#FFFFFF;}"
+        "QPushButton:pressed{background:#D83E44;color:#FFFFFF;}")
+        .arg(muted);
     for (QPushButton *button : card_->findChildren<QPushButton *>()) {
         if (button->objectName() == QLatin1String("colorResultClose"))
             button->setStyleSheet(closeStyle);
@@ -440,6 +440,7 @@ void ColorPickerResult::applyStyle()
 void ColorPickerResult::copyValue(const QString &value, QPushButton *button)
 {
     Clip::writeText(value);
+    emit valueCopied(value);
     if (!button) return;
     const QString original = button == hexCopy_ ? tr("复制 HEX") : tr("复制 RGB");
     button->setText(tr("已复制"));

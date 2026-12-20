@@ -11,6 +11,8 @@
 #include <QList>
 #include <QAbstractNativeEventFilter>
 
+#include <memory>
+
 class QWindow;
 
 namespace Win32 {
@@ -33,6 +35,9 @@ namespace Win32 {
     // ---- 输入 / 光标 ----
     QPoint cursorPos();
     bool   asyncKeyDown(int key);   // GetAsyncKeyState
+    // 向光标位置所在窗口发送滚轮输入；horizontal=true 发送横向滚轮。
+    bool   sendWheel(const QPoint &globalLogical, int delta, bool horizontal,
+                     bool shiftFallback = false);
 
     // ---- 系统路径 / 剪贴板 ----
     QString screenshotsFolder();    // SHGetKnownFolderPath(Screenshots)
@@ -53,6 +58,66 @@ namespace Win32 {
     // screenName 为该区域所在屏幕；按该屏的物理/逻辑比例换算，避免高 DPI 偏移。
     QRect toPhysical(const QRect &globalLogical, const QString &screenName);
 }
+
+namespace Win32 {
+
+struct WheelBridgeImpl;
+
+// 长截图滚动桥：自动滚动优先选区中心，手动滚动按原始位置分档重放。
+// 两者均限定在启动时锁定的同一顶层窗口内，不移动鼠标。
+class WheelBridge
+{
+public:
+    enum class Axis {
+        Vertical = 0,
+        Horizontal,
+        Omnidirectional
+    };
+
+    enum Direction {
+        Down = 0,
+        Right,
+        Up,
+        Left
+    };
+
+    enum class HorizontalMethod {
+        NativeWheel = 0,
+        Automation,
+        HorizontalScroll,
+        ShiftWheel
+    };
+
+    WheelBridge();
+    ~WheelBridge();
+    WheelBridge(const WheelBridge &) = delete;
+    WheelBridge &operator=(const WheelBridge &) = delete;
+
+    bool start(const QRect &globalLogicalArea,
+               const QList<qintptr> &ignoredWindows, Axis axis);
+    void stop();
+    bool isActive() const;
+
+    void setAxis(Axis axis);
+    // 指定后，已排队和后续的手动横向步进均在出队时使用此方案。
+    void setHorizontalMethod(HorizontalMethod method);
+    // 关闭会清除队列、累计增量和手动定位，切换自动滚动前调用。
+    void setManualIntercept(bool enabled);
+    // 目标窗口内发生的真实物理滚轮事件计数（不包含程序重放），
+    // 即使当前处于透传模式也会递增。
+    quint64 manualInputSerial() const;
+
+    int pendingSteps() const;
+    void clearQueuedSteps();
+    bool takeStep(int *direction, int *horizontalMethod);
+    bool sendStep(int direction,
+                  HorizontalMethod horizontalMethod = HorizontalMethod::NativeWheel);
+
+private:
+    std::unique_ptr<WheelBridgeImpl> impl_;
+};
+
+} // namespace Win32
 
 // =====================================================================
 //  SystemEvents — 捕获全局热键（WM_HOTKEY）的 NativeEventFilter

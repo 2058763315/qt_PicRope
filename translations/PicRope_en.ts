@@ -643,7 +643,7 @@
         <translation>＋ Import PNG</translation>
     </message>
     <message>
-        <source>导入贴图</source>
+        <source>导入贴画</source>
         <translation>Import Sticker</translation>
     </message>
     <message>
@@ -651,8 +651,16 @@
         <translation>No stickers here yet. Import a PNG from the top right.</translation>
     </message>
     <message>
-        <source>还没有我的贴画，点击右上角导入贴图</source>
-        <translation>No stickers here yet. Import a sticker from the top right.</translation>
+        <source>还没有我的贴画，点击右下角导入贴画</source>
+        <translation>No stickers here yet. Import a sticker from the bottom right.</translation>
+    </message>
+    <message>
+        <source>正在加载贴画…</source>
+        <translation>Loading sticker…</translation>
+    </message>
+    <message>
+        <source>图片无法读取</source>
+        <translation>Unable to read image</translation>
     </message>
     <message>
         <source>双击贴画，或选中后点击使用</source>
@@ -737,6 +745,10 @@
     <message>
         <source>我的贴画 · %1 × %2 px</source>
         <translation>My sticker · %1 × %2 px</translation>
+    </message>
+    <message>
+        <source>最近使用 %1</source>
+        <translation>Last used %1</translation>
     </message>
 </context>
 <context>
@@ -997,8 +1009,8 @@
     </message>
     <message>
         <location filename="../ui/screenshot.cpp" line="766"/>
-        <source>长截图：滚动窗口自动拼接</source>
-        <translation>Long screenshot: scroll the window to stitch automatically</translation>
+        <source>长截图：纵向 / 横向 / 全向滚动拼接</source>
+        <translation>Long screenshot: vertical / horizontal / omnidirectional stitching</translation>
     </message>
     <message>
         <location filename="../ui/screenshot.cpp" line="768"/>
@@ -1152,8 +1164,156 @@
     </message>
     <message>
         <location filename="../ui/screenshot.cpp" line="2385"/>
-        <source>滚动截图中：请用滚轮上下滚动窗口</source>
-        <translation>Scroll capture: scroll the window with the wheel</translation>
+        <source>%1长截图：请滚动窗口，或点击「自动滚动」</source>
+        <translation>%1 long screenshot: scroll the window, or click Auto Scroll</translation>
+    </message>
+    <message>
+        <source>纵向长截图</source>
+        <translation>Vertical long screenshot</translation>
+    </message>
+    <message>
+        <source>横向长截图</source>
+        <translation>Horizontal long screenshot</translation>
+    </message>
+    <message>
+        <source>全向长截图</source>
+        <translation>Omnidirectional long screenshot</translation>
+    </message>
+    <message>
+        <source>纵向</source>
+        <translation>Vertical</translation>
+    </message>
+    <message>
+        <source>横向</source>
+        <translation>Horizontal</translation>
+    </message>
+    <message>
+        <source>全向</source>
+        <translation>Omnidirectional</translation>
+    </message>
+    <message>
+        <source>自动滚动</source>
+        <translation>Auto Scroll</translation>
+    </message>
+    <message>
+        <source>暂停滚动</source>
+        <translation>Pause Scrolling</translation>
+    </message>
+    <message>
+        <source>自动滚动中…可继续操作鼠标，请保持目标窗口位于前台</source>
+        <translation>Auto scrolling… you can keep using the mouse; keep the target window in the foreground</translation>
+    </message>
+    <message>
+        <source>已拼接 %1 × %2 像素 · 可继续滚动或点击「完成」</source>
+        <translation>Stitched %1 × %2 px · keep scrolling or click Done</translation>
+    </message>
+    <message>
+        <source>已到达末尾，点击「完成」生成长图</source>
+        <translation>Reached the end. Click Done to create the long screenshot</translation>
+    </message>
+    <message>
+        <source>已保留拼接结果，请小幅回滚或手动滚动继续</source>
+        <translation>Stitched content is preserved. Scroll back slightly or continue manually</translation>
+    </message>
+    <message>
+        <source>全向拼接已完成，点击「完成」生成长图</source>
+        <translation>Omnidirectional stitching is complete. Click Done to create the long screenshot</translation>
+    </message>
+    <message>
+        <source>无法发送自动滚动输入，请手动滚动</source>
+        <translation>Unable to send automatic scroll input. Please scroll manually</translation>
+    </message>
+    <message>
+        <source>已拼接 %1 × %2 像素 · %3</source>
+        <translation>Stitched %1 × %2 px · %3</translation>
+    </message>
+    <message>
+        <source>自动滚动中</source>
+        <translation>Auto scrolling</translation>
+    </message>
+    <message>
+        <source>可继续滚动</source>
+        <translation>Ready for more scrolling</translation>
+    </message>
+    <message>
+        <source>长截图已达到尺寸上限，正在生成结果…</source>
+        <translation>Long screenshot reached the size limit. Creating the result…</translation>
+    </message>
+    <message>
+        <source>未识别到可滚动目标，仍可手动滚动并用「完成」拼接</source>
+        <translation>No scrollable target was found. You can still scroll manually and click Done to stitch</translation>
+    </message>
+    <message>
+        <source>图案重复，回滚一点再继续滚动</source>
+        <translation>The pattern is repetitive. Scroll back slightly, then continue</translation>
+    </message>
+    <message>
+        <source>未对齐，请继续缓慢滚动或回滚一点重试</source>
+        <translation>Unable to align this frame. Keep scrolling slowly or scroll back slightly and retry</translation>
+    </message>
+    <message>
+        <source>覆盖率 %1%</source>
+        <translation>Coverage %1%</translation>
+    </message>
+    <message>
+        <source> · 覆盖率 %1%</source>
+        <translation> · Coverage %1%</translation>
+    </message>
+    <message>
+        <source>分步滚动中 · 剩余 %1 步</source>
+        <translation>Stepped scrolling · %1 step(s) remaining</translation>
+    </message>
+    <message>
+        <source>正在分步拼接…剩余 %1 档</source>
+        <translation>Stepped stitching… %1 detent(s) remaining</translation>
+    </message>
+    <message>
+        <source>全向自动滚动中…将逐列往返补齐，请保持目标窗口位于前台</source>
+        <translation>Omnidirectional auto scrolling… sweeping each column to fill gaps; keep the target window in the foreground</translation>
+    </message>
+    <message>
+        <source>已拼接 %1 × %2 像素</source>
+        <translation>Stitched %1 × %2 px</translation>
+    </message>
+    <message>
+        <source> · 可继续滚动或点击「完成」</source>
+        <translation> · keep scrolling or click Done</translation>
+    </message>
+    <message>
+        <source>横向滚轮不可用，改用 Shift + 滚轮尝试横移…</source>
+        <translation>Horizontal wheel is unavailable. Trying Shift + wheel to scroll sideways…</translation>
+    </message>
+    <message>
+        <source>改用横向滚动条尝试横移…</source>
+        <translation>Trying the horizontal scrollbar to scroll sideways…</translation>
+    </message>
+    <message>
+        <source>已到达横向末尾，点击「完成」生成长图</source>
+        <translation>Reached the horizontal end. Click Done to create the long screenshot</translation>
+    </message>
+    <message>
+        <source>全向自动已到达横向末尾，点击「完成」生成长图</source>
+        <translation>Omnidirectional auto scrolling reached the horizontal end. Click Done to create the long screenshot</translation>
+    </message>
+    <message>
+        <source>正在补齐首列的上下范围…</source>
+        <translation>Capturing the full vertical range of the first column…</translation>
+    </message>
+    <message>
+        <source>当前列已到边界，横移后反向继续补齐…</source>
+        <translation>Reached the end of this column. Moving sideways, then sweeping back…</translation>
+    </message>
+    <message>
+        <source>正在查找横向左边界…</source>
+        <translation>Finding the left horizontal boundary…</translation>
+    </message>
+    <message>
+        <source>已到横向左边界，开始逐列向右补齐…</source>
+        <translation>Reached the left boundary. Sweeping right column by column…</translation>
+    </message>
+    <message>
+        <source>无法向目标窗口发送滚轮，请手动滚动</source>
+        <translation>Unable to send wheel input to the target window. Please scroll manually</translation>
     </message>
     <message>
         <location filename="../ui/screenshot.cpp" line="2388"/>
@@ -1169,6 +1329,10 @@
         <location filename="../ui/screenshot.cpp" line="2556"/>
         <source>已拼接 %1 像素，滚动到底后点「完成」</source>
         <translation>Stitched %1 px; scroll to the end and click Done</translation>
+    </message>
+    <message>
+        <source>长截图编辑</source>
+        <translation>Long Screenshot Editor</translation>
     </message>
     <message>
         <source>长截图编辑 · 拖动选区边缘可裁剪，完成后双击选区或按 Enter</source>
@@ -2438,6 +2602,34 @@
         <source>无法启动安装程序：%1</source>
         <translation>Cannot launch installer: %1</translation>
     </message>
+    <message>
+        <source>取色记录</source>
+        <translation>Color History</translation>
+    </message>
+    <message>
+        <source>取色记录上限</source>
+        <translation>Color history limit</translation>
+    </message>
+    <message>
+        <source>当前已记录 %1 种颜色，超过新的上限 %2。是否确定修改？</source>
+        <translation>%1 colors are recorded, exceeding the new limit of %2. Change anyway?</translation>
+    </message>
+    <message>
+        <source>%1 条 · %2</source>
+        <translation>%1 items · %2</translation>
+    </message>
+    <message>
+        <source>清空取色记录</source>
+        <translation>Clear Color History</translation>
+    </message>
+    <message>
+        <source>取色记录已经是空的。</source>
+        <translation>Color history is already empty.</translation>
+    </message>
+    <message>
+        <source>将永久删除全部取色记录，此操作无法撤销。是否继续？</source>
+        <translation>This will permanently delete all color history and cannot be undone. Continue?</translation>
+    </message>
 </context>
 <context>
     <name>ShelfWindow</name>
@@ -2511,6 +2703,14 @@
         <location filename="../ui/shelf.cpp" line="395"/>
         <source>取色器</source>
         <translation>Color picker</translation>
+    </message>
+    <message>
+        <source>取色记录</source>
+        <translation>Color History</translation>
+    </message>
+    <message>
+        <source>取色记录 · %1 种颜色</source>
+        <translation>Color History · %1 colors</translation>
     </message>
     <message>
         <location filename="../ui/shelf.cpp" line="463"/>
@@ -2970,6 +3170,16 @@
         <translation>More</translation>
     </message>
     <message>
+        <location filename="../ui/tray.cpp" line="99"/>
+        <source>工具栏</source>
+        <translation>Tools</translation>
+    </message>
+    <message>
+        <location filename="../ui/tray.cpp" line="102"/>
+        <source>取色器</source>
+        <translation>Color picker</translation>
+    </message>
+    <message>
         <location filename="../ui/tray.cpp" line="94"/>
         <source>区域截图…</source>
         <translation>Region Screenshot…</translation>
@@ -2988,6 +3198,10 @@
         <location filename="../ui/tray.cpp" line="100"/>
         <source>退出图绳</source>
         <translation>Exit PicRope</translation>
+    </message>
+    <message>
+        <source>取色记录…</source>
+        <translation>Color History…</translation>
     </message>
 </context>
 <context>
@@ -3026,6 +3240,107 @@
         <location filename="../core/updater.cpp" line="195"/>
         <source>下载安装包失败：</source>
         <translation>Failed to download installer:</translation>
+    </message>
+</context>
+<context>
+    <name>ColorHistoryWindow</name>
+    <message>
+        <source>取色记录</source>
+        <translation>Color History</translation>
+    </message>
+    <message>
+        <source>搜索 HEX 或 RGB…</source>
+        <translation>Search HEX or RGB…</translation>
+    </message>
+    <message>
+        <source>进入收藏</source>
+        <translation>Show favorites</translation>
+    </message>
+    <message>
+        <source>退出收藏</source>
+        <translation>Exit favorites</translation>
+    </message>
+    <message>
+        <source>只显示已收藏的颜色</source>
+        <translation>Show only favorite colors</translation>
+    </message>
+    <message>
+        <source>复制 HEX</source>
+        <translation>Copy HEX</translation>
+    </message>
+    <message>
+        <source>复制 RGB</source>
+        <translation>Copy RGB</translation>
+    </message>
+    <message>
+        <source>删除所选</source>
+        <translation>Delete selected</translation>
+    </message>
+    <message>
+        <source>清空全部</source>
+        <translation>Clear all</translation>
+    </message>
+    <message>
+        <source>已复制 HEX</source>
+        <translation>HEX copied</translation>
+    </message>
+    <message>
+        <source>已复制 RGB</source>
+        <translation>RGB copied</translation>
+    </message>
+    <message>
+        <source>RGB %1, %2, %3</source>
+        <translation>RGB %1, %2, %3</translation>
+    </message>
+    <message>
+        <source>%1
+%2
+首次 %3
+最近 %4</source>
+        <translation>%1
+%2
+First %3
+Last %4</translation>
+    </message>
+    <message>
+        <source>没有匹配的收藏颜色</source>
+        <translation>No matching favorite colors</translation>
+    </message>
+    <message>
+        <source>没有匹配的颜色</source>
+        <translation>No matching colors</translation>
+    </message>
+    <message>
+        <source>还没有收藏的颜色</source>
+        <translation>No favorite colors yet</translation>
+    </message>
+    <message>
+        <source>还没有取色记录。使用取色器后会自动出现在这里</source>
+        <translation>No color history yet. Picked colors will appear here automatically</translation>
+    </message>
+    <message>
+        <source>共 %1 种颜色</source>
+        <translation>%1 colors</translation>
+    </message>
+    <message>
+        <source>清空取色记录</source>
+        <translation>Clear Color History</translation>
+    </message>
+    <message>
+        <source>将删除全部取色记录，此操作无法撤销。是否继续？</source>
+        <translation>This will delete all color history and cannot be undone. Continue?</translation>
+    </message>
+    <message>
+        <source>收藏</source>
+        <translation>Favorite</translation>
+    </message>
+    <message>
+        <source>取消收藏</source>
+        <translation>Remove favorite</translation>
+    </message>
+    <message>
+        <source>清空全部…</source>
+        <translation>Clear all…</translation>
     </message>
 </context>
 </TS>

@@ -30,6 +30,7 @@ SOURCES += \
     core/capture.cpp \
     core/translate.cpp \
     core/recorder.cpp \
+    core/scrollstitcher.cpp \
     core/updater.cpp \
     ui/themes.cpp \
     ui/card.cpp \
@@ -59,6 +60,7 @@ HEADERS += \
     core/capture.h \
     core/translate.h \
     core/recorder.h \
+    core/scrollstitcher.h \
     core/updater.h \
     ui/themes.h \
     ui/card.h \
@@ -80,7 +82,7 @@ win32: RC_ICONS = app.ico
 
 # Windows 平台额外链接（录屏：DXGI 桌面复制 + Media Foundation 编码）
 win32: LIBS += -luser32 -lgdi32 -lshell32 -lshcore -ldwmapi -lole32 \
-               -ld3d11 -ldxgi -lmfplat -lmfreadwrite -lmfuuid
+               -luuid -ld3d11 -ldxgi -lmfplat -lmfreadwrite -lmfuuid
 
 # 翻译文件
 TRANSLATIONS += translations/PicRope_en.ts
