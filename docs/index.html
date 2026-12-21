@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#f3f6fa">
 <link rel="icon" href="./app.ico" type="image/x-icon">
 <link rel="apple-touch-icon" href="./app.ico">
-<link rel="stylesheet" href="style.css?v=1.2.0-7">
+<link rel="stylesheet" href="style.css?v=1.2.1">
 </head>
 <body id="top">
 
@@ -50,7 +50,7 @@
   <div class="hero-watermark" aria-hidden="true">截图 · 录屏 · 识字</div>
   <div class="container hero-inner">
     <div class="hero-copy">
-      <span class="hero-eyebrow"><i></i>v1.2.0 · 录屏胶卷 · 标注可拖动 · 内置翻译</span>
+      <span class="hero-eyebrow"><i></i>v1.2.1 · 录屏胶卷 · 标注可拖动 · 内置翻译</span>
       <h1>图绳<span class="latin">PICROPE</span></h1>
       <p class="tagline">截图、录屏、识字，一个工具收好。</p>
       <p class="lede">
@@ -238,7 +238,7 @@
       <article class="card span-3 tone-slate reveal">
         <div class="feature-head"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 5h14M5 10h14M5 15h9M5 20h6"/></svg></div></div>
         <h3>文字笔记</h3>
-        <p>复制的文字也会被收集，和图片一起管理：搜索、多选、一键复制；取色器复制的 HEX / RGB 颜色值也会直接加入文字笔记，重复颜色自动去重。</p>
+        <p>复制的文字也会被收集，和图片一起管理：搜索、多选、一键复制；再次复制相同文字会删除旧记录并在顶部新建，取色器复制的 HEX / RGB 颜色值也会直接加入文字笔记，重复颜色自动去重。</p>
         <div class="card-visual notes-visual"><span></span><span></span><span></span><b>✓</b></div>
       </article>
 
@@ -413,7 +413,7 @@
           <li>卸载时保留图片与文字笔记数据</li>
           <li>开机自启可在设置中随时关闭</li>
         </ul>
-        <a class="btn dl-btn" href="https://github.com/2058763315/qt_PicRope/releases/download/v1.2.0/PicRope-1.2.0-Setup.exe" data-asset="setup">下载安装包</a>
+        <a class="btn dl-btn" href="https://github.com/2058763315/qt_PicRope/releases/download/v1.2.1/PicRope-1.2.1-Setup.exe" data-asset="setup">下载安装包</a>
       </article>
 
       <article class="dl-card">
@@ -431,40 +431,22 @@
           <li>数据保存在程序旁的 data 文件夹</li>
           <li>开机自启可在「设置 → 功能」中开启</li>
         </ul>
-        <a class="btn btn-light dl-btn" href="https://github.com/2058763315/qt_PicRope/releases/download/v1.2.0/PicRope-1.2.0-win64.zip" data-asset="zip">下载压缩包</a>
+        <a class="btn btn-light dl-btn" href="https://github.com/2058763315/qt_PicRope/releases/download/v1.2.1/PicRope-1.2.1-win64.zip" data-asset="zip">下载压缩包</a>
       </article>
     </div>
 
     <div class="dl-log reveal">
       <div class="dl-log-head">
-        <span class="ver">1.2.0</span>
+        <span class="ver">1.2.1</span>
         <h4>本次更新</h4>
         <a class="link-btn log-more" href="https://github.com/2058763315/qt_PicRope/releases" target="_blank" rel="noreferrer">全部更新记录 →</a>
       </div>
       <ul>
-        <li>取色记录与存储升级：每次取色自动保存，相同 HEX 合并置顶，默认上限 500 色并遵循自动清理；新增三列色卡面板、挂绳 / 托盘入口、收藏与设置内清空。状态拆分为 config.json、texts.json、image_paths.json、recording_paths.json、color_history.json，旧 state.json 自动迁移；存储扫描单独显示文字笔记文件大小，并把配置、路径索引、取色记录和日志计入「配置与其它」</li>
-        <li>长截图升级：点击按钮弹出单行左图标右文字三模式菜单；横向自动滚动新增 Windows UI Automation 等回退，全向模式改为补齐手动轨迹包围盒并在 100% 覆盖时停止裁剪；修复主题色取景框被拍入、连续缩放背景残影、自动滚动卡死与误判；长截图编辑画布重绘清空旧缓冲</li>
-        <li>标注自由缩放：矩形、椭圆、箭头/线、画笔、文字和贴图新增四边中点手柄，共 8 个拖动点；四角改宽高、边中点只改对应方向，支持旋转后独立拉伸，文字保存横纵拉伸倍率</li>
-        <li>界面细节：长截图取景框与选区增加透明间隔并禁用投影；收藏筛选按钮改为自绘 36px 外观，修复高 DPI 顶部高亮裁切和图片篮子按钮变矮；取色记录改为三列并按需显示滚动条；清空取色记录移至设置数据页</li>
-        <li>截图编辑增强：矩形、椭圆、箭头、画笔与文字统一支持四角缩放、顶部旋转和拖动移动，单击可生成默认对象；贴画提供 12 个内置图案及「我的贴画」导入 / 删除，自动放置且可自由变换</li>
-        <li>贴画窗口重构：「导入贴画」移动到右下角，与「使用贴画」等宽并列；窗口先显示占位图和旋转加载圆环，再在后台载入 512×512 原图，打开更快且不牺牲图片质量</li>
-        <li>长截图升级：新增纵向 / 横向 / 全向模式和自动滚动；自动滚动不劫持鼠标、点击时暂停，接收帧支持静止栏、悬停高亮与大位移鲁棒配准；全向模式以手动轨迹包围盒为固定目标，达到 100% 覆盖即停止裁剪</li>
-        <li>长截图编辑画布：新增跟随明暗主题的顶部栏，左侧标题、中间说明、右侧关闭；支持滚轮缩放、拖动平移和查看器式操作，裁剪框使用原图坐标避免累计漂移，手动裁剪宽高独立，缩放平移时仍跟随对应图片内容</li>
-        <li>取色器与文字笔记联动：复制 HEX / RGB 时自动把颜色值加入文字笔记并去重；托盘「更多」下方新增「工具栏 → 取色器」，取色结果与贴画窗口关闭按钮统一为红底白叉悬停样式</li>
-        <li>马赛克与长截图：马赛克独立菜单改为矩形 / 圆形 / 连续涂抹，以及小格 / 大格 / 模糊 / 波点 / 晶体 / 砖纹 / 全黑效果；长截图完成后进入编辑画布，可裁剪、标注并保留原始分辨率导出</li>
-        <li>取色器与交互修复：固定取色结果窗口尺寸并改善颜色即时刷新，文件选择改用系统原生对话框，修复贴画选中残留边框与缩放指针方向</li>
-        <li>新增录屏胶卷：挂绳菜单在文字笔记与设置之间新增入口并带数量角标，托盘菜单同步新增；一行 6 个首帧缩略图，支持搜索、多选、双击播放、右键定位与删除，底部显示数量与占用空间；无记录时显示「还没有录制的视频记录哦」</li>
-        <li>录屏胶卷支持收藏：右键收藏 / 取消收藏可多选批量，缩略图右上角显示黄色星标，标题栏一键只看已收藏；收藏记录持久化并随数据备份保留</li>
-        <li>录屏控制条新增「取消」按钮：立即停止并删除本次录制产物，取消时不弹系统通知；同时不再弹出录制成功与失败的系统通知，录制失败仍保留错误提示</li>
-        <li>截图标注可拖动：矩形、椭圆、箭头（以及画笔、马赛克）画好后都能拖动移动，选择工具与当前绘制工具下均可操作，移动范围限制在选区内</li>
-        <li>内置百度翻译接口并支持 DeepL API：百度账号开箱即用，DeepL 可填写自己的 API Key；百度 appid 与密钥默认以密文显示，页底明确注明内置的是百度翻译接口</li>
-        <li>挂绳图片与设置体验：鼠标悬停片刻显示不拦截操作的大图预览；自动上绳与悬停预览收进「挂绳悬挂图片」二级设置，父项关闭时只灰化禁用、不清空原值</li>
-        <li>挂绳菜单与取色器：新增全屏桌面取色器并默认关闭；一级改为「默认显示 / 自定义 / 全部隐藏」，默认显示图片篮子、文字笔记、录屏胶卷和设置，其他组合自动归为自定义；菜单共 7 项并新增截图、录屏快捷图标，最多同时显示 4 项，打开第 5 项时会弹窗提醒</li>
-        <li>快捷键增强：新增取色器全局快捷键（默认 Ctrl+Alt+1）；显示挂绳、区域截图、录屏、取色器四个可编辑快捷键均支持清空，清空后显示「无」并注销对应热键；开机自启移动到功能页第一项</li>
-        <li>统一主题化弹窗：信息、警告、确认与文本输入改为自绘主题化界面，跟随深浅模式和主题色变化；文件选择调用系统原生对话框；挂绳空状态只保留标题与说明，不再显示底部快捷键小字</li>
-        <li>交互修复：快捷键清空按钮改为自绘内缩边框，修复悬停高亮框顶部显示不全；取色放大镜面板收紧到刚好完整显示 RGB 数值</li>
-        <li>自动清理新增录屏胶卷上限（默认 100）；图片、文字笔记、录屏胶卷的收藏内容作为最后删除项，超出上限时优先从最旧的未收藏内容删起</li>
-        <li>数据与设置优化：存储空间统计新增录屏文件；新增清除无关视频与清空录屏胶卷；数据页按钮统一 4 个汉字宽度，修复扫描按钮显示不全与挂绳收起按钮背景被裁切</li>
+        <li>搜索清空逻辑统一：图片篮子、文字笔记、录屏胶卷与取色记录均支持「回到顶部 / 保持选中」；保持选中时，搜索期间保留仍匹配的选中项，清空搜索后恢复多选与当前项并自动滚动定位到对应条目</li>
+        <li>取色记录右键收藏 / 取消收藏后保持当前滚动位置与选中项，不再跳回顶部</li>
+        <li>文字笔记再次收集到相同文字时，删除旧记录并在顶部新建一条，刷新时间并置顶</li>
+        <li>图片篮子的「进入收藏」按钮高度统一为 38px，与文字笔记、录屏胶卷、取色记录保持一致</li>
+        <li>修复挂绳右侧菜单「取色记录」图标无法点击，以及切换明暗主题时图标颜色与悬停样式未同步刷新的问题</li>
       </ul>
     </div>
   </div>
@@ -537,7 +519,7 @@
   </div>
 </footer>
 
-<script src="site.js?v=1.2.0"></script>
-<script src="i18n.js?v=1.2.0-10"></script>
+<script src="site.js?v=1.2.1"></script>
+<script src="i18n.js?v=1.2.1"></script>
 </body>
 </html>

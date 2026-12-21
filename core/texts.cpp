@@ -15,17 +15,20 @@ void TextCollection::setCollectClipboard(bool on)
 TextItem *TextCollection::add(const QString &content)
 {
     if (content.trimmed().isEmpty()) return nullptr;
-    // 去重
-    for (TextItem &t : store_->state.texts)
-        if (t.content == content) return &t;
+    // 相同内容视为删除旧记录后新建：移除原记录，新记录置顶并刷新时间
+    auto &list = store_->state.texts;
+    for (int i = list.size() - 1; i >= 0; --i) {
+        if (list.at(i).content == content)
+            list.removeAt(i);
+    }
     TextItem t;
     t.id = QUuid::createUuid().toString(QUuid::WithoutBraces).replace("-", "");
     t.content = content;
     t.createdUtc = QDateTime::currentDateTimeUtc();
-    store_->state.texts.prepend(t);
+    list.prepend(t);
     store_->save();
     emit changed();
-    return &store_->state.texts[0];
+    return &list[0];
 }
 
 void TextCollection::remove(TextItem *item)

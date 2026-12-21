@@ -116,7 +116,7 @@ qt_PicRope/
 │   ├── style.css         站点样式
 │   ├── site.js           页面交互
 │   └── i18n.js           中英文案与语言切换
-├── update-log/           各版本发布说明（v1.0.0 ~ v1.2.0，中英文）
+├── update-log/           各版本发布说明（v1.0.0 ~ v1.2.1，中英文）
 ├── build.bat             发布版构建脚本（lrelease + qmake + mingw32-make）
 ├── package.ps1           打包脚本（生成安装包与绿色版）
 ├── installer/            安装包制作脚本（NSIS）

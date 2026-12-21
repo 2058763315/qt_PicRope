@@ -714,6 +714,7 @@ bool ShelfWindow::overInteractive() const
     for (QWidget *w : { static_cast<QWidget *>(basketBtn_),
                         static_cast<QWidget *>(textsBtn_),
                         static_cast<QWidget *>(recordingsBtn_),
+                        static_cast<QWidget *>(colorHistoryBtn_),
                         static_cast<QWidget *>(settingsBtn_),
                         static_cast<QWidget *>(captureBtn_),
                         static_cast<QWidget *>(recordBtn_),
@@ -914,6 +915,7 @@ void ShelfWindow::refreshUiMode()
     if (basketBtn_) { basketBtn_->setIcon(glyphIcon(QStringLiteral("basket"))); basketBtn_->applyHoverStyle(); }
     if (textsBtn_) { textsBtn_->setIcon(glyphIcon(QStringLiteral("texts"))); textsBtn_->applyHoverStyle(); }
     if (recordingsBtn_) { recordingsBtn_->setIcon(glyphIcon(QStringLiteral("recordings"))); recordingsBtn_->applyHoverStyle(); }
+    if (colorHistoryBtn_) { colorHistoryBtn_->setIcon(glyphIcon(QStringLiteral("colors"))); colorHistoryBtn_->applyHoverStyle(); }
     if (settingsBtn_) { settingsBtn_->setIcon(glyphIcon(QStringLiteral("gear"))); settingsBtn_->applyHoverStyle(); }
     if (captureBtn_) { captureBtn_->setIcon(glyphIcon(QStringLiteral("screenshot"))); captureBtn_->applyHoverStyle(); }
     if (recordBtn_) { recordBtn_->setIcon(glyphIcon(QStringLiteral("record"))); recordBtn_->applyHoverStyle(); }

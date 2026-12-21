@@ -626,7 +626,7 @@
       "Appearance adds a theme (Follow system / Light / Dark) and text rendering (Smooth / Sharp), applied instantly with full dark-mode support across the interface; interface language adds Follow system as the default; four dropdowns become segmented selectors; overall font size increased by 2px, the image basket is fixed at 6 per row, and the text notes default limit is now 500; adds theme-color presets with inline hue, saturation and lightness customization — colors apply and save in real time, with buttons, list selection and hover, the settings sidebar and tray menu all linked; fixes selected-item text clipping, the settings page overflowing on the right, font or style changes after switching the theme color, English footer text being covered, and clipped edges of the To-hang / Hung buttons; color sliders no longer consume the page scroll wheel and their row height matches other settings; disabled primary buttons also follow the theme color; the Data section adds Clear unrelated images, Clear image basket and Clear text notes — images to be cleaned inside the program folder go to the Recycle Bin while external originals are kept, and related windows and storage stats refresh in sync; images inside the program data folder are now saved with relative paths, so backups imported to a new device or a different folder read correctly, and legacy absolute-path backups migrate automatically; the panel close cross is centered and keeps its red hover effect; fixes Chinese dialog standard buttons showing in English, and windows landing on the primary screen the first time they open on a new monitor in a multi-monitor setup",
 
     /* ---------- v1.2.0 官网更新 ---------- */
-    "v1.2.0 · 录屏胶卷 · 标注可拖动 · 内置翻译": "v1.2.0 · Recording roll · Movable annotations · Built-in translation",
+    "v1.2.1 · 录屏胶卷 · 标注可拖动 · 内置翻译": "v1.2.1 · Recording roll · Movable annotations · Built-in translation",
     "Ctrl + Alt + R 选择窗口、自定义区域或全屏开始录制；画面取自系统合成器并优先显卡硬件编码，只编码画面变化的帧，录制时不卡。控制条支持暂停、取消与停止，录好的视频收进「录屏胶卷」，首帧缩略图一目了然。":
       "Press Ctrl+Alt+R to record a window, a custom region or the full screen; frames come from the system compositor with GPU hardware encoding and only changed frames are encoded, so recording stays smooth. The control bar supports pause, cancel and stop, and finished videos land in the Recording roll with first-frame thumbnails at a glance.",
     "Ctrl + Alt + S 调出区域截图，支持多屏、选区拖动缩放与放大镜；内置矩形、椭圆、箭头、画笔、马赛克与文字标注，截完直接上绳或贴图置顶。画好的标注还能拖动调整位置。":
@@ -666,8 +666,8 @@
       "When the new limit is lower than the current count, confirming only saves the limit; cleanup happens on the next add or delete of an image / text / recording. The oldest non-favorite items are removed first, and favorites are deleted last.",
 
     /* ---------- 文档页 · v1.2.0 ---------- */
-    "从安装到日常使用，按顺序读一遍大约十分钟。适用于 1.2.0 版本，Windows 10 / 11 64 位。":
-      "From install to daily use, about ten minutes read in order. Written for 1.2.0 on Windows 10 / 11 64-bit.",
+    "从安装到日常使用，按顺序读一遍大约十分钟。适用于 1.2.1 版本，Windows 10 / 11 64 位。":
+      "From install to daily use, about ten minutes read in order. Written for 1.2.1 on Windows 10 / 11 64-bit.",
     "调出区域截图（可在「设置 → 快捷键」自定义），支持多屏、选区拖动 / 移动 / 缩放与局部放大镜；工具栏内置矩形、椭圆、箭头、画笔、马赛克与文字标注，可撤销 / 重做；矩形、椭圆、箭头等标注画好后可以直接拖动调整位置（选择工具下按住内部或线条，当前绘制工具下按住同类标注的描边即可）；完成后自动写入剪贴板并挂到绳子上，也可另存或贴图置顶":
       "to invoke region capture (customizable in Settings → Shortcuts), with multi-monitor support, drag / move / resize selection and a local magnifier; the toolbar offers rectangle, ellipse, arrow, brush, mosaic and text annotation, with undo / redo; finished rectangles, ellipses, arrows and other annotations can be dragged to reposition (hold inside or on a line with Select, or on the same kind of annotation's outline in the drawing tool); on finish it writes to the clipboard and hangs on the rope, or you can save a copy or pin it on top",
     "开始后屏幕上会出现悬浮控制条，显示计时，可随时暂停 / 继续、取消（立即停止并丢弃本次录制、删除文件）或停止，也能拖到任意位置；控制条与录制边框不会被录进画面。录制成功或失败不会再弹出系统通知，录制失败时仍会给出错误提示。":
@@ -885,8 +885,8 @@
       "Press Ctrl+Alt+S for region capture with multi-monitor support, drag-to-resize selection and a magnifier. Rectangles, ellipses, arrows, brush strokes, text and stickers can all be moved, scaled and rotated, and a single click creates a default object. Mosaic offers rectangles, circles, continuous brush strokes and several effects. The sticker window shows placeholders and loading rings first, then loads full 512 px images asynchronously; hang the capture on the rope or pin it on top.",
     "支持纵向、横向与全向自动识别拼接，可手动滚动或自动滚动；自动滚动不锁定鼠标，点击期间暂停发送滚轮。拼接使用可扩容画布、位移先验与置信度校验，减少重复内容误判和快速滚动漏帧。完成后进入查看器式编辑画布，可自由拖动、滚轮缩放、独立裁剪、标注并按原始分辨率导出。":
       "Supports vertical, horizontal and omnidirectional stitching, either by manual scrolling or Auto Scroll. Auto Scroll never locks the mouse and pauses wheel injection while clicking. An expandable canvas, previous-shift priors and confidence checks reduce false matches on repeated content and gaps during fast scrolling. The result opens in a viewer-like editing canvas where it can be dragged, wheel-zoomed, freely cropped, annotated and exported at original resolution.",
-    "复制的文字也会被收集，和图片一起管理：搜索、多选、一键复制；取色器复制的 HEX / RGB 颜色值也会直接加入文字笔记，重复颜色自动去重。":
-      "Copied text is collected and managed alongside images with search, multi-select and one-click copy. HEX and RGB values copied from the color picker are also added directly to Text notes, with duplicate colors removed automatically.",
+    "复制的文字也会被收集，和图片一起管理：搜索、多选、一键复制；再次复制相同文字会删除旧记录并在顶部新建，取色器复制的 HEX / RGB 颜色值也会直接加入文字笔记，重复颜色自动去重。":
+      "Copied text is collected and managed alongside images with search, multi-select and one-click copy. Copying the same text again deletes the old entry and creates a new one at the top; HEX and RGB values copied from the color picker are also added directly to Text notes, with duplicate colors removed automatically.",
     "可从挂绳菜单或托盘「更多」下方的「工具栏 → 取色器」打开全屏取色，屏幕保持原亮度，像素放大镜实时显示光标颜色；左键选中后在屏幕右下角弹出固定尺寸、可拖动的结果卡片，分别复制 HEX 与 RGB，并同步加入文字笔记。Esc 或右键可取消取色。":
       "Open full-screen color picking from the rope menu or from Tools → Color picker below More in the tray menu. The screen stays bright while the pixel magnifier shows the color under the cursor. Left-clicking opens a fixed-size draggable result card at the bottom-right with separate HEX and RGB copy actions that also add the value to Text notes. Esc or right-click cancels.",
     "贴画窗口": "Sticker window",
@@ -909,8 +909,8 @@
       ". Copied values enter the clipboard and are also added directly to Text notes, with duplicate colors removed automatically. While picking, press",
     "复制过的文字也会被收集，从托盘菜单的":
       "Copied text is also collected. Open it from",
-    "打开。左侧是列表，选中后在右侧查看全文；支持搜索、多选后一次性复制或删除。取色结果卡片复制的 HEX / RGB 颜色值也会直接进入文字笔记，相同颜色不会重复添加。":
-      ". The list is on the left and the selected full text is on the right, with search plus multi-select copy and delete. HEX / RGB values copied from the color result card also enter Text notes directly, without adding duplicate colors.",
+    "打开。左侧是列表，选中后在右侧查看全文；支持搜索、多选后一次性复制或删除。取色结果卡片复制的 HEX / RGB 颜色值也会直接进入文字笔记，相同颜色不会重复添加。再次复制到相同的文字时，会删除旧记录并在顶部新建一条。":
+      ". The list is on the left and the selected full text is on the right, with search plus multi-select copy and delete. HEX / RGB values copied from the color result card also enter Text notes directly, without adding duplicate colors. Copying the same text again deletes the old entry and creates a new one at the top.",
     "贴画窗口重构：「导入贴画」移动到右下角，与「使用贴画」等宽并列；窗口先显示占位图和旋转加载圆环，再在后台载入 512×512 原图，打开更快且不牺牲图片质量":
       "Sticker window rebuilt: Import Sticker moves to the bottom-right beside an equal-width Use Sticker button. The window shows placeholders and rotating loading rings first, then loads original 512×512 images in the background for faster opening without sacrificing image quality.",
     "长截图升级：新增纵向 / 横向 / 全向模式和自动滚动；全向模式锁定主方向避免阶梯黑块，自动滚动不劫持鼠标、点击时暂停；拼接改用可扩容画布、位移先验和置信度校验，减少重复内容误判与漏帧":
@@ -964,8 +964,8 @@
     "每次确认取色都会自动写入取色记录，相同 HEX 合并并移到顶部，保留首次 / 最近使用时间与收藏状态。面板按最近使用排序，一行固定三列色卡，底部星标可收藏；支持按 HEX / RGB 搜索、复制 HEX / RGB、多选删除。滚动条按需显示但始终预留宽度，清空入口位于「设置 → 数据 → 清空取色记录」。挂绳菜单可显示取色记录入口，托盘「录屏胶卷…」下方也提供「取色记录…」。":
       "Every confirmed pick is saved; identical HEX values merge and move to the top while preserving first/last-used times and favorite state. The panel sorts by recent use in three-column cards with a bottom star for favorites, supports HEX/RGB search, Copy HEX/RGB and multi-delete. The scrollbar appears only when needed but its width stays reserved. Clear is under Settings → Data. The rope menu can show Color history, and the tray lists Color history… below Recording roll…",
     "不同颜色记录上限，默认 500；自动清理时优先删除最旧的非收藏颜色": "Maximum unique colors, default 500; auto-clean removes the oldest non-favorites first",
-    "回到顶部（默认）/ 保持选中，应用于图片篮子、文字笔记与取色记录；保持选中时清空搜索会恢复选中并滚动到对应内容":
-      "Back to top (default) / Keep selection, applied to Image basket, Text notes and Color history; keeping selection restores it when search is cleared",
+    "回到顶部（默认）/ 保持选中，应用于图片篮子、文字笔记、录屏胶卷与取色记录；保持选中时，搜索期间保留仍匹配的选中项，清空搜索后恢复多选与当前项并自动滚动定位到当前项":
+      "Back to top (default) / Keep selection, applied to Image basket, Text notes, Recording roll and Color history; with Keep selection, matching selected items stay selected while searching, and clearing the search restores the multi-selection and current item and scrolls it into view",
     "永久删除全部取色记录，无法撤销；位于「清空录屏胶卷」下方": "Permanently deletes all color history and cannot be undone; located below Clear recording roll",
     "重置所有设置项，保留图片、图片收藏、文字笔记、录屏收藏与取色记录；可选择立即重启":
       "Resets all settings while keeping images, image favorites, text notes, recording favorites and color history; optionally restarts immediately",
@@ -980,6 +980,21 @@
       "Long-screenshot upgrade: Vertical / Horizontal / Omnidirectional modes and Auto Scroll, which does not hijack the mouse and pauses while clicking. Matching tolerates fixed bars, hover overlays and large shifts; Omnidirectional mode fixes the manual path's bounding box as its target and stops/crops at 100% coverage.",
     "新增「录屏胶卷」、取消录制按钮与录屏收藏；截图标注支持移动、旋转、滚轮缩放与 8 手柄自由缩放，贴画窗口与马赛克菜单重做；翻译默认内置百度并支持 DeepL；挂绳菜单含图片篮子 / 文字笔记 / 录屏胶卷 / 取色记录 / 设置 / 截图 / 录屏 / 取色器八项，最多同时显示四项；取色记录支持同色合并、收藏、三列色卡与 500 色自动清理；状态拆分为多个 JSON 并自动迁移旧 state.json；数据页存储统计、备份恢复与清理操作同步扩展；修复快捷键与收藏按钮高亮裁切、取景框被截入、长截图自动滚动 / 配准 / 编辑画布残影、缩放指针、涂抹、贴画、录屏胶卷和构建工具链等问题":
       "PicRope 1.2.0 adds the Recording roll, cancel-recording action and recording favorites; movable/rotatable/scalable annotations with eight free-resize handles; redesigned sticker and mosaic pickers; built-in Baidu and optional DeepL translation; an eight-item Rope menu limited to four visible entries; Color history with deduplication, favorites, three-column cards and a 500-color auto-clean limit; split JSON storage with automatic legacy migration; expanded data tools and numerous capture, long-screenshot, DPI and UI fixes.",
+
+    /* ---------- v1.2.1 更新 ---------- */
+    "搜索清空逻辑统一：图片篮子、文字笔记、录屏胶卷与取色记录均支持「回到顶部 / 保持选中」；保持选中时，搜索期间保留仍匹配的选中项，清空搜索后恢复多选与当前项并自动滚动定位到对应条目":
+      "Unified search-clearing behavior across Image basket, Text notes, Recording roll and Color history: Back to top / Keep selection. With Keep selection, matching selected items stay selected while searching; clearing the search restores the multi-selection and current item and scrolls it into view",
+    "取色记录右键收藏 / 取消收藏后保持当前滚动位置与选中项，不再跳回顶部":
+      "Favoriting / unfavoriting from the Color history context menu now keeps the current scroll position and selection instead of jumping back to the top",
+    "文字笔记再次收集到相同文字时，删除旧记录并在顶部新建一条，刷新时间并置顶":
+      "Recollecting the same text in Text notes deletes the old entry and creates a new one at the top, refreshing its time",
+    "图片篮子的「进入收藏」按钮高度统一为 38px，与文字笔记、录屏胶卷、取色记录保持一致":
+      "The Image basket's View favorites button now matches the 38 px height used by Text notes, Recording roll and Color history",
+    "修复挂绳右侧菜单「取色记录」图标无法点击，以及切换明暗主题时图标颜色与悬停样式未同步刷新的问题":
+      "Fixed the Color history icon on the rope's right-hand menu not responding to clicks, and its icon color / hover style not refreshing when switching light or dark themes",
+    "搜索与列表": "Search & lists",
+    "界面与修复": "UI & fixes",
+    "最新": "Latest",
 
     /* ---------- 补齐既有 1 词标签的英文 ---------- */
     "复制": "Copy",

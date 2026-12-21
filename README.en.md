@@ -118,7 +118,7 @@ qt_PicRope/
 │   ├── style.css         Site styles
 │   ├── site.js           Page interactions
 │   └── i18n.js           Chinese/English copy and language switch
-├── update-log/           Release notes per version (v1.0.0 – v1.2.0, Chinese and English)
+├── update-log/           Release notes per version (v1.0.0 – v1.2.1, Chinese and English)
 ├── build.bat             Release build script (lrelease + qmake + mingw32-make)
 ├── package.ps1           Packaging script (installer and portable build)
 ├── installer/            Installer build scripts (NSIS)

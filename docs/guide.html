@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#f3f6fa">
 <link rel="icon" href="./app.ico" type="image/x-icon">
 <link rel="apple-touch-icon" href="./app.ico">
-<link rel="stylesheet" href="style.css?v=1.2.0-7">
+<link rel="stylesheet" href="style.css?v=1.2.1">
 <style>
 /* 更新记录：分条目卡片列表 */
 .doc .log{display:flex;flex-direction:column;gap:12px;margin:8px 0 24px}
@@ -68,7 +68,7 @@
   <div class="container doc-hero">
     <div class="crumb"><a href="index.html">首页</a> / 使用文档</div>
     <h1>使用文档</h1>
-    <p>从安装到日常使用，按顺序读一遍大约十分钟。适用于 1.2.0 版本，Windows 10 / 11 64 位。</p>
+    <p>从安装到日常使用，按顺序读一遍大约十分钟。适用于 1.2.1 版本，Windows 10 / 11 64 位。</p>
   </div>
 
   <div class="container doc-shell">
@@ -106,8 +106,8 @@
       <table>
         <thead><tr><th>版本</th><th>说明</th></tr></thead>
         <tbody>
-          <tr><td>安装版</td><td>双击 <code>PicRope-1.2.0-Setup.exe</code> 按向导安装，可选开机自启；升级与卸载都会保留 <code>data</code> <span data-i18n="folder">目录</span></td></tr>
-          <tr><td>绿色版</td><td>解压 <code>PicRope-1.2.0-win64.zip</code> 后直接运行 <code>PicRope.exe</code>，不写系统目录</td></tr>
+          <tr><td>安装版</td><td>双击 <code>PicRope-1.2.1-Setup.exe</code> 按向导安装，可选开机自启；升级与卸载都会保留 <code>data</code> <span data-i18n="folder">目录</span></td></tr>
+          <tr><td>绿色版</td><td>解压 <code>PicRope-1.2.1-win64.zip</code> 后直接运行 <code>PicRope.exe</code>，不写系统目录</td></tr>
         </tbody>
       </table>
 
@@ -170,7 +170,7 @@
       </ul>
 
       <h2 id="notes">文字笔记</h2>
-      <p>复制过的文字也会被收集，从托盘菜单的<code>文字笔记…</code>打开。左侧是列表，选中后在右侧查看全文；支持搜索、多选后一次性复制或删除。取色结果卡片复制的 HEX / RGB 颜色值也会直接进入文字笔记，相同颜色不会重复添加。</p>
+      <p>复制过的文字也会被收集，从托盘菜单的<code>文字笔记…</code>打开。左侧是列表，选中后在右侧查看全文；支持搜索、多选后一次性复制或删除。取色结果卡片复制的 HEX / RGB 颜色值也会直接进入文字笔记，相同颜色不会重复添加。再次复制到相同的文字时，会删除旧记录并在顶部新建一条。</p>
 
       <h2 id="viewer">内置查看器</h2>
       <p>双击绳子上的卡片即可打开，查看器会自动读取同目录下的图片，方便前后翻看。</p>
@@ -241,7 +241,7 @@
           <tr><td>取色记录上限</td><td>不同颜色记录上限，默认 500；自动清理时优先删除最旧的非收藏颜色</td></tr>
           <tr><td>挂绳菜单</td><td>一级为「默认显示 / 自定义 / 全部隐藏」；二级包含图片篮子 / 文字笔记 / 录屏胶卷 / 取色记录 / 设置 / 截图 / 录屏 / 取色器，取色记录位于设置上方。默认显示 = 原有四项开启，其余关闭；菜单最多同时显示 4 项</td></tr>
           <tr><td>文字渲染</td><td>平滑 / 清晰，默认平滑；平滑不做笔画对齐，笔画更饱满，清晰让笔画对齐像素、更锐利</td></tr>
-          <tr><td>搜索清空后</td><td>回到顶部（默认）/ 保持选中，应用于图片篮子、文字笔记与取色记录；保持选中时清空搜索会恢复选中并滚动到对应内容</td></tr>
+          <tr><td>搜索清空后</td><td>回到顶部（默认）/ 保持选中，应用于图片篮子、文字笔记、录屏胶卷与取色记录；保持选中时，搜索期间保留仍匹配的选中项，清空搜索后恢复多选与当前项并自动滚动定位到当前项</td></tr>
           <tr><td>显示延迟</td><td>鼠标碰到屏幕顶边后停留多久才展开挂绳：立即 / 0.2 / 0.3 / 0.5 / 0.8 秒，默认 0.3 秒；立即则鼠标一到顶边马上展开</td></tr>
           <tr><td>收起延迟</td><td>立即 / 0.3 / 0.8 / 1.2 / 1.5 秒 / 从不，默认 1.2 秒；立即在鼠标离开后马上收起，从不仅关闭自动收起</td></tr>
         </tbody>
@@ -352,8 +352,27 @@
 
         <article class="log-entry is-latest">
           <div class="log-head">
-            <span class="log-ver">1.2.0</span>
+            <span class="log-ver">1.2.1</span>
             <span class="log-tag">最新</span>
+          </div>
+
+          <p class="log-sub">搜索与列表</p>
+          <ul class="log-list">
+            <li>搜索清空逻辑统一：图片篮子、文字笔记、录屏胶卷与取色记录均支持「回到顶部 / 保持选中」；保持选中时，搜索期间保留仍匹配的选中项，清空搜索后恢复多选与当前项并自动滚动定位到对应条目</li>
+            <li>取色记录右键收藏 / 取消收藏后保持当前滚动位置与选中项，不再跳回顶部</li>
+            <li>文字笔记再次收集到相同文字时，删除旧记录并在顶部新建一条，刷新时间并置顶</li>
+          </ul>
+
+          <p class="log-sub">界面与修复</p>
+          <ul class="log-list">
+            <li>图片篮子的「进入收藏」按钮高度统一为 38px，与文字笔记、录屏胶卷、取色记录保持一致</li>
+            <li>修复挂绳右侧菜单「取色记录」图标无法点击，以及切换明暗主题时图标颜色与悬停样式未同步刷新的问题</li>
+          </ul>
+        </article>
+
+        <article class="log-entry">
+          <div class="log-head">
+            <span class="log-ver">1.2.0</span>
           </div>
 
           <p class="log-sub">录屏</p>
@@ -582,7 +601,7 @@
   </div>
 </footer>
 
-<script src="site.js?v=1.2.0"></script>
-<script src="i18n.js?v=1.2.0-10"></script>
+<script src="site.js?v=1.2.1"></script>
+<script src="i18n.js?v=1.2.1"></script>
 </body>
 </html>
