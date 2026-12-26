@@ -166,6 +166,18 @@ QJsonObject toJson(const SavedState &s)
     o["ShelfOpacity"] = s.shelfOpacity;
     o["HideDelayMs"] = s.hideDelayMs;
     o["ShowDelayMs"] = s.showDelayMs;
+    o["SideDockShowDelayMs"] = s.sideDockShowDelayMs;
+    o["SideDockHideDelayMs"] = s.sideDockHideDelayMs;
+    o["SideDockSide"] = s.sideDockSide;
+    o["LaunchDockSide"] = s.launchDockSide;
+    o["LaunchDockShowDelayMs"] = s.launchDockShowDelayMs;
+    o["LaunchDockHideDelayMs"] = s.launchDockHideDelayMs;
+    o["LaunchDockIconSize"] = s.launchDockIconSize;
+    {
+        QJsonArray launchOrder;
+        for (const QString &name : s.launchDockOrder) launchOrder.append(name);
+        o["LaunchDockOrder"] = launchOrder;
+    }
     o["ToggleHotkey"] = s.toggleHotkey;
     o["CaptureHotkey"] = s.captureHotkey;
     o["RecordHotkey"] = s.recordHotkey;
@@ -194,6 +206,7 @@ QJsonObject toJson(const SavedState &s)
     o["RopeShowTexts"] = s.ropeShowTexts;
     o["RopeShowRecordings"] = s.ropeShowRecordings;
     o["RopeShowColorHistory"] = s.ropeShowColorHistory;
+    o["RopeShowCollage"] = s.ropeShowCollage;
     o["RopeShowSettings"] = s.ropeShowSettings;
     o["RopeShowCapture"] = s.ropeShowCapture;
     o["RopeShowRecord"] = s.ropeShowRecord;
@@ -237,13 +250,51 @@ bool fromJson(const QJsonObject &o, SavedState &s)
     s.language = o["Language"].toString(QStringLiteral("system"));
     s.textRendering = (o["TextRendering"].toInt(2) == 1) ? 1 : 2;   // 仅两档：1 清晰 / 2 平滑（默认）
     s.hoverPreview = o["HoverPreview"].toBool(true);
+    if (!s.shelfEnabled) {
+        // 挂绳关闭时，自动上绳与悬停预览保持关闭
+        s.autoHang = false;
+        s.hoverPreview = false;
+    }
     s.theme = o["Theme"].toString(QStringLiteral("classic"));
     s.appearanceMode = qBound(0, o["AppearanceMode"].toInt(0), 2);
     s.cardSize = qBound(0, o["CardSize"].toInt(1), 2);
     // 不透明度档位为 20/40/60/80/100，旧配置里的其它值就近归到档位上
     s.shelfOpacity = qBound(20, ((o["ShelfOpacity"].toInt(100) + 10) / 20) * 20, 100);
-    s.hideDelayMs = o["HideDelayMs"].toInt(1200);
+    s.hideDelayMs = o["HideDelayMs"].toInt(800);
     s.showDelayMs = qBound(0, o["ShowDelayMs"].toInt(300), 5000);
+    // 旧默认值迁移：挂绳收起 1.2s → 0.8s，快捷菜单显示 0.2s → 0.3s
+    if (s.hideDelayMs == 1200) s.hideDelayMs = 800;
+    s.sideDockShowDelayMs = qBound(0, o["SideDockShowDelayMs"].toInt(300), 5000);
+    if (s.sideDockShowDelayMs == 200) s.sideDockShowDelayMs = 300;
+    s.sideDockHideDelayMs = o.contains("SideDockHideDelayMs")
+        ? o["SideDockHideDelayMs"].toInt(800) : 800;
+    {
+        const bool hasSideDockSide = o.contains("SideDockSide");
+        const bool hasLaunchDockSide = o.contains("LaunchDockSide");
+        s.sideDockSide = qBound(0, o["SideDockSide"].toInt(1), 3);
+        s.launchDockSide = qBound(0, o["LaunchDockSide"].toInt(0), 3);
+        s.launchDockShowDelayMs = qBound(0, o["LaunchDockShowDelayMs"].toInt(300), 5000);
+        s.launchDockHideDelayMs = o.contains("LaunchDockHideDelayMs")
+            ? o["LaunchDockHideDelayMs"].toInt(800) : 800;
+        s.launchDockIconSize = qBound(0, o["LaunchDockIconSize"].toInt(1), 3);
+        s.launchDockOrder.clear();
+        for (const QJsonValue &v : o["LaunchDockOrder"].toArray())
+            s.launchDockOrder.append(v.toString());
+        if (!hasLaunchDockSide) {
+            // 升级旧配置：采用新默认布局（启动菜单在左、快捷菜单在右）；
+            // 旧快捷菜单若在左侧或左右两侧，迁移到右侧，避免与启动菜单冲突
+            if (!hasSideDockSide || s.sideDockSide == 0 || s.sideDockSide == 2)
+                s.sideDockSide = 1;
+            s.launchDockSide = 0;
+        }
+        // 配置被手工修改等情况下也保证两个菜单不会占用同一侧：优先保留快捷菜单
+        const auto overlaps = [](int a, int b) {
+            if (a == 3 || b == 3) return false;
+            if (a == 2 || b == 2) return true;
+            return a == b;
+        };
+        if (overlaps(s.sideDockSide, s.launchDockSide)) s.launchDockSide = 3;
+    }
     s.toggleHotkey = o["ToggleHotkey"].toString(QStringLiteral("Ctrl+Alt+T"));
     s.captureHotkey = o["CaptureHotkey"].toString(QStringLiteral("Ctrl+Alt+S"));
     s.recordHotkey = o["RecordHotkey"].toString(QStringLiteral("Ctrl+Alt+R"));
@@ -290,26 +341,17 @@ bool fromJson(const QJsonObject &o, SavedState &s)
     }
     s.displayDevice = o["DisplayDevice"].toString();
     s.lastUpdateNotification = o["LastUpdateNotification"].toString();
-    s.ropeShowBasket = o["RopeShowBasket"].toBool(true);
-    s.ropeShowTexts = o["RopeShowTexts"].toBool(true);
-    s.ropeShowRecordings = o["RopeShowRecordings"].toBool(true);
-    s.ropeShowColorHistory = o["RopeShowColorHistory"].toBool(false);
-    s.ropeShowSettings = o["RopeShowSettings"].toBool(true);
-    s.ropeShowCapture = o["RopeShowCapture"].toBool(false);
-    s.ropeShowRecord = o["RopeShowRecord"].toBool(false);
-    s.ropeShowColorPicker = o["RopeShowColorPicker"].toBool(false);
-    // 挂绳菜单最多同时显示 4 项；若异常配置超过上限，优先关闭新增快捷项。
-    int ropeMenuCount = int(s.ropeShowBasket) + int(s.ropeShowTexts)
-        + int(s.ropeShowRecordings) + int(s.ropeShowColorHistory)
-        + int(s.ropeShowSettings)
-        + int(s.ropeShowCapture) + int(s.ropeShowRecord) + int(s.ropeShowColorPicker);
-    bool *optional[] = { &s.ropeShowColorPicker, &s.ropeShowRecord, &s.ropeShowCapture,
-                         &s.ropeShowColorHistory, &s.ropeShowSettings,
-                         &s.ropeShowRecordings, &s.ropeShowTexts, &s.ropeShowBasket };
-    for (bool *flag : optional) {
-        if (ropeMenuCount <= 4) break;
-        if (*flag) { *flag = false; --ropeMenuCount; }
-    }
+    // 旧版挂绳菜单配置升级到快捷菜单：首次读取新配置时默认全选
+    const bool legacyQuickMenu = !o.contains("SideDockSide");
+    s.ropeShowBasket = legacyQuickMenu ? true : o["RopeShowBasket"].toBool(true);
+    s.ropeShowTexts = legacyQuickMenu ? true : o["RopeShowTexts"].toBool(true);
+    s.ropeShowRecordings = legacyQuickMenu ? true : o["RopeShowRecordings"].toBool(true);
+    s.ropeShowColorHistory = legacyQuickMenu ? true : o["RopeShowColorHistory"].toBool(true);
+    s.ropeShowCollage = legacyQuickMenu ? true : o["RopeShowCollage"].toBool(true);
+    s.ropeShowSettings = legacyQuickMenu ? true : o["RopeShowSettings"].toBool(true);
+    s.ropeShowCapture = legacyQuickMenu ? true : o["RopeShowCapture"].toBool(true);
+    s.ropeShowRecord = legacyQuickMenu ? true : o["RopeShowRecord"].toBool(true);
+    s.ropeShowColorPicker = legacyQuickMenu ? true : o["RopeShowColorPicker"].toBool(true);
 
     s.images.clear();
     for (const QJsonValue &v : o["Images"].toArray()) s.images.append(v.toString());
@@ -454,6 +496,7 @@ bool colorsFromJson(const QJsonObject &o, SavedState &s)
 StateStore::StateStore(const QString &rootDir)
     : root(QDir(rootDir).absolutePath())
     , inbox(root + "/Captures")
+    , shortcuts(root + "/LaunchShortcuts")
     , configFile_(root + QLatin1Char('/') + kConfigFile)
     , textsFile_(root + QLatin1Char('/') + kTextsFile)
     , imagesFile_(root + QLatin1Char('/') + kImagesFile)
@@ -463,6 +506,7 @@ StateStore::StateStore(const QString &rootDir)
 {
     QDir().mkpath(root);
     QDir().mkpath(inbox);
+    QDir().mkpath(shortcuts);
 }
 
 bool StateStore::load()

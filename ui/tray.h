@@ -38,6 +38,7 @@ signals:
     void settingsRequested();
     void captureRequested();
     void recordRequested();
+    void collageRequested();
     void colorPickerRequested();
     void openFolderRequested();
     void clearShelfRequested();

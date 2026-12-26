@@ -9,6 +9,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QMouseEvent>
+#include <QPainter>
 #include <QPushButton>
 #include <QScreen>
 #include <QShowEvent>
@@ -17,6 +18,7 @@
 
 #include "dialog.h"
 #include "themes.h"
+#include "win32.h"
 
 #undef QMessageBox
 
@@ -40,6 +42,46 @@ QString buttonStyle(bool primary)
              primary ? Accent::strongHex() : UiMode::pick("#BFCBE0", "#52627C"),
              primary ? Accent::base().darker(120).name() : UiMode::pick("#E8EEF6", "#222B3A"));
 }
+
+// 弹窗左上角图标：自绘圆角底色 + 字形，向内留 1px 避免高 DPI 下抗锯齿边缘被控件边界裁剪
+class DialogBadge : public QWidget
+{
+public:
+    explicit DialogBadge(QWidget *parent = nullptr) : QWidget(parent)
+    {
+        setFixedSize(38, 38);
+        setAttribute(Qt::WA_TransparentForMouseEvents);
+    }
+
+    void setBadge(const QColor &color, const QString &glyph)
+    {
+        color_ = color;
+        glyph_ = glyph;
+        update();
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        p.setRenderHint(QPainter::TextAntialiasing, true);
+        const QRectF r = QRectF(rect()).adjusted(1.0, 1.0, -1.0, -1.0);
+        p.setPen(Qt::NoPen);
+        p.setBrush(color_);
+        p.drawRoundedRect(r, 11.0, 11.0);
+        QFont f = font();
+        f.setPixelSize(19);
+        f.setWeight(QFont::ExtraBold);
+        p.setFont(f);
+        p.setPen(Qt::white);
+        p.drawText(r, Qt::AlignCenter, glyph_);
+    }
+
+private:
+    QColor color_;
+    QString glyph_;
+};
 
 } // namespace
 
@@ -78,24 +120,19 @@ AppDialog::AppDialog(Icon icon, const QString &title, const QString &text,
     head->setContentsMargins(0, 0, 0, 0);
     head->setSpacing(12);
 
-    auto *badge = new QLabel(card_);
-    badge->setFixedSize(38, 38);
-    badge->setAlignment(Qt::AlignCenter);
+    auto *badge = new DialogBadge(card_);
     QString glyph = QStringLiteral("i");
-    QString badgeColor = Accent::hex();
+    QColor badgeColor = Accent::base();
     if (icon_ == Warning) {
         glyph = QStringLiteral("!");
-        badgeColor = UiMode::pick("#D98A24", "#F0AD4E");
+        badgeColor = QColor(UiMode::pick("#D98A24", "#F0AD4E"));
     } else if (icon_ == Critical) {
         glyph = QStringLiteral("×");
-        badgeColor = UiMode::pick("#D94B55", "#F06A73");
+        badgeColor = QColor(UiMode::pick("#D94B55", "#F06A73"));
     } else if (icon_ == Question) {
         glyph = QStringLiteral("?");
     }
-    badge->setText(glyph);
-    badge->setStyleSheet(QStringLiteral(
-        "QLabel{background:%1;color:#FFFFFF;border-radius:12px;font-size:19px;font-weight:800;}")
-        .arg(badgeColor));
+    badge->setBadge(badgeColor, glyph);
     head->addWidget(badge, 0, Qt::AlignTop);
 
     titleLabel_ = new QLabel(title_, card_);
@@ -265,12 +302,11 @@ bool AppDialog::eventFilter(QObject *watched, QEvent *event)
         auto *mouse = static_cast<QMouseEvent *>(event);
         if (mouse->button() == Qt::LeftButton) {
             dragging_ = true;
-            dragOffset_ = mouse->globalPosition().toPoint() - frameGeometry().topLeft();
+            dragOffset_ = Win32::nativeWindowDragOffset(this);
             return true;
         }
     } else if (watched == card_ && event->type() == QEvent::MouseMove && dragging_) {
-        auto *mouse = static_cast<QMouseEvent *>(event);
-        move(mouse->globalPosition().toPoint() - dragOffset_);
+        Win32::moveWindowToCursor(this, dragOffset_);
         return true;
     } else if ((watched == card_ || watched == titleLabel_)
                && event->type() == QEvent::MouseButtonRelease) {

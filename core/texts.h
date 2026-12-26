@@ -22,7 +22,7 @@ public:
     bool collectClipboard() const { return store_->state.collectTextClipboard; }
     void setCollectClipboard(bool on);
 
-    TextItem *add(const QString &content);   // 相同内容删除旧记录后新建并置顶
+    TextItem *add(const QString &content);   // 相同内容删除旧记录后新建并置顶（保留收藏状态）
     void remove(TextItem *item);
     void removeMany(const QVector<TextItem *> &selected);
     void setFavorite(const QStringList &ids, bool favorite);

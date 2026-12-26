@@ -10,10 +10,12 @@
 #include <QImage>
 #include <QRect>
 #include <QPointF>
+#include <QVector>
 #include <QElapsedTimer>
 
 class QAbstractButton;
 class QLabel;
+class QScreen;
 class QTimer;
 class StateStore;
 
@@ -51,8 +53,24 @@ private:
     bool hasSelection() const;
     void startRecording();
 
+    // 每块屏幕在物理像素桌面与 Qt 全局逻辑坐标之间的对应关系
+    struct ScreenLayout {
+        QScreen *screen = nullptr;
+        QRect qtLogical;
+        QRect physical;
+        qreal ratioX = 1.0;
+        qreal ratioY = 1.0;
+    };
+    QVector<ScreenLayout> screenLayouts_;
+    QRect physicalDesktop_;
+    QPointF localPointToQtLogical(const QPointF &local) const;
+    QRect localRectToQtLogical(const QRect &local) const;
+    QRect qtLogicalRectToLocal(const QRect &qt) const;
+
     QImage desktop_;
     QRect virtualGeometry_;
+    qreal pixelScaleX_ = 1.0;
+    qreal pixelScaleY_ = 1.0;
     qreal pixelScale_ = 1.0;
 
     QRect selection_;

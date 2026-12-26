@@ -94,17 +94,32 @@ QString readText()
 void writeImage(const QString &filePath, const QImage &img)
 {
     if (img.isNull()) return;
-    auto *m = new QMimeData;
-    m->setImageData(img);
     // PNG 原始字节
     QByteArray png;
     QBuffer buffer(&png);
     buffer.open(QIODevice::WriteOnly);
     img.save(&buffer, "PNG");
+    writeImageWithPng(filePath, img, png);
+}
+
+void writeImageWithPng(const QString &filePath, const QImage &img, const QByteArray &png)
+{
+    if (img.isNull()) return;
+    auto *m = new QMimeData;
+    m->setImageData(img);
     m->setData(QStringLiteral("PNG"), png);
     // 文件引用（便于拖入目标应用）
     if (!filePath.isEmpty())
         m->setUrls({ QUrl::fromLocalFile(filePath) });
+    m->setData(QLatin1String(kOwnFormat), QByteArrayLiteral("1"));
+    QGuiApplication::clipboard()->setMimeData(m, QClipboard::Clipboard);
+}
+
+void writeImageRaw(const QImage &img)
+{
+    if (img.isNull()) return;
+    auto *m = new QMimeData;
+    m->setImageData(img);
     m->setData(QLatin1String(kOwnFormat), QByteArrayLiteral("1"));
     QGuiApplication::clipboard()->setMimeData(m, QClipboard::Clipboard);
 }

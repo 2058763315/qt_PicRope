@@ -27,6 +27,7 @@ class QMouseEvent;
 class QPainter;
 class QPaintEvent;
 class QResizeEvent;
+class QScreen;
 class QShowEvent;
 class QTimer;
 class QWheelEvent;
@@ -52,10 +53,15 @@ class ScreenshotOverlay : public QWidget
     Q_OBJECT
 public:
     explicit ScreenshotOverlay(StateStore *store, QWidget *parent = nullptr);
+    // 直接以已有图片进入编辑画布（隐藏长截图，其余菜单保持一致）
+    // embedded=true 时作为子控件嵌入查看器窗口，编辑工具栏固定在底部
+    ScreenshotOverlay(StateStore *store, const QImage &editImage,
+                      QWidget *parent = nullptr, bool embedded = false);
     ~ScreenshotOverlay() override;
 
 signals:
     void captured(const QImage &image);
+    void editorClosed();
 
 protected:
     void paintEvent(QPaintEvent *) override;
@@ -77,6 +83,8 @@ private:
         Rectangle,
         Ellipse,
         Arrow,
+        Line,
+        DashedArrow,
         Pen,
         Mosaic,
         Text
@@ -114,7 +122,7 @@ private:
     };
 
     struct Annotation {
-        enum class Type { Rectangle, Ellipse, Arrow, Pen, Mosaic, Sticker, Text };
+        enum class Type { Rectangle, Ellipse, Arrow, Line, Pen, Mosaic, Sticker, Text };
 
         Type type = Type::Rectangle;
         QColor color;
@@ -124,6 +132,7 @@ private:
         QRectF rect;                 // 矩形、椭圆、马赛克及文字起点
         QPointF p1;                  // 箭头起点
         QPointF p2;                  // 箭头终点
+        bool dashed = false;         // 箭头是否使用虚线
         QVector<QPointF> points;     // 自由画笔采样点
         QImage stickerImage;         // 贴纸图像（内嵌进标注，导出时不依赖原文件）
         qreal rotation = 0.0;        // 贴纸旋转角度（度）
@@ -133,6 +142,8 @@ private:
         QString text;
     };
 
+    void initOverlay(StateStore *store, bool embedded);
+    void updateEmbeddedLayout();
     void captureScreens();
     void buildToolbars();
     void setTool(Tool tool);
@@ -187,7 +198,7 @@ private:
 
     QImage renderedImage() const;
     QImage selectionImage(bool withAnnotations) const;   // 选区画面，可选择是否包含标注
-    QImage grabRegion(const QRect &globalLogical) const; // 抓取屏幕指定区域（全局逻辑坐标）
+    QImage grabRegion(const QRect &localRect) const; // 抓取选区对应的实时屏幕画面（窗口内逻辑坐标）
     void drawAnnotation(QPainter &painter, const Annotation &annotation) const;
     void drawMagnifier(QPainter &painter) const;
     void finishCapture();
@@ -219,8 +230,23 @@ private:
     // 识别并翻译：结果窗口左右展示原文与译文
     void startOcrAndTranslate();
 
+    // 每块屏幕在“物理像素桌面”与 Qt 全局逻辑坐标之间的对应关系，
+    // 用于不同缩放比例的显示器上下 / 左右拼接时消除逻辑坐标空隙。
+    struct ScreenLayout {
+        QScreen *screen = nullptr;
+        QRect qtLogical;       // Qt 全局逻辑矩形（可能带空隙/重叠）
+        QRect physical;        // 物理像素矩形（真实相邻布局）
+        qreal ratioX = 1.0;    // 物理宽 / Qt 逻辑宽
+        qreal ratioY = 1.0;
+    };
+    QVector<ScreenLayout> screenLayouts_;
+    QRect physicalDesktop_;        // 所有屏幕物理矩形的并集
+    QPointF localPointToQtLogical(const QPointF &local) const;
+    QRect localRectToQtLogical(const QRect &local) const;
+    QRect qtLogicalRectToLocal(const QRect &qt) const;
+
     QImage desktop_;               // 虚拟桌面物理像素画布，DPR 固定为 1
-    QRect virtualGeometry_;        // 所有屏幕逻辑几何的并集（全局坐标）
+    QRect virtualGeometry_;        // 覆盖窗口的逻辑几何（全局坐标；归一化布局下紧贴无空隙）
     qreal pixelScaleX_ = 1.0;      // 逻辑 X 到实际抓屏物理像素的校准倍率
     qreal pixelScaleY_ = 1.0;      // 逻辑 Y 到实际抓屏物理像素的校准倍率
     qreal pixelScale_ = 1.0;       // 墨迹 / 马赛克块尺寸使用的标量倍率
@@ -338,6 +364,8 @@ private:
     bool longShotEditorPanning_ = false;
     bool longShotEditorCropEdited_ = false;
     bool longShotEditorActive_ = false;
+    bool imageEditMode_ = false;  // 图片查看器进入的编辑画布（标题与提示文案不同）
+    bool embeddedEditor_ = false; // 嵌入查看器窗口的编辑控件（无独立窗口与顶部栏）
     QRect longShotGlobal_;        // 长截图选区（全局逻辑坐标）
     bool longShotActive_ = false;
     TextToolsWindow *textTools_ = nullptr;

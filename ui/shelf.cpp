@@ -420,7 +420,7 @@ ShelfWindow::ShelfWindow(Gallery *gallery, StateStore *store, QWidget *parent)
     col->addWidget(hideBtn_, 0, Qt::AlignHCenter);
     col->addStretch(1);
     btnCol->installEventFilter(this);
-    root->addWidget(btnCol);
+    btnCol->hide();                 // 快捷图标统一移到屏幕侧边快捷菜单
 
     connect(basketBtn_, &QToolButton::clicked, this, &ShelfWindow::basketRequested);
     connect(textsBtn_, &QToolButton::clicked, this, &ShelfWindow::textsRequested);
@@ -505,6 +505,8 @@ void ShelfWindow::refreshMenuButtons()
 
 QRect ShelfWindow::dockRect() const
 {
+    if (!hideBtn_ || !hideBtn_->parentWidget() || hideBtn_->parentWidget()->isHidden())
+        return QRect();
     QWidget *self = const_cast<ShelfWindow *>(this);
     QRect r;
     for (ShelfButton *btn : { basketBtn_, textsBtn_, recordingsBtn_, colorHistoryBtn_, settingsBtn_,
@@ -535,7 +537,11 @@ void ShelfWindow::setHangImagesEnabled(bool on)
 {
     if (hangImages_ == on) return;
     hangImages_ = on;
-    rebuild();   // 卡片按开关重建；关掉后连空状态提示也不画
+    if (!on) {
+        clearHoverPreview();
+        if (shown_) slideOut();
+    }
+    rebuild();   // 卡片按开关重建；关掉后连绳线和空状态提示都不画
 }
 
 void ShelfWindow::setHoverPreviewEnabled(bool on)
@@ -612,6 +618,15 @@ void ShelfWindow::setShowDelay(int ms)
 
 void ShelfWindow::edgeTick()
 {
+    if (!hangImages_) {
+        if (shown_) slideOut();
+        const bool pass = !shown_ || !overInteractive();
+        if (pass != passState_) {
+            passState_ = pass;
+            Win32::setMousePassthrough(windowHandle(), pass);
+        }
+        return;
+    }
     const QPoint cur = Win32::cursorPos();
     const Win32::Display disp = Win32::screenAt(cur);
     const bool down = Win32::asyncKeyDown(0x01);
@@ -703,7 +718,7 @@ void ShelfWindow::edgeTick()
 
 bool ShelfWindow::overInteractive() const
 {
-    if (!isVisible()) return false;
+    if (!isVisible() || !hangImages_) return false;
     const QPoint local = Win32::cursorPos() - pos();
     if (!rect().contains(local)) return false;
     for (ShotCard *c : cards_) {
@@ -758,6 +773,7 @@ void ShelfWindow::animateTo(const QPoint &dest, bool hideAfter)
 
 void ShelfWindow::slideIn(int peekMs)
 {
+    if (!hangImages_) return;
     if (peekMs > 0)
         peekUntil_ = QDateTime::currentMSecsSinceEpoch() + peekMs;
 
@@ -797,6 +813,7 @@ void ShelfWindow::slideOut()
 
 bool ShelfWindow::toggleShelf()
 {
+    if (!hangImages_) return false;
     if (shown_) {
         slideOut();
     } else {
@@ -968,6 +985,7 @@ void ShelfWindow::resizeEvent(QResizeEvent *)
 
 void ShelfWindow::paintEvent(QPaintEvent *)
 {
+    if (!hangImages_) return;   // 关闭挂图时连绳子本身也不绘制
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
 

@@ -100,6 +100,7 @@ void TrayController::buildMenu()
     QMenu *tools = menu_->addMenu(tr("工具栏"));
     tools->setStyle(QStyleFactory::create(QStringLiteral("Fusion")));
     tools->setStyleSheet(menuStyle());
+    tools->addAction(tr("拼图"), this, &TrayController::collageRequested);
     tools->addAction(tr("取色器"), this, &TrayController::colorPickerRequested);
 
     menu_->addSeparator();

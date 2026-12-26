@@ -15,15 +15,20 @@ class QPaintEvent;
 class QMouseEvent;
 class QWheelEvent;
 class QKeyEvent;
+class StateStore;
+class ScreenshotOverlay;
 
 class ImageViewer : public QWidget
 {
     Q_OBJECT
 public:
-    explicit ImageViewer(QWidget *parent = nullptr);
+    explicit ImageViewer(StateStore *store, QWidget *parent = nullptr);
 
     // 打开指定图片，并收集其所在目录的同类图片作为浏览列表
     void openFile(const QString &path);
+
+signals:
+    void imageModified(const QString &path);
 
 protected:
     void paintEvent(QPaintEvent *) override;
@@ -37,6 +42,11 @@ private:
     void loadDirectory(const QString &path);
     void showCurrent();
     void step(int delta);
+    void resetView();
+    void rotateImage(int degrees);
+    void enterEditMode();
+    void commitEdit(const QImage &edited);
+    void exitEditMode();
     void rebuildDisplay();
     void clampPan();
     double currentScale() const;
@@ -47,6 +57,13 @@ private:
     QRectF nextRect() const;
     QRectF closeRect() const;
     QRectF minimizeRect() const;
+    QRectF editRect() const;
+    QRectF rotateRightRect() const;
+    QRectF rotateLeftRect() const;
+
+    StateStore *store_ = nullptr;
+    ScreenshotOverlay *editor_ = nullptr;
+    bool editing_ = false;
 
     QImage image_;
     QPixmap display_;
@@ -69,4 +86,7 @@ private:
     bool overNext_ = false;
     bool overClose_ = false;
     bool overMin_ = false;
+    bool overEdit_ = false;
+    bool overRotateRight_ = false;
+    bool overRotateLeft_ = false;
 };

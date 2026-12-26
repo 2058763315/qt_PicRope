@@ -52,7 +52,15 @@ signals:
     void collectClipboardChanged(bool on); // 剪贴板收集 · 图片
     void collectTextClipboardChanged(bool on); // 剪贴板收集 · 文字
     void autoHangChanged(bool on);         // 新图片自动上绳
-    void ropeMenuChanged();                // 挂绳菜单显示项变更
+    void ropeMenuChanged();                // 快捷菜单显示项变更
+    void sideDockShowDelayChanged(int ms); // 快捷菜单显示延迟
+    void sideDockHideDelayChanged(int ms); // 快捷菜单收起延迟
+    void sideDockSideChanged(int side);    // 快捷菜单位置：0 左 / 1 右 / 2 左右 / 3 关闭
+    void launchDockSideChanged(int side);  // 启动菜单位置：0 左 / 1 右 / 2 左右 / 3 关闭
+    void launchDockShowDelayChanged(int ms); // 启动菜单显示延迟
+    void launchDockHideDelayChanged(int ms); // 启动菜单收起延迟
+    void launchDockIconSizeChanged(int level); // 启动菜单图标大小：0 小 / 1 中 / 2 大 / 3 超大
+    void launchShortcutsChanged();         // 启动菜单快捷方式被一键移除
     void cardSizeChanged(int level);       // 卡片尺寸：0 小 / 1 中 / 2 大
     void shelfOpacityChanged(int pct);     // 挂绳不透明度（20~100）
     void hideDelayChanged(int ms);         // 自动收起延迟
@@ -121,17 +129,25 @@ private:
     QCheckBox *clipCheck_ = nullptr;     // 剪贴板收集 · 图片
     QCheckBox *textCheck_ = nullptr;     // 剪贴板收集 · 文字
     QCheckBox *hangCheck_ = nullptr;     // 新图片自动上绳
-    QButtonGroup *ropeMenuGroup_ = nullptr;    // 挂绳菜单一级：默认显示 / 自定义 / 全部隐藏
+    QButtonGroup *ropeMenuGroup_ = nullptr;    // 快捷菜单一级：默认显示 / 自定义 / 全部隐藏
     QCheckBox *ropeBasketCheck_ = nullptr;     // 细项：图片篮子
     QCheckBox *ropeTextsCheck_ = nullptr;      // 细项：文字笔记
     QCheckBox *ropeRecordingsCheck_ = nullptr; // 细项：录屏胶卷
     QCheckBox *ropeColorHistoryCheck_ = nullptr; // 细项：取色记录
-    QCheckBox *ropeSettingsCheck_ = nullptr;   // 细项：设置
-    QCheckBox *ropeCaptureCheck_ = nullptr;    // 细项：截图快捷图标
-    QCheckBox *ropeRecordCheck_ = nullptr;     // 细项：录屏快捷图标
+    QCheckBox *ropeCollageCheck_ = nullptr;    // 细项：拼图
+    QCheckBox *ropeCaptureCheck_ = nullptr;    // 细项：区域截图
+    QCheckBox *ropeRecordCheck_ = nullptr;     // 细项：录屏
     QCheckBox *ropeColorPickerCheck_ = nullptr; // 细项：取色器
+    QCheckBox *ropeSettingsCheck_ = nullptr;   // 细项：设置
     bool ropeMenuCustomSelected_ = false;       // 一级当前为「自定义」
     void updateRopeMenuGroupState();           // 按细项同步一级分段选择
+    QButtonGroup *sideDockSideGroup_ = nullptr; // 快捷菜单位置
+    QButtonGroup *launchDockSideGroup_ = nullptr; // 启动菜单位置
+    QButtonGroup *launchDockShowDelayGroup_ = nullptr; // 启动菜单显示延迟
+    QButtonGroup *launchDockHideDelayGroup_ = nullptr; // 启动菜单收起延迟
+    QButtonGroup *launchDockIconSizeGroup_ = nullptr; // 启动菜单图标大小
+    QButtonGroup *sideDockShowDelayGroup_ = nullptr;
+    QButtonGroup *sideDockHideDelayGroup_ = nullptr;
     QCheckBox *cleanCheck_ = nullptr;    // 自动清理
     QWidget *limitBox_ = nullptr;        // 上限设置容器（勾选自动清理后显示）
     QLineEdit *imageLimitEdit_ = nullptr; // 图片上限（挂绳 + 篮子合计）

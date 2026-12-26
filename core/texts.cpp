@@ -15,15 +15,20 @@ void TextCollection::setCollectClipboard(bool on)
 TextItem *TextCollection::add(const QString &content)
 {
     if (content.trimmed().isEmpty()) return nullptr;
-    // 相同内容视为删除旧记录后新建：移除原记录，新记录置顶并刷新时间
+    // 相同内容视为删除旧记录后新建：移除原记录，新记录置顶并刷新时间；
+    // 若旧记录已收藏，则新记录继续保留收藏状态
     auto &list = store_->state.texts;
+    bool favorite = false;
     for (int i = list.size() - 1; i >= 0; --i) {
-        if (list.at(i).content == content)
+        if (list.at(i).content == content) {
+            favorite = favorite || list.at(i).favorite;
             list.removeAt(i);
+        }
     }
     TextItem t;
     t.id = QUuid::createUuid().toString(QUuid::WithoutBraces).replace("-", "");
     t.content = content;
+    t.favorite = favorite;
     t.createdUtc = QDateTime::currentDateTimeUtc();
     list.prepend(t);
     store_->save();

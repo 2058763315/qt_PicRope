@@ -28,6 +28,9 @@ public:
     // 从字节读取
     static ImageContent decode(const QByteArray &bytes, bool computeFingerprint = true);
 
+    // 直接从 QImage 构造（避免已解码图片再走一遍 PNG 编解码）
+    static ImageContent fromImage(const QImage &full, bool computeFingerprint = true);
+
     // 对 QImage 生成指纹
     static QByteArray fingerprintOf(const QImage &img);
 

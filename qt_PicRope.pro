@@ -35,6 +35,8 @@ SOURCES += \
     ui/themes.cpp \
     ui/card.cpp \
     ui/shelf.cpp \
+    ui/sidedock.cpp \
+    ui/launchdock.cpp \
     ui/panels.cpp \
     ui/settings.cpp \
     ui/screenshot.cpp \
@@ -65,6 +67,8 @@ HEADERS += \
     ui/themes.h \
     ui/card.h \
     ui/shelf.h \
+    ui/sidedock.h \
+    ui/launchdock.h \
     ui/panels.h \
     ui/settings.h \
     ui/screenshot.h \

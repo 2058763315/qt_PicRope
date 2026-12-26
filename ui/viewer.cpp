@@ -6,12 +6,21 @@
 #include <QFontMetrics>
 #include <QGuiApplication>
 #include <QKeyEvent>
+#include <QMessageBox>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
+#include <QPolygonF>
+#include <QSaveFile>
 #include <QScreen>
 #include <QSet>
+#include <QTimer>
+#include <QTransform>
 #include <QWheelEvent>
+#include <QtMath>
+
+#include "screenshot.h"
+#include "win32.h"
 
 namespace {
 constexpr int kShadow = 6;
@@ -32,8 +41,8 @@ bool isImageFile(const QFileInfo &fi)
 }
 }
 
-ImageViewer::ImageViewer(QWidget *parent)
-    : QWidget(parent)
+ImageViewer::ImageViewer(StateStore *store, QWidget *parent)
+    : QWidget(parent), store_(store)
 {
     setWindowFlags(Qt::FramelessWindowHint | Qt::Window);
     setAttribute(Qt::WA_TranslucentBackground);
@@ -43,6 +52,7 @@ ImageViewer::ImageViewer(QWidget *parent)
 
 void ImageViewer::openFile(const QString &path)
 {
+    if (editing_) exitEditMode();
     QScreen *screen = isVisible()
         ? QGuiApplication::screenAt(geometry().center())
         : QGuiApplication::screenAt(QCursor::pos());
@@ -103,7 +113,13 @@ void ImageViewer::showCurrent()
     if (index_ < 0 || index_ >= files_.size()) return;
     currentPath_ = files_.at(index_);
     image_ = QImage(currentPath_);
+    resetView();
+    setWindowTitle(QFileInfo(currentPath_).fileName());
+    update();
+}
 
+void ImageViewer::resetView()
+{
     // 每张图重新按窗口适配，缩放与平移复位
     zoom_ = 1.0;
     pan_ = QPointF();
@@ -117,8 +133,99 @@ void ImageViewer::showCurrent()
         fit_ = qMax(0.01, fit_);
     }
     rebuildDisplay();
-    setWindowTitle(QFileInfo(currentPath_).fileName());
+}
+
+void ImageViewer::rotateImage(int degrees)
+{
+    if (image_.isNull()) return;
+    QTransform transform;
+    transform.rotate(degrees);
+    QImage rotated = image_.transformed(transform);
+    if (rotated.isNull()) return;
+    rotated.setDotsPerMeterX(image_.dotsPerMeterX());
+    rotated.setDotsPerMeterY(image_.dotsPerMeterY());
+    image_ = rotated;
+    resetView();
     update();
+
+    // 旋转结果写回当前文件，让查看器、篮子和挂绳上的缩略图保持一致
+    if (currentPath_.isEmpty()) return;
+    const QFileInfo info(currentPath_);
+    const QByteArray format = info.suffix().toLower().toLatin1();
+    QSaveFile out(currentPath_);
+    if (!out.open(QIODevice::WriteOnly)) return;
+    const int quality = (format == "jpg" || format == "jpeg") ? 95 : -1;
+    if (!image_.save(&out, format.isEmpty() ? "PNG" : format.constData(), quality)
+        || !out.commit()) {
+        out.cancelWriting();
+        return;
+    }
+    emit imageModified(currentPath_);
+}
+
+void ImageViewer::enterEditMode()
+{
+    if (editing_ || image_.isNull() || currentPath_.isEmpty()) return;
+    editing_ = true;
+    editor_ = new ScreenshotOverlay(store_, image_, this, true);
+    const QRectF bg(kShadow, kShadow, width() - 2 * kShadow, height() - 2 * kShadow);
+    // 内缩到圆角以内，避免方形子控件盖住窗口圆角
+    editor_->setGeometry(bg.adjusted(kRadius, kRadius, -kRadius, -kRadius).toAlignedRect());
+    connect(editor_, &ScreenshotOverlay::captured, this, [this](const QImage &edited){
+        commitEdit(edited);
+    });
+    connect(editor_, &ScreenshotOverlay::editorClosed, this, [this]{
+        exitEditMode();
+    });
+    editor_->show();
+    editor_->raise();
+    editor_->setFocus();
+    update();
+}
+
+void ImageViewer::commitEdit(const QImage &edited)
+{
+    if (edited.isNull()) return;
+    const QFileInfo info(currentPath_);
+    const QByteArray format = info.suffix().toLower().toLatin1();
+    QSaveFile out(currentPath_);
+    bool saved = false;
+    if (out.open(QIODevice::WriteOnly)) {
+        const int quality = (format == "jpg" || format == "jpeg") ? 95 : -1;
+        if (edited.save(&out, format.isEmpty() ? "PNG" : format.constData(), quality)
+            && out.commit()) {
+            saved = true;
+        } else {
+            out.cancelWriting();
+        }
+    }
+    if (!saved) {
+        QTimer::singleShot(0, this, [this]{
+            QMessageBox::warning(this, tr("图片编辑"),
+                                 tr("无法保存修改，请检查文件是否可写。"));
+        });
+        exitEditMode();
+        return;
+    }
+    image_ = edited;
+    resetView();
+    emit imageModified(currentPath_);
+    exitEditMode();
+}
+
+void ImageViewer::exitEditMode()
+{
+    if (!editing_) return;
+    editing_ = false;
+    if (editor_) {
+        ScreenshotOverlay *editor = editor_;
+        editor_ = nullptr;
+        editor->disconnect(this);
+        editor->hide();
+        editor->deleteLater();
+    }
+    update();
+    setFocus();
 }
 
 double ImageViewer::currentScale() const
@@ -206,6 +313,21 @@ QRectF ImageViewer::minimizeRect() const
     return closeRect().translated(-kClose - 10, 0);
 }
 
+QRectF ImageViewer::editRect() const
+{
+    return minimizeRect().translated(-kClose - 10, 0);
+}
+
+QRectF ImageViewer::rotateRightRect() const
+{
+    return editRect().translated(-kClose - 10, 0);
+}
+
+QRectF ImageViewer::rotateLeftRect() const
+{
+    return rotateRightRect().translated(-kClose - 10, 0);
+}
+
 void ImageViewer::paintEvent(QPaintEvent *)
 {
     QPainter p(this);
@@ -228,6 +350,7 @@ void ImageViewer::paintEvent(QPaintEvent *)
     p.setBrush(QColor(20, 24, 31, 242));
     p.setPen(QPen(QColor(255, 255, 255, 26), 1));
     p.drawRoundedRect(bg, kRadius, kRadius);
+    if (editing_) return;   // 编辑模式下由嵌入的编辑控件接管画面与底部工具栏
 
     // 图片（居中 + 平移）
     const QRectF ir = imageRect();
@@ -296,6 +419,58 @@ void ImageViewer::paintEvent(QPaintEvent *)
         p.drawLine(QPointF(c.x() - hw, c.y() + 2.0), QPointF(c.x() + hw, c.y() + 2.0));
     }
 
+    // 旋转与编辑按钮
+    auto drawCircleButton = [&](const QRectF &r, bool hover) {
+        p.setPen(QPen(QColor(255, 255, 255, 40), 1));
+        p.setBrush(hover ? QColor(48, 56, 70, 235) : QColor(30, 36, 46, 190));
+        p.drawEllipse(r);
+    };
+    auto drawRotateButton = [&](const QRectF &r, bool hover, bool clockwise) {
+        drawCircleButton(r, hover);
+        const QPointF c = r.center();
+        const qreal radius = 5.0;
+        const QRectF arc(c.x() - radius, c.y() - radius, radius * 2, radius * 2);
+        p.setPen(QPen(QColor(226, 230, 236), 1.8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.setBrush(Qt::NoBrush);
+        if (clockwise) {
+            p.drawArc(arc, 30 * 16, -300 * 16);
+        } else {
+            p.drawArc(arc, 150 * 16, 300 * 16);
+        }
+        const QPointF top(c.x(), c.y() - radius);
+        QPolygonF head;
+        if (clockwise) {
+            head << QPointF(top.x() + 3.4, top.y())
+                 << QPointF(top.x() - 1.2, top.y() - 2.5)
+                 << QPointF(top.x() - 1.2, top.y() + 2.5);
+        } else {
+            head << QPointF(top.x() - 3.4, top.y())
+                 << QPointF(top.x() + 1.2, top.y() - 2.5)
+                 << QPointF(top.x() + 1.2, top.y() + 2.5);
+        }
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(226, 230, 236));
+        p.drawPolygon(head);
+    };
+    drawRotateButton(rotateLeftRect(), overRotateLeft_, false);
+    drawRotateButton(rotateRightRect(), overRotateRight_, true);
+
+    {
+        const QRectF r = editRect();
+        drawCircleButton(r, overEdit_);
+        const QPointF c = r.center();
+        p.setPen(QPen(QColor(226, 230, 236), 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.setBrush(Qt::NoBrush);
+        QPolygonF pencil;
+        pencil << QPointF(c.x() - 4.6, c.y() + 4.6)
+               << QPointF(c.x() - 3.4, c.y() + 0.7)
+               << QPointF(c.x() + 2.7, c.y() - 5.4)
+               << QPointF(c.x() + 5.4, c.y() - 2.7)
+               << QPointF(c.x() - 0.7, c.y() + 3.4);
+        p.drawPolygon(pencil);
+        p.drawLine(QPointF(c.x() - 3.4, c.y() + 0.7), QPointF(c.x() - 0.7, c.y() + 3.4));
+    }
+
     // 底栏
     p.save();
     QPainterPath bgClip;
@@ -332,22 +507,25 @@ void ImageViewer::paintEvent(QPaintEvent *)
 
 void ImageViewer::mousePressEvent(QMouseEvent *e)
 {
-    if (e->button() != Qt::LeftButton) return;
+    if (editing_ || e->button() != Qt::LeftButton) return;
     if (closeRect().contains(e->pos())) { close(); return; }
     if (minimizeRect().contains(e->pos())) { showMinimized(); return; }
+    if (rotateLeftRect().contains(e->pos())) { rotateImage(-90); return; }
+    if (rotateRightRect().contains(e->pos())) { rotateImage(90); return; }
+    if (editRect().contains(e->pos())) { enterEditMode(); return; }
     if (files_.size() > 1 && prevRect().contains(e->pos())) { step(-1); return; }
     if (files_.size() > 1 && nextRect().contains(e->pos())) { step(1); return; }
 
     if (barRect().contains(e->pos())) {
         movingWindow_ = true;
-        dragOffset_ = e->globalPosition().toPoint() - frameGeometry().topLeft();
+        dragOffset_ = Win32::nativeWindowDragOffset(this);
         return;
     }
     if (imageRect().contains(e->pos())) {
         // 未放大时整张图没有可平移的内容，按住即可拖动窗口
         if (zoom_ <= 1.0 + 0.001) {
             movingWindow_ = true;
-            dragOffset_ = e->globalPosition().toPoint() - frameGeometry().topLeft();
+            dragOffset_ = Win32::nativeWindowDragOffset(this);
             return;
         }
         panning_ = true;
@@ -358,21 +536,30 @@ void ImageViewer::mousePressEvent(QMouseEvent *e)
 
 void ImageViewer::mouseMoveEvent(QMouseEvent *e)
 {
+    if (editing_) return;
     const bool np = files_.size() > 1 && prevRect().contains(e->pos());
     const bool nn = files_.size() > 1 && nextRect().contains(e->pos());
     const bool nc = closeRect().contains(e->pos());
     const bool nm = minimizeRect().contains(e->pos());
-    if (np != overPrev_ || nn != overNext_ || nc != overClose_ || nm != overMin_) {
+    const bool ne = editRect().contains(e->pos());
+    const bool nrr = rotateRightRect().contains(e->pos());
+    const bool nrl = rotateLeftRect().contains(e->pos());
+    if (np != overPrev_ || nn != overNext_ || nc != overClose_ || nm != overMin_
+        || ne != overEdit_ || nrr != overRotateRight_ || nrl != overRotateLeft_) {
         overPrev_ = np;
         overNext_ = nn;
         overClose_ = nc;
         overMin_ = nm;
-        setCursor(np || nn || nc || nm ? Qt::PointingHandCursor : Qt::ArrowCursor);
+        overEdit_ = ne;
+        overRotateRight_ = nrr;
+        overRotateLeft_ = nrl;
+        setCursor(np || nn || nc || nm || ne || nrr || nrl
+                      ? Qt::PointingHandCursor : Qt::ArrowCursor);
         update();
     }
 
     if (movingWindow_) {
-        move(e->globalPosition().toPoint() - dragOffset_);
+        Win32::moveWindowToCursor(this, dragOffset_);
     } else if (panning_) {
         pan_ = panStart_ + (e->position() - dragStart_);
         clampPan();
@@ -388,7 +575,7 @@ void ImageViewer::mouseReleaseEvent(QMouseEvent *)
 
 void ImageViewer::wheelEvent(QWheelEvent *e)
 {
-    if (image_.isNull()) return;
+    if (editing_ || image_.isNull()) return;
 
     const int dy = e->angleDelta().y();
     if (dy == 0) return;
@@ -414,6 +601,7 @@ void ImageViewer::wheelEvent(QWheelEvent *e)
 
 void ImageViewer::keyPressEvent(QKeyEvent *e)
 {
+    if (editing_) return;
     switch (e->key()) {
     case Qt::Key_Escape:    close(); return;
     case Qt::Key_Left:

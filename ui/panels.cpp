@@ -10,13 +10,21 @@
 #include <QAction>
 #include <QMenu>
 #include <QFile>
+#include <QBuffer>
+#include <QUuid>
+#include <QThread>
+#include <QPointer>
+#include <memory>
 #include <QPlainTextEdit>
 #include <QLabel>
 #include <QPainter>
 #include <QPainterPath>
+#include <QPolygonF>
+#include <QTransform>
 #include <QLinearGradient>
 #include <QMouseEvent>
 #include <QGuiApplication>
+#include <QCoreApplication>
 #include <QScreen>
 #include <QHideEvent>
 #include <QClipboard>
@@ -28,6 +36,21 @@
 #include <QFileInfo>
 #include <QDir>
 #include <QDateTime>
+#include <QSlider>
+#include <QButtonGroup>
+#include <QGridLayout>
+#include "win32.h"
+#include <QAbstractItemModel>
+#include <QFrame>
+#include <QSet>
+#include <QFileDialog>
+#include <QDragEnterEvent>
+#include <QDropEvent>
+#include <QMimeData>
+#include <QImageReader>
+#include <QRegularExpression>
+#include <QRegularExpressionValidator>
+#include <QUrl>
 #include "dialog.h"
 
 // 录屏胶卷缩略图：用 Media Foundation 解码视频首帧
@@ -44,11 +67,13 @@
 #include <QHash>
 #include <QStyledItemDelegate>
 #include <QtMath>
+#include <functional>
 
 #include "gallery.h"
 #include "texts.h"
 #include "themes.h"
 #include "state.h"
+#include "clipboard.h"
 
 namespace {
 constexpr int kMargin = 14;
@@ -495,12 +520,13 @@ void PanelWindow::showPanel(const QRect &anchor)
 
     auto placeOnScreen = [this, s, anchor]{
         const QRect wa = s ? s->availableGeometry() : QRect(0, 0, 1280, 800);
-        // 贴在工具托板左侧并下移一段，避免与绳子上的图片卡片重叠；超出屏幕时向内夹紧
+        // 左右贴在快捷菜单旁（菜单在屏幕左侧时面板放到其右侧，避免重叠），上下在可用区域内居中
         const int gap = 18;
-        const int downOffset = 96;
-        int x = anchor.left() - gap - width();
-        int y = anchor.top() + downOffset;
-        x = qMax(wa.left() + 12, x);
+        const bool anchorOnLeft = anchor.center().x() < wa.center().x();
+        int x = anchorOnLeft ? anchor.right() + 1 + gap
+                             : anchor.left() - gap - width();
+        int y = wa.top() + (wa.height() - height()) / 2;
+        x = qMax(wa.left() + 12, qMin(x, wa.right() - width() - 12));
         y = qMax(wa.top() + 12, qMin(y, wa.bottom() - height() - 12));
         move(x, y);
     };
@@ -581,7 +607,7 @@ void PanelWindow::mousePressEvent(QMouseEvent *e)
     if (e->button() != Qt::LeftButton) return;
     if (e->position().y() <= kMargin + 46) {
         dragging_ = true;
-        dragOffset_ = e->globalPosition().toPoint() - frameGeometry().topLeft();
+        dragOffset_ = Win32::nativeWindowDragOffset(this);
         e->accept();
     }
 }
@@ -589,7 +615,7 @@ void PanelWindow::mousePressEvent(QMouseEvent *e)
 void PanelWindow::mouseMoveEvent(QMouseEvent *e)
 {
     if (dragging_ && (e->buttons() & Qt::LeftButton))
-        move(e->globalPosition().toPoint() - dragOffset_);
+        Win32::moveWindowToCursor(this, dragOffset_);
 }
 
 void PanelWindow::mouseReleaseEvent(QMouseEvent *)
@@ -1059,7 +1085,8 @@ TextsWindow::TextsWindow(TextCollection *texts, StateStore *store, QWidget *pare
         const QString id = it->data(Qt::UserRole).toString();
         for (const TextItem &t : texts_->items()) {
             if (t.id == id) {
-                QGuiApplication::clipboard()->setText(t.content);
+                // 内部复制带自有标记，避免被剪贴板收集后把该条重新置顶
+                Clip::writeText(t.content);
                 flashStatus(tr("已复制到剪贴板"));
                 break;
             }
@@ -1198,7 +1225,8 @@ void TextsWindow::copySelected()
         }
     }
     if (parts.isEmpty()) return;
-    QGuiApplication::clipboard()->setText(parts.join(QStringLiteral("\n\n")));
+    // 内部复制带自有标记，避免被剪贴板收集后把已有文字重新置顶
+    Clip::writeText(parts.join(QStringLiteral("\n\n")));
     flashStatus(tr("已复制 %1 条").arg(parts.size()));
 }
 
@@ -2019,4 +2047,1427 @@ bool RecordingsWindow::eventFilter(QObject *watched, QEvent *event)
         return true;
     }
     return PanelWindow::eventFilter(watched, event);
+}
+
+// =====================================================================
+//  CollageWindow — 拼图
+// =====================================================================
+namespace {
+// 纯函数版拼图渲染：不访问任何界面控件，可在后台线程安全执行
+QImage renderCollagePure(QVector<QImage> fullImages,
+                         const QVector<QImage> &workImagesIn,
+                         const QVector<QPointF> &offsetsIn,
+                         const QVector<qreal> &zoomsIn,
+                         int layoutValue, int pct, int scalePercent,
+                         bool preview, const QSize &previewBox,
+                         QSize *fullSize,
+                         QVector<QRectF> *rectsOut = nullptr,
+                         QVector<qreal> *rotationsOut = nullptr,
+                         QVector<qreal> *aspectsOut = nullptr,
+                         qreal *outScaleOut = nullptr)
+{
+    QVector<QImage> workImages = workImagesIn;
+    QVector<QPointF> offsets = offsetsIn;
+    QVector<qreal> zooms = zoomsIn;
+    if (fullImages.isEmpty()) return QImage();
+    int maxImages = 0;
+    switch (layoutValue) {
+    case 2: maxImages = 9; break;
+    case 3: case 4: case 5: maxImages = 4; break;
+    case 6: maxImages = 12; break;
+    case 7: maxImages = 9; break;
+    case 8: maxImages = 6; break;
+    case 9: maxImages = 4; break;
+    case 10: maxImages = 8; break;
+    case 11: maxImages = 12; break;
+    default: break;
+    }
+    if (maxImages > 0 && fullImages.size() > maxImages) {
+        fullImages = fullImages.mid(0, maxImages);
+        workImages = workImages.mid(0, maxImages);
+        if (offsets.size() > maxImages) offsets = offsets.mid(0, maxImages);
+        if (zooms.size() > maxImages) zooms = zooms.mid(0, maxImages);
+    }
+    const int n = fullImages.size();
+    if (n <= 0 || workImages.size() < n) return QImage();
+
+    auto aspectHeight = [](const QImage &img, int w) {
+        return qMax(1, qRound(qreal(img.height()) * w / qMax(1, img.width())));
+    };
+    auto aspectWidth = [](const QImage &img, int h) {
+        return qMax(1, qRound(qreal(img.width()) * h / qMax(1, img.height())));
+    };
+
+    QVector<QRectF> rects(n);
+    QVector<QPainterPath> clips(n);
+    QVector<qreal> rotations(n, 0.0);
+    QVector<qreal> frameBorders(n, 0.0);
+    QVector<qreal> frameBottoms(n, 0.0);
+    QSize canvasSize(1, 1);
+
+    switch (layoutValue) {
+    case 0: {   // Vertical
+        int targetW = 1;
+        for (const QImage &img : fullImages) targetW = qMax(targetW, img.width());
+        const int gap = qMax(0, qRound(targetW * pct / 100.0));
+        int y = 0;
+        for (int i = 0; i < n; ++i) {
+            const int h = aspectHeight(fullImages.at(i), targetW);
+            rects[i] = QRectF(0, y, targetW, h);
+            y += h + (i + 1 < n ? gap : 0);
+        }
+        canvasSize = QSize(targetW, qMax(1, y));
+        break;
+    }
+    case 1: {   // Horizontal
+        int targetH = 1;
+        for (const QImage &img : fullImages) targetH = qMax(targetH, img.height());
+        const int gap = qMax(0, qRound(targetH * pct / 100.0));
+        int x = 0;
+        for (int i = 0; i < n; ++i) {
+            const int w = aspectWidth(fullImages.at(i), targetH);
+            rects[i] = QRectF(x, 0, w, targetH);
+            x += w + (i + 1 < n ? gap : 0);
+        }
+        canvasSize = QSize(qMax(1, x), targetH);
+        break;
+    }
+    case 2:
+    case 3: {   // Grid / Grid2x2
+        const int maxCols = layoutValue == 2 ? 3 : 2;
+        const int cols = qMin(maxCols, n);
+        const int rows = (n + cols - 1) / cols;
+        int cellW = 1;
+        int cellH = 1;
+        for (const QImage &img : fullImages) {
+            cellW = qMax(cellW, img.width());
+            cellH = qMax(cellH, img.height());
+        }
+        const int gap = qMax(0, qRound(qMin(cellW, cellH) * pct / 100.0));
+        canvasSize = QSize(cols * cellW + gap * (cols - 1),
+                           rows * cellH + gap * (rows - 1));
+        for (int i = 0; i < n; ++i) {
+            const int col = i % cols;
+            const int row = i / cols;
+            const QRectF cell(col * (cellW + gap), row * (cellH + gap), cellW, cellH);
+            const QImage &img = fullImages.at(i);
+            const qreal s = qMin(qreal(cellW) / qMax(1, img.width()),
+                                 qreal(cellH) / qMax(1, img.height()));
+            const int tw = qMax(1, qRound(img.width() * s));
+            const int th = qMax(1, qRound(img.height() * s));
+            rects[i] = QRectF(cell.center().x() - tw / 2.0,
+                              cell.center().y() - th / 2.0, tw, th);
+        }
+        break;
+    }
+    case 4: {   // HeroLeft
+        if (n == 1) {
+            rects[0] = QRectF(QPointF(0, 0), fullImages.at(0).size());
+            canvasSize = fullImages.at(0).size();
+            break;
+        }
+        if (n == 2) {
+            const int h = qMax(fullImages.at(0).height(), fullImages.at(1).height());
+            const int w0 = aspectWidth(fullImages.at(0), h);
+            const int w1 = aspectWidth(fullImages.at(1), h);
+            const int gap = qMax(0, qRound(qMin(w0, w1) * pct / 100.0));
+            canvasSize = QSize(w0 + gap + w1, h);
+            rects[0] = QRectF(0, 0, w0, h);
+            rects[1] = QRectF(w0 + gap, 0, w1, h);
+            break;
+        }
+        int rightW = 1;
+        for (int i = 1; i < n; ++i) rightW = qMax(rightW, fullImages.at(i).width());
+        const int gap = qMax(0, qRound(rightW * pct / 100.0));
+        QVector<int> rh(n - 1);
+        int rightH = 0;
+        for (int i = 1; i < n; ++i) {
+            rh[i - 1] = aspectHeight(fullImages.at(i), rightW);
+            rightH += rh[i - 1] + (i < n - 1 ? gap : 0);
+        }
+        const int h = qMax(1, rightH);
+        const int heroW = aspectWidth(fullImages.at(0), h);
+        canvasSize = QSize(heroW + gap + rightW, h);
+        rects[0] = QRectF(0, 0, heroW, h);
+        int y = 0;
+        for (int i = 1; i < n; ++i) {
+            rects[i] = QRectF(heroW + gap, y, rightW, rh[i - 1]);
+            y += rh[i - 1] + gap;
+        }
+        break;
+    }
+    case 5: {   // HeroTop
+        if (n == 1) {
+            rects[0] = QRectF(QPointF(0, 0), fullImages.at(0).size());
+            canvasSize = fullImages.at(0).size();
+            break;
+        }
+        int bottomH = 1;
+        for (int i = 1; i < n; ++i) bottomH = qMax(bottomH, fullImages.at(i).height());
+        const int gap = qMax(0, qRound(bottomH * pct / 100.0));
+        QVector<int> bw(n - 1);
+        int bottomW = 0;
+        for (int i = 1; i < n; ++i) {
+            bw[i - 1] = aspectWidth(fullImages.at(i), bottomH);
+            bottomW += bw[i - 1] + (i < n - 1 ? gap : 0);
+        }
+        bottomW = qMax(1, bottomW);
+        const int heroH = aspectHeight(fullImages.at(0), bottomW);
+        canvasSize = QSize(bottomW, heroH + gap + bottomH);
+        rects[0] = QRectF(0, 0, bottomW, heroH);
+        int x = 0;
+        for (int i = 1; i < n; ++i) {
+            rects[i] = QRectF(x, heroH + gap, bw[i - 1], bottomH);
+            x += bw[i - 1] + gap;
+        }
+        break;
+    }
+    case 6: {   // Masonry
+        if (n == 1) {
+            rects[0] = QRectF(QPointF(0, 0), fullImages.at(0).size());
+            canvasSize = fullImages.at(0).size();
+            break;
+        }
+        int colW = 1;
+        for (const QImage &img : fullImages) colW = qMax(colW, img.width());
+        const int gap = qMax(0, qRound(colW * pct / 100.0));
+        int colY[2] = { 0, 0 };
+        for (int i = 0; i < n; ++i) {
+            const int col = colY[0] <= colY[1] ? 0 : 1;
+            const int h = aspectHeight(fullImages.at(i), colW);
+            const int x = col == 0 ? 0 : colW + gap;
+            rects[i] = QRectF(x, colY[col], colW, h);
+            colY[col] += h + gap;
+        }
+        int height = qMax(colY[0], colY[1]) - gap;
+        canvasSize = QSize(2 * colW + gap, qMax(1, height));
+        break;
+    }
+    case 7: {   // Circle：圆形裁剪，按网格 / 居中排列
+        int base = 1;
+        for (const QImage &img : fullImages)
+            base = qMax(base, qMax(img.width(), img.height()));
+        const qreal factor = n <= 1 ? 1.0 : (n <= 4 ? 0.68 : 0.56);
+        const int cell = qMax(32, qRound(base * factor));
+        const int cols = qMax(1, int(qCeil(qSqrt(qreal(n)))));
+        const int rows = (n + cols - 1) / cols;
+        const int gap = qMax(0, qRound(cell * pct / 100.0));
+        canvasSize = QSize(cols * cell + (cols - 1) * gap,
+                           rows * cell + (rows - 1) * gap);
+        for (int i = 0; i < n; ++i) {
+            const int row = i / cols;
+            const int col = i % cols;
+            const int itemsInRow = qMin(cols, n - row * cols);
+            const int rowOffset = ((cols - itemsInRow) * (cell + gap)) / 2;
+            const QRectF r(rowOffset + col * (cell + gap), row * (cell + gap), cell, cell);
+            rects[i] = r;
+            QPainterPath path;
+            path.addEllipse(r);
+            clips[i] = path;
+        }
+        break;
+    }
+    case 8: {   // Frame：拍立得相框网格
+        int maxW = 1;
+        int maxH = 1;
+        for (const QImage &img : fullImages) {
+            maxW = qMax(maxW, img.width());
+            maxH = qMax(maxH, img.height());
+        }
+        const int cols = n <= 1 ? 1 : (n <= 4 ? 2 : 3);
+        const int rows = (n + cols - 1) / cols;
+        const int pad = qMax(6, qRound(qMin(maxW, maxH) * 0.05));
+        const int bottomPad = qRound(pad * 2.2);
+        const int outerW = maxW + pad * 2;
+        const int outerH = maxH + pad + bottomPad;
+        const int gap = qMax(pad / 2, qRound(qMin(maxW, maxH) * pct / 100.0));
+        canvasSize = QSize(cols * outerW + (cols - 1) * gap,
+                           rows * outerH + (rows - 1) * gap);
+        for (int i = 0; i < n; ++i) {
+            const int row = i / cols;
+            const int col = i % cols;
+            const int itemsInRow = qMin(cols, n - row * cols);
+            const int rowOffset = ((cols - itemsInRow) * (outerW + gap)) / 2;
+            const QRectF frameRect(rowOffset + col * (outerW + gap),
+                                   row * (outerH + gap), outerW, outerH);
+            rects[i] = frameRect.adjusted(pad, pad, -pad, -bottomPad);
+            frameBorders[i] = pad;
+            frameBottoms[i] = bottomPad;
+        }
+        break;
+    }
+    case 9: {   // Diagonal：斜切分栏
+        const int W = qMax(1, fullImages.at(0).width());
+        const int H = qMax(1, fullImages.at(0).height());
+        canvasSize = QSize(W, H);
+        if (n == 1) {
+            rects[0] = QRectF(0, 0, W, H);
+            break;
+        }
+        const qreal slant = W * 0.22;
+        const qreal gap = qMin(W / qreal(n) * 0.35, qMin(W, H) * pct / 100.0);
+        const qreal halfGap = gap / 2.0;
+        auto cutTop = [&](int k) { return W * qreal(k) / n - slant / 2.0; };
+        auto cutBot = [&](int k) { return W * qreal(k) / n + slant / 2.0; };
+        for (int i = 0; i < n; ++i) {
+            qreal lt = 0.0;
+            qreal lb = 0.0;
+            qreal rt = W;
+            qreal rb = W;
+            if (i > 0) {
+                lt = qBound<qreal>(0.0, cutTop(i) - halfGap, W);
+                lb = qBound<qreal>(0.0, cutBot(i) - halfGap, W);
+            }
+            if (i < n - 1) {
+                rt = qBound<qreal>(0.0, cutTop(i + 1) + halfGap, W);
+                rb = qBound<qreal>(0.0, cutBot(i + 1) + halfGap, W);
+            }
+            QPolygonF poly;
+            poly << QPointF(lt, 0) << QPointF(rt, 0)
+                 << QPointF(rb, H) << QPointF(lb, H);
+            QPainterPath path;
+            path.addPolygon(poly);
+            path.closeSubpath();
+            clips[i] = path;
+            rects[i] = poly.boundingRect();
+        }
+        break;
+    }
+    case 10: {  // Montage：散落叠放的白边照片
+        int maxW = 1;
+        int maxH = 1;
+        for (const QImage &img : fullImages) {
+            maxW = qMax(maxW, img.width());
+            maxH = qMax(maxH, img.height());
+        }
+        const int cols = n <= 1 ? 1 : (n <= 2 ? 2 : (n <= 6 ? 3 : 4));
+        const int rows = (n + cols - 1) / cols;
+        const int cellW = qMax(48, qRound(maxW * 0.72));
+        const int cellH = qMax(48, qRound(maxH * 0.72));
+        const int stepX = qMax(1, qRound(cellW * 0.74));
+        const int stepY = qMax(1, qRound(cellH * 0.74));
+        const int margin = qMax(12, qRound(qMin(cellW, cellH) * 0.12));
+        canvasSize = QSize(stepX * (cols - 1) + cellW + margin * 2,
+                           stepY * (rows - 1) + cellH + margin * 2);
+        const int border = qMax(4, qRound(qMin(cellW, cellH) * 0.035));
+        for (int i = 0; i < n; ++i) {
+            const int row = i / cols;
+            const int col = i % cols;
+            const int itemsInRow = qMin(cols, n - row * cols);
+            const int rowOffset = ((cols - itemsInRow) * stepX) / 2;
+            const qreal jitterX = ((i % 3) - 1) * cellW * 0.04;
+            const qreal jitterY = (((i / 2) % 3) - 1) * cellH * 0.04;
+            const qreal x = margin + rowOffset + col * stepX + jitterX;
+            const qreal y = margin + row * stepY + jitterY;
+            rects[i] = QRectF(x, y, cellW, cellH);
+            rotations[i] = (i % 2 == 0 ? -1.0 : 1.0) * (3.5 + (i % 4) * 1.6);
+            frameBorders[i] = border;
+            frameBottoms[i] = border;
+        }
+        break;
+    }
+    case 11: {  // Ring：环形排列的圆形照片
+        int maxW = 1;
+        int maxH = 1;
+        for (const QImage &img : fullImages) {
+            maxW = qMax(maxW, img.width());
+            maxH = qMax(maxH, img.height());
+        }
+        const int base = qMax(maxW, maxH);
+        const int thumb = qMax(48, qRound(base * 0.42));
+        const int gap = qMax(2, qRound(thumb * pct / 100.0));
+        if (n == 1) {
+            const int side = thumb + gap * 2;
+            canvasSize = QSize(side, side);
+            const QRectF r(gap, gap, thumb, thumb);
+            rects[0] = r;
+            QPainterPath path;
+            path.addEllipse(r);
+            clips[0] = path;
+            break;
+        }
+        constexpr qreal kPi = 3.14159265358979323846;
+        const qreal sinHalf = qMax<qreal>(0.05, qSin(kPi / n));
+        const qreal radius = qMax<qreal>((thumb + gap) / (2.0 * sinHalf), thumb * 0.5);
+        const int margin = qMax(8, qRound(thumb * 0.08));
+        const int side = qMax(1, qRound((radius + thumb / 2.0) * 2.0)) + margin * 2;
+        canvasSize = QSize(side, side);
+        const QPointF center(side / 2.0, side / 2.0);
+        for (int i = 0; i < n; ++i) {
+            const qreal angle = -kPi / 2.0 + 2.0 * kPi * i / n;
+            const QPointF c(center.x() + radius * qCos(angle),
+                            center.y() + radius * qSin(angle));
+            const QRectF r(c.x() - thumb / 2.0, c.y() - thumb / 2.0, thumb, thumb);
+            rects[i] = r;
+            QPainterPath path;
+            path.addEllipse(r);
+            clips[i] = path;
+        }
+        break;
+    }
+    default:
+        break;
+    }
+
+    const qreal scaleFactor = qBound<qreal>(0.05, scalePercent / 100.0, 1.0);
+    if (fullSize) {
+        *fullSize = QSize(qMax(1, qRound(canvasSize.width() * scaleFactor)),
+                          qMax(1, qRound(canvasSize.height() * scaleFactor)));
+    }
+    qreal outScale = scaleFactor;
+    if (preview) {
+        const int maxW = qMax(1, previewBox.width() - 12);
+        const int maxH = qMax(1, previewBox.height() - 12);
+        outScale = qMin<qreal>(1.0, qMin(qreal(maxW) / qMax(1, canvasSize.width()),
+                                         qreal(maxH) / qMax(1, canvasSize.height())));
+    }
+    if (rectsOut) *rectsOut = rects;
+    if (rotationsOut) *rotationsOut = rotations;
+    if (aspectsOut) {
+        aspectsOut->resize(n);
+        for (int i = 0; i < n; ++i)
+            (*aspectsOut)[i] = qreal(qMax(1, fullImages.at(i).width()))
+                / qMax(1, fullImages.at(i).height());
+    }
+    if (outScaleOut) *outScaleOut = outScale;
+
+    const QSize outSize(qMax(1, qRound(canvasSize.width() * outScale)),
+                        qMax(1, qRound(canvasSize.height() * outScale)));
+    QImage canvas(outSize, QImage::Format_RGB32);
+    canvas.fill(Qt::white);
+    QPainter p(&canvas);
+    p.setRenderHint(QPainter::Antialiasing, true);
+    p.setRenderHint(QPainter::SmoothPixmapTransform, !preview);
+    p.scale(outScale, outScale);
+    for (int i = 0; i < n; ++i) {
+        const QImage &src = preview ? workImages.at(i) : fullImages.at(i);
+        if (src.isNull()) continue;
+        const QRectF R = rects.at(i);
+        if (R.width() <= 0.0 || R.height() <= 0.0) continue;
+        const QPointF center = R.center();
+        const qreal rotation = rotations.at(i);
+        const QPointF rawOffset = i < offsets.size() ? offsets.at(i) : QPointF();
+        const qreal zoom = qMax<qreal>(1.0, i < zooms.size() ? zooms.at(i) : 1.0);
+
+        p.save();
+        if (rotation != 0.0) {
+            p.translate(center);
+            p.rotate(rotation);
+            p.translate(-center);
+        }
+        // 相框白边固定在框上，不随图片缩放 / 拖动
+        if (frameBorders.at(i) > 0.0) {
+            const qreal b = frameBorders.at(i);
+            const qreal bottom = frameBottoms.at(i) > 0.0 ? frameBottoms.at(i) : b;
+            const QRectF outer = R.adjusted(-b, -b, b, bottom);
+            QPen framePen(QColor(0, 0, 0, 28));
+            framePen.setCosmetic(true);
+            p.setPen(framePen);
+            p.setBrush(Qt::white);
+            p.drawRect(outer);
+        }
+        // 裁剪到相框 / 形状内部
+        if (!clips.at(i).isEmpty())
+            p.setClipPath(clips.at(i), Qt::IntersectClip);
+        else
+            p.setClipRect(R, Qt::IntersectClip);
+
+        // 保持比例覆盖相框的基准矩形
+        const qreal imgAspect = qreal(qMax(1, src.width())) / qMax(1, src.height());
+        const qreal frameAspect = R.width() / qMax<qreal>(0.0001, R.height());
+        QRectF cover;
+        qreal coverRatioX = 1.0;
+        qreal coverRatioY = 1.0;
+        if (imgAspect > frameAspect) {
+            coverRatioX = imgAspect / frameAspect;
+            const qreal w = R.height() * imgAspect;
+            cover = QRectF(center.x() - w / 2.0, R.top(), w, R.height());
+        } else {
+            coverRatioY = frameAspect / imgAspect;
+            const qreal h = R.width() / imgAspect;
+            cover = QRectF(R.left(), center.y() - h / 2.0, R.width(), h);
+        }
+        // 限制偏移，保证缩放 / 拖动后仍铺满相框、不露白
+        const qreal maxOffX = qMax<qreal>(0.0, (coverRatioX * zoom - 1.0) / 2.0);
+        const qreal maxOffY = qMax<qreal>(0.0, (coverRatioY * zoom - 1.0) / 2.0);
+        const QPointF offset(qBound(-maxOffX, rawOffset.x(), maxOffX),
+                             qBound(-maxOffY, rawOffset.y(), maxOffY));
+        p.translate(center + QPointF(offset.x() * R.width(), offset.y() * R.height()));
+        p.scale(zoom, zoom);
+        p.translate(-center);
+        p.drawImage(cover, src);
+        p.restore();
+    }
+    return canvas;
+}
+
+QString segmentedStyleSheet()
+{
+    return QStringLiteral("QFrame#seg{background:")
+        + UiMode::pick("#EDF1F7", "#2A303C") + ";border-radius:9px;}"
+        + "QFrame#seg QPushButton{background:transparent;border:none;border-radius:6px;"
+        + "padding:5px 4px;color:" + UiMode::pick("#3A475C", "#C9D2E2") + ";font-size:13px;}"
+        + "QFrame#seg QPushButton:hover{color:" + Accent::softTextHex() + ";}"
+        + "QFrame#seg QPushButton:checked{background:" + UiMode::pick("#FFFFFF", "#3C465A")
+        + ";color:" + Accent::softTextHex() + ";}";
+}
+
+QButtonGroup *makeFlatSegmented(QWidget *parent,
+                                const QVector<QPair<QString, int>> &items,
+                                int current)
+{
+    auto *wrap = new QFrame(parent);
+    wrap->setObjectName(QStringLiteral("seg"));
+    wrap->setStyleSheet(segmentedStyleSheet());
+    auto *lay = new QHBoxLayout(wrap);
+    lay->setContentsMargins(3, 3, 3, 3);
+    lay->setSpacing(2);
+    wrap->setFixedHeight(34);
+    auto *group = new QButtonGroup(wrap);
+    group->setExclusive(true);
+    for (int i = 0; i < items.size(); ++i) {
+        auto *btn = new QPushButton(items.at(i).first, wrap);
+        btn->setCheckable(true);
+        btn->setCursor(Qt::PointingHandCursor);
+        btn->setFocusPolicy(Qt::NoFocus);
+        btn->setProperty("segData", items.at(i).second);
+        group->addButton(btn, i);
+        lay->addWidget(btn, 1);
+        if (items.at(i).second == current) btn->setChecked(true);
+    }
+    return group;
+}
+
+// 拼图方式下拉触发按钮：显示当前方式 + 主题色上下箭头
+class LayoutPickerButton : public QPushButton
+{
+public:
+    explicit LayoutPickerButton(QWidget *parent = nullptr) : QPushButton(parent)
+    {
+        setCursor(Qt::PointingHandCursor);
+        setFocusPolicy(Qt::NoFocus);
+        setFixedHeight(34);
+        setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    }
+
+    void setLayoutText(const QString &text)
+    {
+        setText(text);
+        setFixedWidth(qMax(150, fontMetrics().horizontalAdvance(text) + 62));
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        const QRectF r = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
+        p.setPen(QPen(QColor(UiMode::pick("#D8E1ED", "#3E4B62")), 1));
+        p.setBrush(QColor(isDown() ? UiMode::pick("#F3F7FC", "#323E53")
+                                   : UiMode::pick("#FFFFFF", "#283244")));
+        p.drawRoundedRect(r, 10, 10);
+
+        QFont f = font();
+        f.setPixelSize(13);
+        p.setFont(f);
+        p.setPen(QColor(UiMode::pick("#2A364A", "#DDE7F5")));
+        const QRectF textRect = r.adjusted(12, 0, -34, 0);
+        p.drawText(textRect, Qt::AlignLeft | Qt::AlignVCenter,
+                   p.fontMetrics().elidedText(text(), Qt::ElideRight, int(textRect.width())));
+
+        const QRectF box(r.right() - 26, r.center().y() - 10, 20, 20);
+        p.setPen(Qt::NoPen);
+        p.setBrush(Accent::base());
+        p.drawRoundedRect(box, 6, 6);
+        p.setPen(QPen(Qt::white, 1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        const QPointF c = box.center();
+        p.drawLine(QPointF(c.x() - 4, c.y() - 2), QPointF(c.x(), c.y() - 6));
+        p.drawLine(QPointF(c.x(), c.y() - 6), QPointF(c.x() + 4, c.y() - 2));
+        p.drawLine(QPointF(c.x() - 4, c.y() + 2), QPointF(c.x(), c.y() + 6));
+        p.drawLine(QPointF(c.x(), c.y() + 6), QPointF(c.x() + 4, c.y() + 2));
+    }
+};
+
+// 拼图方式选择弹层：分组列表，当前项高亮
+class LayoutPickerPopup : public QWidget
+{
+public:
+    LayoutPickerPopup(QWidget *parent, int current,
+                      const QVector<QPair<QString, QVector<QPair<QString, int>>>> &sections,
+                      std::function<void(int)> onPick)
+        : QWidget(parent, Qt::Popup | Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint),
+          onPick_(std::move(onPick))
+    {
+        setAttribute(Qt::WA_TranslucentBackground);
+        setAttribute(Qt::WA_DeleteOnClose);
+        auto *outer = new QVBoxLayout(this);
+        outer->setContentsMargins(8, 8, 8, 8);
+        auto *card = new QFrame(this);
+        card->setObjectName(QStringLiteral("layoutPickerCard"));
+        card->setStyleSheet(QStringLiteral(
+            "QFrame#layoutPickerCard{background:%1;border:1px solid %2;border-radius:14px;}"
+            "QPushButton{text-align:left;border:none;border-radius:8px;padding:8px 12px;"
+            "font-size:13px;background:transparent;color:%3;}"
+            "QPushButton:hover{background:%4;}")
+            .arg(UiMode::pick("#FFFFFF", "#222B3A"),
+                 UiMode::pick("#DCE4F0", "#3A475D"),
+                 UiMode::pick("#2A364A", "#DDE7F5"),
+                 Accent::softHex()));
+        outer->addWidget(card);
+        auto *col = new QVBoxLayout(card);
+        col->setContentsMargins(6, 6, 6, 6);
+        col->setSpacing(2);
+        for (const auto &section : sections) {
+            auto *caption = new QLabel(section.first, card);
+            QFont cf = font();
+            cf.setPixelSize(11);
+            cf.setWeight(QFont::DemiBold);
+            caption->setFont(cf);
+            caption->setStyleSheet(QStringLiteral("color:%1;padding:6px 10px 2px 10px;")
+                .arg(UiMode::pick("#7D8797", "#8B95A8")));
+            col->addWidget(caption);
+            for (const auto &item : section.second) {
+                auto *btn = new QPushButton(item.first, card);
+                btn->setCursor(Qt::PointingHandCursor);
+                btn->setFocusPolicy(Qt::NoFocus);
+                btn->setFixedHeight(34);
+                if (item.second == current) {
+                    btn->setStyleSheet(QStringLiteral(
+                        "QPushButton{text-align:left;border:none;border-radius:8px;"
+                        "padding:8px 12px;font-size:13px;font-weight:600;"
+                        "background:%1;color:#FFFFFF;}"
+                        "QPushButton:hover{background:%2;}")
+                        .arg(Accent::hex(), Accent::base().darker(110).name()));
+                }
+                const int value = item.second;
+                connect(btn, &QPushButton::clicked, this, [this, value]{
+                    if (onPick_) onPick_(value);
+                    close();
+                });
+                col->addWidget(btn);
+            }
+        }
+        setFixedWidth(220);
+        adjustSize();
+    }
+
+private:
+    std::function<void(int)> onPick_;
+};
+} // namespace
+
+CollageWindow::CollageWindow(Gallery *gallery, QWidget *parent)
+    : PanelWindow(tr("拼图"), parent), gallery_(gallery)
+{
+    setAcceptDrops(true);
+    previewTimer_ = new QTimer(this);
+    previewTimer_->setSingleShot(true);
+    previewTimer_->setInterval(25);
+    connect(previewTimer_, &QTimer::timeout, this, &CollageWindow::updatePreviewNow);
+
+    auto *main = new QHBoxLayout;
+    main->setContentsMargins(0, 0, 0, 0);
+    main->setSpacing(16);
+
+    QFont hf = font();
+    hf.setPixelSize(13);
+
+    auto *leftCol = new QVBoxLayout;
+    leftCol->setContentsMargins(0, 0, 0, 0);
+    leftCol->setSpacing(10);
+    auto *pickHint = new QLabel(tr("导入的图片（可拖入文件）"), this);
+    pickHint->setObjectName(QStringLiteral("muted"));
+    pickHint->setFont(hf);
+    pickHint->setFixedHeight(22);
+    leftCol->addWidget(pickHint);
+    reorderBtn_ = new QPushButton(tr("调整顺序"), this);
+    reorderBtn_->setCheckable(true);
+    reorderBtn_->setCursor(Qt::PointingHandCursor);
+    reorderBtn_->setFocusPolicy(Qt::NoFocus);
+    list_ = new QListWidget(this);
+    list_->setIconSize(QSize(46, 46));
+    list_->setSpacing(4);
+    list_->setSelectionMode(QAbstractItemView::ExtendedSelection);
+    connect(list_, &QListWidget::itemChanged, this, [this](QListWidgetItem *){
+        if (!rebuilding_) updatePreview();
+    });
+    connect(list_->model(), &QAbstractItemModel::rowsMoved, this, [this]{
+        if (!rebuilding_) updatePreview();
+    });
+    connect(list_->model(), &QAbstractItemModel::rowsInserted, this, [this]{
+        if (!rebuilding_) updatePreview();
+    });
+    connect(list_->model(), &QAbstractItemModel::rowsRemoved, this, [this]{
+        if (!rebuilding_) updatePreview();
+    });
+    connect(reorderBtn_, &QPushButton::toggled, this, [this](bool on){
+        reorderBtn_->setText(on ? tr("完成") : tr("调整顺序"));
+        if (on) {
+            list_->setDragDropMode(QAbstractItemView::InternalMove);
+            list_->setDragEnabled(true);
+            list_->setAcceptDrops(true);
+            list_->setDropIndicatorShown(true);
+            list_->setDefaultDropAction(Qt::MoveAction);
+            list_->setSelectionMode(QAbstractItemView::SingleSelection);
+            list_->setCursor(Qt::OpenHandCursor);
+        } else {
+            list_->setDragDropMode(QAbstractItemView::NoDragDrop);
+            list_->setDragEnabled(false);
+            list_->setAcceptDrops(false);
+            list_->setSelectionMode(QAbstractItemView::ExtendedSelection);
+            list_->setCursor(Qt::ArrowCursor);
+            updatePreview();
+        }
+    });
+    leftCol->addWidget(list_, 1);
+    auto *leftBtns = new QHBoxLayout;
+    leftBtns->setContentsMargins(0, 0, 0, 0);
+    leftBtns->setSpacing(10);
+    importBtn_ = new QPushButton(tr("导入图片"), this);
+    removeBtn_ = new QPushButton(tr("移除所选"), this);
+    importBtn_->setCursor(Qt::PointingHandCursor);
+    removeBtn_->setCursor(Qt::PointingHandCursor);
+    importBtn_->setFixedHeight(36);
+    removeBtn_->setFixedHeight(36);
+    reorderBtn_->setFixedHeight(36);
+    // 三个按钮统一用较紧凑的内边距，英文短文案下也能等宽放下
+    for (QPushButton *btn : { importBtn_, removeBtn_, reorderBtn_ })
+        btn->setStyleSheet(QStringLiteral("QPushButton{padding:7px 4px;}"));
+    leftBtns->addWidget(importBtn_);
+    leftBtns->addWidget(removeBtn_);
+    leftBtns->addWidget(reorderBtn_);
+    leftCol->addLayout(leftBtns);
+    main->addLayout(leftCol);
+
+    // 左栏宽度按按钮 / 提示文案自适应：三个底部按钮等宽，切换“完成”时宽度不变
+    importBtn_->ensurePolished();
+    removeBtn_->ensurePolished();
+    reorderBtn_->ensurePolished();
+    pickHint->ensurePolished();
+    const int btnSpacing = leftBtns->spacing();
+    const int maxBtnHint = qMax(importBtn_->sizeHint().width(),
+        qMax(removeBtn_->sizeHint().width(), reorderBtn_->sizeHint().width()));
+    int leftWidth = qMax(260, qMax(pickHint->sizeHint().width(),
+                                   3 * maxBtnHint + 2 * btnSpacing));
+    const int bottomBtnWidth = qMax(maxBtnHint, (leftWidth - 2 * btnSpacing) / 3);
+    leftWidth = qMax(leftWidth, 3 * bottomBtnWidth + 2 * btnSpacing);
+    for (QPushButton *btn : { importBtn_, removeBtn_, reorderBtn_ }) {
+        btn->setFixedWidth(bottomBtnWidth);
+        btn->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    }
+    list_->setFixedWidth(leftWidth);
+
+    auto *rightWrap = new QWidget(this);
+    rightWrap->setFixedWidth(600);
+    auto *rightCol = new QVBoxLayout(rightWrap);
+    rightCol->setContentsMargins(0, 0, 0, 0);
+    rightCol->setSpacing(10);
+
+    // 拼图方式：点击下拉选择（默认竖拼），不再平铺所有方式
+    struct LayoutSection {
+        QString title;
+        QVector<QPair<QString, int>> items;
+    };
+    const QVector<LayoutSection> sections = {
+        { tr("常规拼图"), QVector<QPair<QString, int>>{
+            { tr("竖拼"), 0 }, { tr("横拼"), 1 },
+            { tr("九宫格拼"), 2 }, { tr("四宫格拼"), 3 } } },
+        { tr("艺术拼图"), QVector<QPair<QString, int>>{
+            { tr("左大右小"), 4 }, { tr("上大下小"), 5 }, { tr("双列瀑布"), 6 },
+            { tr("圆形拼图"), 7 }, { tr("相框拼图"), 8 }, { tr("斜切拼"), 9 },
+            { tr("蒙太奇拼图"), 10 }, { tr("环形拼图"), 11 } } }
+    };
+    QVector<QPair<QString, QVector<QPair<QString, int>>>> pickerSections;
+    for (const LayoutSection &section : sections)
+        pickerSections.append({ section.title, section.items });
+    auto layoutName = [pickerSections](int value) {
+        for (const auto &section : pickerSections)
+            for (const auto &item : section.second)
+                if (item.second == value) return item.first;
+        return QString();
+    };
+
+    auto *layoutRow = new QHBoxLayout;
+    layoutRow->setContentsMargins(0, 0, 0, 0);
+    layoutRow->setSpacing(10);
+    auto *layoutLabel = new QLabel(tr("拼图方式"), rightWrap);
+    layoutLabel->setFont(hf);
+    layoutLabel->setFixedHeight(34);
+    layoutLabel->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+    layoutRow->addWidget(layoutLabel);
+    layoutRow->addStretch(1);
+    auto *layoutBtn = new LayoutPickerButton(rightWrap);
+    layoutBtn_ = layoutBtn;
+    layoutBtn->setLayoutText(layoutName(layoutValue_));
+    layoutRow->addWidget(layoutBtn);
+    rightCol->addLayout(layoutRow);
+    connect(layoutBtn, &QPushButton::clicked, this,
+            [this, layoutBtn, pickerSections, layoutName]{
+        auto *popup = new LayoutPickerPopup(this, layoutValue_, pickerSections,
+            [this, layoutBtn, layoutName](int value){
+                layoutValue_ = qBound(0, value, 11);
+                layoutBtn->setLayoutText(layoutName(layoutValue_));
+                updatePreview();
+            });
+        popup->adjustSize();
+        const QPoint anchor = layoutBtn->mapToGlobal(QPoint(layoutBtn->width(), layoutBtn->height()));
+        int x = anchor.x() - popup->width();
+        int y = anchor.y() + 6;
+        QScreen *screen = QGuiApplication::screenAt(
+            layoutBtn->mapToGlobal(layoutBtn->rect().center()));
+        if (!screen) screen = QGuiApplication::primaryScreen();
+        if (screen) {
+            const QRect avail = screen->availableGeometry();
+            if (y + popup->height() > avail.bottom() - 8)
+                y = layoutBtn->mapToGlobal(QPoint(0, 0)).y() - popup->height() - 6;
+            x = qBound(avail.left() + 8, x,
+                       qMax(avail.left() + 8, avail.right() - popup->width() - 8));
+            y = qBound(avail.top() + 8, y,
+                       qMax(avail.top() + 8, avail.bottom() - popup->height() - 8));
+        }
+        popup->move(x, y);
+        popup->show();
+        popup->raise();
+    });
+
+    auto *scaleRow = new QHBoxLayout;
+    scaleRow->setContentsMargins(0, 0, 0, 0);
+    scaleRow->setSpacing(10);
+    auto *scaleLabel = new QLabel(tr("压缩比率"), rightWrap);
+    scaleLabel->setFont(hf);
+    scaleLabel->setFixedHeight(34);
+    scaleRow->addWidget(scaleLabel);
+    scaleRow->addStretch(1);
+    scaleGroup_ = makeFlatSegmented(rightWrap, {
+        {QStringLiteral("100%"), 100}, {QStringLiteral("75%"), 75},
+        {QStringLiteral("50%"), 50}, {QStringLiteral("25%"), 25}
+    }, 100);
+    QWidget *scaleSeg = qobject_cast<QWidget *>(scaleGroup_->parent());
+    scaleSeg->setFixedWidth(280);
+    scaleRow->addWidget(scaleSeg);
+    rightCol->addLayout(scaleRow);
+
+    auto *gapRow = new QHBoxLayout;
+    gapRow->setContentsMargins(0, 0, 0, 0);
+    gapRow->setSpacing(10);
+    auto *gapLabel = new QLabel(tr("图片缝隙"), rightWrap);
+    gapLabel->setFont(hf);
+    gapLabel->setFixedHeight(34);
+    gapRow->addWidget(gapLabel);
+    gapRow->addStretch(1);
+    auto *gapStep = new QFrame(rightWrap);
+    gapStep->setObjectName(QStringLiteral("gapStep"));
+    gapStep->setStyleSheet(QStringLiteral(
+        "QFrame#gapStep{background:%1;border-radius:9px;}"
+        "QFrame#gapStep QPushButton{background:transparent;border:none;border-radius:6px;"
+        "color:%2;font-size:16px;font-weight:600;padding:0;}"
+        "QFrame#gapStep QPushButton:hover{background:%3;color:%4;}"
+        "QFrame#gapStep QLineEdit{background:transparent;border:none;color:%5;font-size:13px;"
+        "selection-background-color:%4;selection-color:%6;}")
+        .arg(UiMode::pick("#EDF1F7", "#2A303C"),
+             UiMode::pick("#3A475C", "#C9D2E2"),
+             UiMode::pick("#FFFFFF", "#3C465A"),
+             Accent::softTextHex(),
+             UiMode::pick("#33405A", "#DDE3EE"),
+             UiMode::pick("#FFFFFF", "#2A303C")));
+    gapStep->setFixedHeight(34);
+    auto *stepLay = new QHBoxLayout(gapStep);
+    stepLay->setContentsMargins(3, 3, 3, 3);
+    stepLay->setSpacing(2);
+    auto *minusBtn = new QPushButton(QStringLiteral("−"), gapStep);
+    auto *plusBtn = new QPushButton(QStringLiteral("+"), gapStep);
+    minusBtn->setFixedSize(32, 28);
+    plusBtn->setFixedSize(32, 28);
+    minusBtn->setCursor(Qt::PointingHandCursor);
+    plusBtn->setCursor(Qt::PointingHandCursor);
+    minusBtn->setFocusPolicy(Qt::NoFocus);
+    plusBtn->setFocusPolicy(Qt::NoFocus);
+    gapValue_ = new QLineEdit(QStringLiteral("8%"), gapStep);
+    gapValue_->setFont(hf);
+    gapValue_->setFixedSize(52, 28);
+    gapValue_->setAlignment(Qt::AlignCenter);
+    gapValue_->setFrame(false);
+    gapValue_->setValidator(new QRegularExpressionValidator(
+        QRegularExpression(QStringLiteral("^[0-9]{0,2}%?$")), gapValue_));
+    stepLay->addWidget(minusBtn);
+    stepLay->addWidget(gapValue_);
+    stepLay->addWidget(plusBtn);
+    gapRow->addWidget(gapStep);
+    rightCol->addLayout(gapRow);
+
+    preview_ = new QLabel(rightWrap);
+    preview_->setFixedWidth(600);
+    preview_->setMinimumHeight(260);
+    preview_->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
+    preview_->setAlignment(Qt::AlignCenter);
+    preview_->setMouseTracking(true);
+    preview_->setCursor(Qt::ArrowCursor);
+    preview_->setStyleSheet(QStringLiteral(
+        "QLabel{background:%1;border:1px solid %2;border-radius:12px;color:%3;}")
+        .arg(UiMode::pick("#EEF2F8", "#20242C"),
+             UiMode::pick("#D8DEE8", "#3B4658"),
+             UiMode::pick("#8A94A6", "#7C8799")));
+    rightCol->addWidget(preview_, 1);
+
+    auto *bottomRow = new QHBoxLayout;
+    bottomRow->setContentsMargins(0, 0, 0, 0);
+    bottomRow->setSpacing(10);
+    status_ = new QLabel(rightWrap);
+    status_->setObjectName(QStringLiteral("muted"));
+    status_->setFont(hf);
+    status_->setFixedHeight(36);
+    bottomRow->addWidget(status_, 1);
+    copyBtn_ = new QPushButton(tr("复制到剪贴板"), rightWrap);
+    saveBtn_ = new QPushButton(tr("保存为 PNG"), rightWrap);
+    copyBtn_->setCursor(Qt::PointingHandCursor);
+    saveBtn_->setCursor(Qt::PointingHandCursor);
+    copyBtn_->setFixedHeight(36);
+    saveBtn_->setFixedHeight(36);
+    copyBtn_->ensurePolished();
+    saveBtn_->ensurePolished();
+    // 按文字宽度自适应，避免英文等较长文案被裁剪
+    const QFontMetrics buttonFm(hf);
+    copyBtn_->setFixedWidth(qMax(118, qMax(copyBtn_->sizeHint().width(),
+                                           buttonFm.horizontalAdvance(tr("复制到剪贴板")) + 36)));
+    saveBtn_->setFixedWidth(qMax(118, qMax(saveBtn_->sizeHint().width(),
+                                           buttonFm.horizontalAdvance(tr("保存为 PNG")) + 36)));
+    bottomRow->addWidget(copyBtn_);
+    bottomRow->addWidget(saveBtn_);
+    rightCol->addLayout(bottomRow);
+
+    main->addWidget(rightWrap);
+    contentLayout()->addLayout(main, 1);
+    setFixedSize(leftWidth + 16 + 600 + 2 * (kMargin + 18), 720);
+
+    connect(scaleGroup_, &QButtonGroup::idClicked, this, [this](int id){
+        if (QAbstractButton *b = scaleGroup_->button(id))
+            scalePercent_ = b->property("segData").toInt();
+        updatePreview();
+    });
+    connect(minusBtn, &QPushButton::clicked, this, [this]{
+        gapPercent_ = qMax(0, gapPercent_ - 1);
+        gapValue_->setText(QStringLiteral("%1%").arg(gapPercent_));
+        updatePreview();
+    });
+    connect(plusBtn, &QPushButton::clicked, this, [this]{
+        gapPercent_ = qMin(50, gapPercent_ + 1);
+        gapValue_->setText(QStringLiteral("%1%").arg(gapPercent_));
+        updatePreview();
+    });
+    connect(gapValue_, &QLineEdit::editingFinished, this, [this]{
+        QString text = gapValue_->text().trimmed();
+        if (text.endsWith(QLatin1Char('%'))) text.chop(1);
+        bool ok = false;
+        int value = text.trimmed().toInt(&ok);
+        if (!ok) value = gapPercent_;
+        gapPercent_ = qBound(0, value, 50);
+        gapValue_->setText(QStringLiteral("%1%").arg(gapPercent_));
+        updatePreview();
+    });
+    connect(gapValue_, &QLineEdit::returnPressed, this, [this]{
+        // 回车提交后主动取消焦点，避免输入框一直保持编辑状态
+        gapValue_->clearFocus();
+    });
+    // 面板内很多控件是 NoFocus（按钮 / 标签 / 空白处），点击它们不会自动移走焦点，
+    // 这里全局监听鼠标按下，点到缝隙输入框以外时主动让其失焦。
+    qApp->installEventFilter(this);
+    connect(importBtn_, &QPushButton::clicked, this, &CollageWindow::importImages);
+    connect(removeBtn_, &QPushButton::clicked, this, &CollageWindow::removeSelected);
+    connect(copyBtn_, &QPushButton::clicked, this, [this]{
+        if (!copyBtn_->isEnabled()) return;
+        copyBtn_->setEnabled(false);
+        copyBtn_->setText(tr("复制中…"));
+        status_->setText(tr("正在复制…"));
+        // 先让按钮文字刷新到界面，再把渲染 / PNG 编码 / 落盘放到后台线程
+        QTimer::singleShot(30, this, [this]{
+            QVector<QImage> fullImages;
+            QVector<QImage> workImages;
+            QVector<QPointF> offsets;
+            QVector<qreal> zooms;
+            for (int i = 0; i < list_->count(); ++i) {
+                QListWidgetItem *it = list_->item(i);
+                if (it->checkState() != Qt::Checked) continue;
+                const QString path = it->data(Qt::UserRole).toString();
+                QImage full = fullCache_.value(path);
+                if (full.isNull()) {
+                    full = QImage(path);
+                    if (full.isNull()) continue;
+                    fullCache_.insert(path, full);
+                }
+                QImage work = previewCache_.value(path);
+                if (work.isNull()) {
+                    work = full;
+                    if (qMax(full.width(), full.height()) > 1000)
+                        work = full.scaled(1000, 1000, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+                    previewCache_.insert(path, work);
+                }
+                const ImageAdjust adj = adjustCache_.value(path);
+                fullImages.append(full);
+                workImages.append(work);
+                offsets.append(adj.offset);
+                zooms.append(adj.zoom);
+            }
+            if (fullImages.isEmpty()) {
+                copyBtn_->setText(tr("复制到剪贴板"));
+                copyBtn_->setEnabled(true);
+                updatePreviewNow();
+                return;
+            }
+            const int layoutValue = int(currentLayout());
+            const int pct = gapPercent_;
+            const int scalePct = scalePercent_;
+            const QString inbox = (gallery_ && gallery_->store())
+                ? gallery_->store()->inbox : QString();
+            QPointer<CollageWindow> win(this);
+
+            QThread *th = QThread::create([win, fullImages, workImages, offsets, zooms,
+                                           layoutValue, pct, scalePct, inbox]{
+                struct Result {
+                    QImage image;
+                    QImage thumb;
+                    QByteArray png;
+                    QByteArray fingerprint;
+                    QString path;
+                    bool ok = false;
+                };
+                auto res = std::make_shared<Result>();
+                res->image = renderCollagePure(fullImages, workImages, offsets, zooms,
+                                               layoutValue, pct, scalePct,
+                                               false, QSize(), nullptr);
+                if (!res->image.isNull()) {
+                    QBuffer buf(&res->png);
+                    buf.open(QIODevice::WriteOnly);
+                    res->image.save(&buf, "PNG");
+                    const QString dir = inbox.isEmpty() ? QDir::tempPath() : inbox;
+                    QDir().mkpath(dir);
+                    res->path = dir + QStringLiteral("/截图_") +
+                        QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd_HHmmss_zzz")) +
+                        QStringLiteral("_") +
+                        QUuid::createUuid().toString(QUuid::WithoutBraces).left(8) +
+                        QStringLiteral(".png");
+                    QFile f(res->path);
+                    if (f.open(QIODevice::WriteOnly)) {
+                        f.write(res->png);
+                        f.close();
+                        res->ok = !res->png.isEmpty();
+                    }
+                    if (res->ok) {
+                        res->fingerprint = ImageContent::fingerprintOf(res->image);
+                        const int maxSide = 240;
+                        QImage scaled = (res->image.width() >= res->image.height())
+                            ? res->image.scaledToWidth(qMin(maxSide, res->image.width()),
+                                                       Qt::SmoothTransformation)
+                            : res->image.scaledToHeight(qMin(maxSide, res->image.height()),
+                                                        Qt::SmoothTransformation);
+                        res->thumb = scaled.convertToFormat(QImage::Format_ARGB32);
+                    }
+                }
+                QMetaObject::invokeMethod(qApp, [win, res]{
+                    if (!win) return;
+                    CollageWindow *w = win.data();
+                    w->copyBtn_->setText(tr("复制到剪贴板"));
+                    w->copyBtn_->setEnabled(true);
+                    if (!res->ok) {
+                        w->status_->setText(tr("复制失败"));
+                        return;
+                    }
+                    ImageContent content;
+                    content.pixelWidth = res->image.width();
+                    content.pixelHeight = res->image.height();
+                    content.thumbnail = QPixmap::fromImage(res->thumb);
+                    content.fingerprint = res->fingerprint;
+                    emit w->collageCaptureReady(res->image, res->png, res->path, content);
+                    w->status_->setText(tr("已复制到剪贴板"));
+                    QTimer::singleShot(1500, w, [w]{ w->updatePreviewNow(); });
+                }, Qt::QueuedConnection);
+            });
+            connect(th, &QThread::finished, th, &QObject::deleteLater);
+            th->start();
+        });
+    });
+    connect(saveBtn_, &QPushButton::clicked, this, [this]{
+        const QString defaultPath = QDir(QDir::homePath()).filePath(
+            tr("拼图_%1.png").arg(QDateTime::currentDateTime().toString(
+                QStringLiteral("yyyyMMdd_hhmmss"))));
+        QString path = AppDialog::getSaveFileName(this, tr("保存拼图"),
+            defaultPath, tr("PNG 图像 (*.png)"));
+        if (path.isEmpty()) return;
+        if (QFileInfo(path).suffix().isEmpty()) path += QStringLiteral(".png");
+        const QImage img = finalCollage();
+        if (img.isNull()) return;
+        if (!img.save(path, "PNG"))
+            QMessageBox::warning(this, tr("保存失败"), tr("无法写入所选文件。"));
+        else
+            status_->setText(tr("已保存：%1").arg(QFileInfo(path).fileName()));
+    });
+
+    updatePreview();
+}
+
+CollageWindow::~CollageWindow()
+{
+    if (qApp) qApp->removeEventFilter(this);
+}
+
+namespace {
+QPointF rotateVectorDegrees(const QPointF &v, qreal degrees)
+{
+    const qreal rad = qDegreesToRadians(degrees);
+    const qreal c = qCos(rad);
+    const qreal s = qSin(rad);
+    return QPointF(v.x() * c - v.y() * s, v.x() * s + v.y() * c);
+}
+} // namespace
+
+QPointF CollageWindow::widgetToCanvas(const QPointF &widgetPos) const
+{
+    if (!preview_ || previewOutScale_ <= 0.0 || previewImageSize_.isEmpty())
+        return QPointF();
+    const QRect cr = preview_->contentsRect();
+    const QPointF topLeft(cr.left() + (cr.width() - previewImageSize_.width()) / 2.0,
+                          cr.top() + (cr.height() - previewImageSize_.height()) / 2.0);
+    return (widgetPos - topLeft) / previewOutScale_;
+}
+
+int CollageWindow::previewFrameAt(const QPointF &widgetPos) const
+{
+    if (previewImageSize_.isEmpty()) return -1;
+    const QPointF canvas = widgetToCanvas(widgetPos);
+    for (int i = previewRects_.size() - 1; i >= 0; --i) {
+        if (previewRects_.at(i).contains(canvas)) return i;
+    }
+    return -1;
+}
+
+void CollageWindow::clampAdjustment(ImageAdjust &adj, int index) const
+{
+    if (index < 0 || index >= previewRects_.size()) return;
+    const QRectF R = previewRects_.at(index);
+    if (R.width() <= 0.0 || R.height() <= 0.0) return;
+    const qreal frameAspect = R.width() / R.height();
+    const qreal imgAspect = index < previewAspects_.size()
+        ? previewAspects_.at(index) : frameAspect;
+    adj.zoom = qMax<qreal>(1.0, adj.zoom);
+    qreal coverRatioX = 1.0;
+    qreal coverRatioY = 1.0;
+    if (imgAspect > frameAspect) coverRatioX = imgAspect / frameAspect;
+    else coverRatioY = frameAspect / imgAspect;
+    const qreal maxX = qMax<qreal>(0.0, (coverRatioX * adj.zoom - 1.0) / 2.0);
+    const qreal maxY = qMax<qreal>(0.0, (coverRatioY * adj.zoom - 1.0) / 2.0);
+    adj.offset.setX(qBound(-maxX, adj.offset.x(), maxX));
+    adj.offset.setY(qBound(-maxY, adj.offset.y(), maxY));
+}
+
+void CollageWindow::applyPreviewZoom(int index, qreal newZoom, const QPointF &canvasPos)
+{
+    if (index < 0 || index >= previewPaths_.size() || index >= previewRects_.size())
+        return;
+    const QString path = previewPaths_.at(index);
+    ImageAdjust adj = adjustCache_.value(path);
+    const QRectF R = previewRects_.at(index);
+    const qreal oldZoom = qMax<qreal>(1.0, adj.zoom);
+    newZoom = qBound<qreal>(1.0, newZoom, 5.0);
+    if (qAbs(newZoom - oldZoom) < 1e-6) return;
+    const QPointF center = R.center();
+    const qreal rotation = index < previewRotations_.size() ? previewRotations_.at(index) : 0.0;
+    QPointF local = canvasPos - center;
+    if (rotation != 0.0) local = rotateVectorDegrees(local, -rotation);
+    QPointF offsetPx(adj.offset.x() * R.width(), adj.offset.y() * R.height());
+    const qreal ratio = newZoom / oldZoom;
+    // 以光标位置为锚点缩放，保持光标下的画面不漂移
+    offsetPx = offsetPx * ratio + local * (1.0 - ratio);
+    adj.zoom = newZoom;
+    adj.offset = QPointF(offsetPx.x() / qMax<qreal>(1.0, R.width()),
+                         offsetPx.y() / qMax<qreal>(1.0, R.height()));
+    clampAdjustment(adj, index);
+    adjustCache_.insert(path, adj);
+    updatePreview();
+}
+
+bool CollageWindow::eventFilter(QObject *watched, QEvent *event)
+{
+    if (event->type() == QEvent::MouseButtonPress && gapValue_ && gapValue_->hasFocus()) {
+        QWidget *clicked = qobject_cast<QWidget *>(watched);
+        if (clicked && clicked != gapValue_ && !gapValue_->isAncestorOf(clicked))
+            gapValue_->clearFocus();
+    }
+    if (watched == preview_) {
+        if (event->type() == QEvent::MouseButtonPress) {
+            auto *me = static_cast<QMouseEvent *>(event);
+            if (me->button() == Qt::LeftButton) {
+                const int idx = previewFrameAt(me->position());
+                if (idx >= 0) {
+                    draggingPreviewIndex_ = idx;
+                    dragLastWidgetPos_ = me->position();
+                    preview_->setCursor(Qt::ClosedHandCursor);
+                    return true;
+                }
+            }
+        } else if (event->type() == QEvent::MouseMove) {
+            auto *me = static_cast<QMouseEvent *>(event);
+            if (draggingPreviewIndex_ >= 0) {
+                const int idx = draggingPreviewIndex_;
+                if (idx < previewPaths_.size() && idx < previewRects_.size()
+                    && previewOutScale_ > 0.0) {
+                    const QString path = previewPaths_.at(idx);
+                    ImageAdjust adj = adjustCache_.value(path);
+                    const QRectF R = previewRects_.at(idx);
+                    QPointF delta = (me->position() - dragLastWidgetPos_) / previewOutScale_;
+                    const qreal rotation = idx < previewRotations_.size()
+                        ? previewRotations_.at(idx) : 0.0;
+                    if (rotation != 0.0) delta = rotateVectorDegrees(delta, -rotation);
+                    adj.offset += QPointF(delta.x() / qMax<qreal>(1.0, R.width()),
+                                          delta.y() / qMax<qreal>(1.0, R.height()));
+                    clampAdjustment(adj, idx);
+                    adjustCache_.insert(path, adj);
+                    dragLastWidgetPos_ = me->position();
+                    updatePreview();
+                }
+                return true;
+            }
+            const int idx = previewFrameAt(me->position());
+            preview_->setCursor(idx >= 0 ? Qt::OpenHandCursor : Qt::ArrowCursor);
+            return false;
+        } else if (event->type() == QEvent::MouseButtonRelease) {
+            if (draggingPreviewIndex_ >= 0) {
+                draggingPreviewIndex_ = -1;
+                const int idx = previewFrameAt(static_cast<QMouseEvent *>(event)->position());
+                preview_->setCursor(idx >= 0 ? Qt::OpenHandCursor : Qt::ArrowCursor);
+                return true;
+            }
+        } else if (event->type() == QEvent::Wheel) {
+            auto *we = static_cast<QWheelEvent *>(event);
+            const int idx = previewFrameAt(we->position());
+            if (idx >= 0 && previewOutScale_ > 0.0) {
+                const QString path = previewPaths_.at(idx);
+                const ImageAdjust adj = adjustCache_.value(path);
+                const qreal step = qPow(1.15, we->angleDelta().y() / 120.0);
+                if (qAbs(step - 1.0) > 1e-6)
+                    applyPreviewZoom(idx, adj.zoom * step, widgetToCanvas(we->position()));
+                return true;
+            }
+        } else if (event->type() == QEvent::Leave) {
+            if (draggingPreviewIndex_ < 0) preview_->setCursor(Qt::ArrowCursor);
+        }
+    }
+    return PanelWindow::eventFilter(watched, event);
+}
+
+CollageWindow::Layout CollageWindow::currentLayout() const
+{
+    return static_cast<Layout>(qBound(0, layoutValue_, 11));
+}
+
+void CollageWindow::refresh()
+{
+    updatePreview();
+}
+
+void CollageWindow::addImages(const QStringList &paths)
+{
+    if (paths.isEmpty()) return;
+    QSet<QString> existing;
+    for (int i = 0; i < list_->count(); ++i)
+        existing.insert(QFileInfo(list_->item(i)->data(Qt::UserRole).toString())
+                            .absoluteFilePath().toLower());
+    rebuilding_ = true;
+    bool added = false;
+    for (const QString &path : paths) {
+        const QFileInfo info(path);
+        if (!info.isFile()) continue;
+        const QString absolute = info.absoluteFilePath();
+        if (existing.contains(absolute.toLower())) continue;
+        QImage img(absolute);
+        if (img.isNull()) continue;
+        fullCache_.insert(absolute, img);
+        QImage work = img;
+        if (qMax(img.width(), img.height()) > 1000)
+            work = img.scaled(1000, 1000, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        previewCache_.insert(absolute, work);
+        auto *row = new QListWidgetItem(list_);
+        QPixmap thumb = QPixmap::fromImage(img.scaled(
+            QSize(92, 92), Qt::KeepAspectRatio, Qt::FastTransformation));
+        row->setIcon(QIcon(thumb));
+        row->setText(info.fileName());
+        row->setData(Qt::UserRole, absolute);
+        row->setToolTip(absolute);
+        row->setFlags(row->flags() | Qt::ItemIsUserCheckable
+                      | Qt::ItemIsDragEnabled | Qt::ItemIsDropEnabled);
+        row->setCheckState(Qt::Checked);
+        row->setSizeHint(QSize(200, 54));
+        existing.insert(absolute.toLower());
+        added = true;
+    }
+    rebuilding_ = false;
+    if (added) updatePreview();
+}
+
+void CollageWindow::importImages()
+{
+    const QStringList files = QFileDialog::getOpenFileNames(this, tr("导入图片"),
+        QDir::homePath(),
+        tr("图片 (*.png *.jpg *.jpeg *.bmp *.webp *.gif *.tif *.tiff)"));
+    addImages(files);
+}
+
+void CollageWindow::removeSelected()
+{
+    const QList<QListWidgetItem *> selected = list_->selectedItems();
+    if (selected.isEmpty()) return;
+    for (QListWidgetItem *it : selected) {
+        const QString path = it->data(Qt::UserRole).toString();
+        fullCache_.remove(path);
+        previewCache_.remove(path);
+        adjustCache_.remove(path);
+        delete it;
+    }
+    draggingPreviewIndex_ = -1;
+    updatePreview();
+}
+
+void CollageWindow::dragEnterEvent(QDragEnterEvent *event)
+{
+    if (!event->mimeData() || !event->mimeData()->hasUrls()) {
+        event->ignore();
+        return;
+    }
+    for (const QUrl &url : event->mimeData()->urls()) {
+        if (!url.isLocalFile()) continue;
+        QImageReader reader(url.toLocalFile());
+        if (reader.canRead()) {
+            event->acceptProposedAction();
+            return;
+        }
+    }
+    event->ignore();
+}
+
+void CollageWindow::dropEvent(QDropEvent *event)
+{
+    if (!event->mimeData() || !event->mimeData()->hasUrls()) return;
+    QStringList paths;
+    for (const QUrl &url : event->mimeData()->urls()) {
+        if (url.isLocalFile()) paths.append(url.toLocalFile());
+    }
+    addImages(paths);
+    event->acceptProposedAction();
+}
+
+void CollageWindow::updatePreview()
+{
+    finalDirty_ = true;
+    if (!previewTimer_) { updatePreviewNow(); return; }
+    // 拖动滑块时按节流方式持续刷新，避免每次事件都重绘或一直等到松手
+    if (!previewTimer_->isActive()) previewTimer_->start();
+}
+
+void CollageWindow::updatePreviewNow()
+{
+    QSize fullSize;
+    const QImage img = renderCollage(true, &fullSize);
+    if (img.isNull()) {
+        previewPaths_.clear();
+        previewRects_.clear();
+        previewRotations_.clear();
+        previewAspects_.clear();
+        previewImageSize_ = QSize();
+        previewOutScale_ = 1.0;
+        draggingPreviewIndex_ = -1;
+        preview_->setPixmap(QPixmap());
+        preview_->setText(tr("请选择至少一张图片"));
+        status_->setText(tr("共 0 张"));
+        copyBtn_->setEnabled(false);
+        saveBtn_->setEnabled(false);
+        return;
+    }
+    previewImageSize_ = img.size();
+    preview_->setText(QString());
+    preview_->setPixmap(QPixmap::fromImage(img));
+    int count = 0;
+    for (int i = 0; i < list_->count(); ++i)
+        if (list_->item(i)->checkState() == Qt::Checked) ++count;
+    int maxCount = 0;
+    switch (currentLayout()) {
+    case Layout::Grid: maxCount = 9; break;
+    case Layout::Grid2x2:
+    case Layout::HeroLeft:
+    case Layout::HeroTop: maxCount = 4; break;
+    case Layout::Masonry: maxCount = 12; break;
+    case Layout::Circle: maxCount = 9; break;
+    case Layout::Frame: maxCount = 6; break;
+    case Layout::Diagonal: maxCount = 4; break;
+    case Layout::Montage: maxCount = 8; break;
+    case Layout::Ring: maxCount = 12; break;
+    default: break;
+    }
+    if (maxCount > 0 && count > maxCount) count = maxCount;
+    status_->setText(tr("共 %1 张 · %2 × %3").arg(count).arg(fullSize.width()).arg(fullSize.height()));
+    copyBtn_->setEnabled(true);
+    saveBtn_->setEnabled(true);
+}
+
+QImage CollageWindow::finalCollage()
+{
+    if (finalDirty_ || finalCache_.isNull()) {
+        QGuiApplication::setOverrideCursor(Qt::WaitCursor);
+        finalCache_ = renderCollage(false);
+        finalDirty_ = false;
+        QGuiApplication::restoreOverrideCursor();
+    }
+    return finalCache_;
+}
+
+QImage CollageWindow::renderCollage(bool preview, QSize *fullSize)
+{
+    QVector<QImage> fullImages;
+    QVector<QImage> workImages;
+    QVector<QPointF> offsets;
+    QVector<qreal> zooms;
+    QVector<QString> paths;
+    for (int i = 0; i < list_->count(); ++i) {
+        QListWidgetItem *it = list_->item(i);
+        if (it->checkState() != Qt::Checked) continue;
+        const QString path = it->data(Qt::UserRole).toString();
+        QImage full = fullCache_.value(path);
+        if (full.isNull()) {
+            full = QImage(path);
+            if (full.isNull()) continue;
+            fullCache_.insert(path, full);
+        }
+        QImage work = previewCache_.value(path);
+        if (work.isNull()) {
+            work = full;
+            if (qMax(full.width(), full.height()) > 1000)
+                work = full.scaled(1000, 1000, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+            previewCache_.insert(path, work);
+        }
+        const ImageAdjust adj = adjustCache_.value(path);
+        fullImages.append(full);
+        workImages.append(work);
+        offsets.append(adj.offset);
+        zooms.append(adj.zoom);
+        paths.append(path);
+    }
+    if (fullImages.isEmpty()) return QImage();
+    QVector<QRectF> rects;
+    QVector<qreal> rotations;
+    QVector<qreal> aspects;
+    qreal outScale = 1.0;
+    const QImage img = renderCollagePure(fullImages, workImages, offsets, zooms,
+                                         int(currentLayout()), gapPercent_, scalePercent_,
+                                         preview, preview_ ? preview_->size() : QSize(600, 380),
+                                         fullSize,
+                                         preview ? &rects : nullptr,
+                                         preview ? &rotations : nullptr,
+                                         preview ? &aspects : nullptr,
+                                         preview ? &outScale : nullptr);
+    if (preview) {
+        const int shown = qMin(rects.size(), paths.size());
+        previewPaths_ = paths.mid(0, shown);
+        previewRects_ = rects;
+        previewRotations_ = rotations;
+        previewAspects_ = aspects;
+        previewOutScale_ = outScale;
+    }
+    return img;
 }

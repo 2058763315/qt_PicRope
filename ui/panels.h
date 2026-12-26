@@ -7,6 +7,13 @@
 
 #include <QWidget>
 #include <QColor>
+#include <QHash>
+#include <QImage>
+#include <QByteArray>
+#include <QPointF>
+#include <QSize>
+#include <QVector>
+#include "image.h"
 
 class QLabel;
 class QToolButton;
@@ -22,6 +29,11 @@ class QListWidgetItem;
 class QLineEdit;
 class QPlainTextEdit;
 class QLabel;
+class QSlider;
+class QButtonGroup;
+class QDragEnterEvent;
+class QDropEvent;
+class QTimer;
 class QHideEvent;
 class Gallery;
 class TextCollection;
@@ -223,4 +235,78 @@ protected:
     bool favoritesOnly_ = false;
     QString lastQuery_;          // 上一次的搜索词，用于识别“清空搜索框”
     bool refreshing_ = false;
+};
+
+// 拼图：从图片篮子中选择图片，支持竖拼 / 横拼 / 九宫格拼与缝隙实时预览
+class CollageWindow : public PanelWindow
+{
+    Q_OBJECT
+public:
+    explicit CollageWindow(Gallery *gallery, QWidget *parent = nullptr);
+    ~CollageWindow() override;
+
+    void refresh();
+    void addImages(const QStringList &paths);
+
+signals:
+    void collageCaptureReady(const QImage &image, const QByteArray &png,
+                             const QString &path, const ImageContent &content);
+
+protected:
+    void dragEnterEvent(QDragEnterEvent *event) override;
+    void dropEvent(QDropEvent *event) override;
+    bool eventFilter(QObject *watched, QEvent *event) override;
+
+private:
+    enum class Layout { Vertical = 0, Horizontal, Grid, Grid2x2, HeroLeft, HeroTop, Masonry,
+                        Circle, Frame, Diagonal, Montage, Ring };
+    void importImages();
+    void removeSelected();
+    void updatePreview();
+    void updatePreviewNow();
+    QImage finalCollage();
+    QImage renderCollage(bool preview, QSize *fullSize = nullptr);
+    Layout currentLayout() const;
+
+    // 每张图片在相框内的拖动偏移与缩放倍率（按图片路径保存）
+    struct ImageAdjust {
+        QPointF offset;     // 相对相框宽高的归一化偏移
+        qreal zoom = 1.0;   // 框内缩放倍率（>= 1）
+    };
+    int previewFrameAt(const QPointF &widgetPos) const;
+    QPointF widgetToCanvas(const QPointF &widgetPos) const;
+    void clampAdjustment(ImageAdjust &adj, int index) const;
+    void applyPreviewZoom(int index, qreal newZoom, const QPointF &canvasPos);
+
+    Gallery *gallery_;
+    QListWidget *list_ = nullptr;
+    QPushButton *layoutBtn_ = nullptr;
+    int layoutValue_ = 0;            // 当前拼图方式（0 = 竖拼）
+    int gapPercent_ = 8;
+    QLineEdit *gapValue_ = nullptr;
+    QLabel *preview_ = nullptr;
+    QLabel *status_ = nullptr;
+    QPushButton *reorderBtn_ = nullptr;
+    QPushButton *importBtn_ = nullptr;
+    QPushButton *removeBtn_ = nullptr;
+    QPushButton *copyBtn_ = nullptr;
+    QPushButton *saveBtn_ = nullptr;
+    QTimer *previewTimer_ = nullptr;
+    QHash<QString, QImage> fullCache_;
+    QHash<QString, QImage> previewCache_;
+    QImage finalCache_;
+    bool finalDirty_ = true;
+    QButtonGroup *scaleGroup_ = nullptr;
+    int scalePercent_ = 100;
+    bool rebuilding_ = false;
+
+    QHash<QString, ImageAdjust> adjustCache_;
+    QVector<QRectF> previewRects_;       // 当前预览各图片框（画布坐标）
+    QVector<qreal> previewRotations_;    // 各图片框旋转角度（度）
+    QVector<qreal> previewAspects_;      // 各图片宽高比
+    QVector<QString> previewPaths_;      // 与 previewRects_ 对应的图片路径
+    qreal previewOutScale_ = 1.0;        // 画布坐标 → 预览图像像素比例
+    QSize previewImageSize_;             // 预览图像像素尺寸
+    int draggingPreviewIndex_ = -1;
+    QPointF dragLastWidgetPos_;
 };

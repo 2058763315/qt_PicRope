@@ -23,6 +23,8 @@
 #include "capture.h"
 #include "recorder.h"
 #include "shelf.h"
+#include "sidedock.h"
+#include "launchdock.h"
 #include "panels.h"
 #include "record.h"
 #include "settings.h"
@@ -42,6 +44,8 @@ AppController::AppController(StateStore *store, QObject *parent)
     texts_ = new TextCollection(store_, this);
     capture_ = new CapturePipeline(gallery_, Win32::screenshotsFolder(), this);
     shelf_ = new ShelfWindow(gallery_, store_);
+    sideDock_ = new SideDock(store_);
+    launchDock_ = new LaunchDock(store_);
     tray_ = new TrayController(store_, this);
     events_ = new SystemEvents(this);
 
@@ -164,6 +168,8 @@ void AppController::stop()
     if (!running_) return;
     running_ = false;
     if (shelf_) shelf_->forceHidden();
+    if (sideDock_) { sideDock_->forceHidden(); sideDock_->deleteLater(); sideDock_ = nullptr; }
+    if (launchDock_) { launchDock_->forceHidden(); launchDock_->deleteLater(); launchDock_ = nullptr; }
     events_->unregisterToggleHotkey();
     events_->unregisterCaptureHotkey();
     events_->unregisterRecordHotkey();
@@ -180,6 +186,7 @@ void AppController::stop()
     if (basket_) { basket_->hide(); basket_->deleteLater(); basket_ = nullptr; }
     if (textsWin_) { textsWin_->hide(); textsWin_->deleteLater(); textsWin_ = nullptr; }
     if (recordingsWin_) { recordingsWin_->hide(); recordingsWin_->deleteLater(); recordingsWin_ = nullptr; }
+    if (collageWin_) { collageWin_->hide(); collageWin_->deleteLater(); collageWin_ = nullptr; }
     if (settings_) { settings_->hide(); settings_->deleteLater(); settings_ = nullptr; }
     if (viewer_) { viewer_->hide(); viewer_->deleteLater(); viewer_ = nullptr; }
 }
@@ -204,6 +211,19 @@ void AppController::connectAll()
         if (shelf_ && store_->state.shelfEnabled) shelf_->slideIn(2200);
     });
 
+    // 侧边快捷菜单：所有快捷入口集中在这里
+    if (sideDock_) {
+        connect(sideDock_, &SideDock::basketRequested, this, &AppController::onBasket);
+        connect(sideDock_, &SideDock::textsRequested, this, &AppController::onTexts);
+        connect(sideDock_, &SideDock::recordingsRequested, this, &AppController::onRecordings);
+        connect(sideDock_, &SideDock::colorHistoryRequested, this, &AppController::onColorHistory);
+        connect(sideDock_, &SideDock::collageRequested, this, &AppController::onCollage);
+        connect(sideDock_, &SideDock::settingsRequested, this, &AppController::onSettings);
+        connect(sideDock_, &SideDock::captureRequested, this, &AppController::onCaptureShortcut);
+        connect(sideDock_, &SideDock::recordRequested, this, &AppController::onRecordShortcut);
+        connect(sideDock_, &SideDock::colorPickerRequested, this, &AppController::onColorPicker);
+    }
+
     // 卡片动作
     connect(shelf_, &ShelfWindow::copyRequested, this, &AppController::onCopy);
     connect(shelf_, &ShelfWindow::openRequested, this, &AppController::onOpen);
@@ -219,13 +239,6 @@ void AppController::connectAll()
     connect(shelf_, &ShelfWindow::recordRequested, this, &AppController::onRecordShortcut);
     connect(shelf_, &ShelfWindow::colorPickerRequested, this, &AppController::onColorPicker);
     connect(shelf_, &ShelfWindow::settingsRequested, this, &AppController::onSettings);
-    // 绳子收起时面板随之隐藏，避免面板悬空
-    connect(shelf_, &ShelfWindow::retracted, this, [this]{
-        if (basket_) basket_->hide();
-        if (textsWin_) textsWin_->hide();
-        if (recordingsWin_) recordingsWin_->hide();
-    });
-
     // 快捷键
     connect(events_, &SystemEvents::toggleRequested, this, [this]{
         if (shelf_) shelf_->toggleShelf();
@@ -268,6 +281,7 @@ void AppController::connectAll()
     connect(tray_, &TrayController::captureRequested, this, &AppController::onCaptureShortcut);
     connect(tray_, &TrayController::recordRequested, this, &AppController::onRecordShortcut);
     connect(tray_, &TrayController::colorPickerRequested, this, &AppController::onColorPicker);
+    connect(tray_, &TrayController::collageRequested, this, &AppController::onCollage);
     connect(tray_, &TrayController::openFolderRequested, this, [this]{
         QDir().mkpath(store_->inbox);
         QDesktopServices::openUrl(QUrl::fromLocalFile(store_->inbox));
@@ -302,8 +316,21 @@ void AppController::onCopy(CaptureItem *item)
 void AppController::onOpen(CaptureItem *item)
 {
     // 内置查看器：同目录图片可左右切换；首次使用时创建，之后复用
-    if (!viewer_) viewer_ = new ImageViewer(nullptr);
-    viewer_->openFile(item->path);
+    ensureViewer()->openFile(item->path);
+}
+
+ImageViewer *AppController::ensureViewer()
+{
+    if (!viewer_) {
+        viewer_ = new ImageViewer(store_);
+        connect(viewer_, &ImageViewer::imageModified, this, [this](const QString &path){
+            Gallery::ItemPtr ptr = gallery_->byPath(path);
+            if (!ptr) return;
+            gallery_->refresh(ptr.data());
+            gallery_->notifyChanged();
+        });
+    }
+    return viewer_;
 }
 
 void AppController::onEdit(CaptureItem *item)
@@ -473,6 +500,13 @@ void AppController::onColorHistory()
     showPanelBesideDock(colorHistoryWin_);
 }
 
+void AppController::onCollage()
+{
+    ensurePanels();
+    collageWin_->refresh();
+    showPanelBesideDock(collageWin_);
+}
+
 void AppController::onColorPicker()
 {
     if (colorPicker_ && colorPicker_->isVisible()) return;
@@ -521,9 +555,13 @@ void AppController::onSettings()
         // 主题色：设置窗口自行局部刷新，这里只刷新其它窗口，避免拖动滑块时重建面板
         connect(settings_, &SettingsDialog::accentChanged, this, [this]{
             if (shelf_) shelf_->refreshUiMode();
+            if (sideDock_) sideDock_->refreshUiMode();
+            if (launchDock_) launchDock_->refreshUiMode();
             if (basket_) basket_->refreshUiMode();
             if (textsWin_) textsWin_->refreshUiMode();
             if (recordingsWin_) recordingsWin_->refreshUiMode();
+            if (colorHistoryWin_) colorHistoryWin_->refreshUiMode();
+            if (collageWin_) collageWin_->refreshUiMode();
             if (tray_) tray_->refreshUiMode();
         });
         connect(settings_, &SettingsDialog::themeSelected,
@@ -561,8 +599,12 @@ void AppController::onSettings()
         connect(settings_, &SettingsDialog::shelfEnabledChanged, this, [this](bool on){
             store_->state.shelfEnabled = on;
             if (!on) {
-                // 关闭挂绳：仅取下挂绳上的全部图片（图片篮子记录保留），
-                // 自动上绳与悬停预览只禁用，不修改用户原先的选择。
+                // 关闭挂绳时：自动上绳与悬停预览一并关闭，并取下挂绳上的全部图片
+                // （图片篮子记录保留）
+                store_->state.autoHang = false;
+                store_->state.hoverPreview = false;
+                if (capture_) capture_->setAutoHang(false);
+                if (shelf_) shelf_->setHoverPreviewEnabled(false);
                 if (gallery_) gallery_->clear();
             }
             store_->save();
@@ -593,9 +635,44 @@ void AppController::onSettings()
             capture_->setAutoHang(on);
             tray_->refresh();
         });
-        // 挂绳菜单显示项：立即同步到挂绳上的竖排按钮
+        // 快捷菜单显示项：立即同步到侧边快捷菜单
         connect(settings_, &SettingsDialog::ropeMenuChanged, this, [this]{
             if (shelf_) shelf_->refreshMenuButtons();
+            if (sideDock_) sideDock_->refreshMenuButtons();
+        });
+        connect(settings_, &SettingsDialog::sideDockShowDelayChanged, this, [this](int ms){
+            store_->state.sideDockShowDelayMs = ms;
+            store_->save();
+        });
+        connect(settings_, &SettingsDialog::sideDockHideDelayChanged, this, [this](int ms){
+            store_->state.sideDockHideDelayMs = ms;
+            store_->save();
+        });
+        connect(settings_, &SettingsDialog::sideDockSideChanged, this, [this](int side){
+            store_->state.sideDockSide = side;
+            store_->save();
+        });
+        connect(settings_, &SettingsDialog::launchDockSideChanged, this, [this](int side){
+            store_->state.launchDockSide = side;
+            store_->save();
+        });
+        connect(settings_, &SettingsDialog::launchDockShowDelayChanged, this, [this](int ms){
+            store_->state.launchDockShowDelayMs = ms;
+            store_->save();
+        });
+        connect(settings_, &SettingsDialog::launchDockHideDelayChanged, this, [this](int ms){
+            store_->state.launchDockHideDelayMs = ms;
+            store_->save();
+        });
+        connect(settings_, &SettingsDialog::launchDockIconSizeChanged, this, [this](int level){
+            store_->state.launchDockIconSize = level;
+            store_->save();
+            if (launchDock_) launchDock_->refreshShortcuts();
+        });
+        connect(settings_, &SettingsDialog::launchShortcutsChanged, this, [this]{
+            store_->state.launchDockOrder.clear();
+            store_->save();
+            if (launchDock_) launchDock_->refreshShortcuts();
         });
         // 文字渲染：立即把 hinting / 抗锯齿策略应用到所有已建窗口
         connect(settings_, &SettingsDialog::textRenderingChanged,
@@ -722,10 +799,13 @@ void AppController::applyAppearanceMode(int mode)
     }
 
     if (shelf_) shelf_->refreshUiMode();
+    if (sideDock_) sideDock_->refreshUiMode();
+    if (launchDock_) launchDock_->refreshUiMode();
     if (basket_) basket_->refreshUiMode();
     if (textsWin_) textsWin_->refreshUiMode();
     if (recordingsWin_) recordingsWin_->refreshUiMode();
     if (colorHistoryWin_) colorHistoryWin_->refreshUiMode();
+    if (collageWin_) collageWin_->refreshUiMode();
     if (tray_) tray_->refreshUiMode();
 
     if (visible) {
@@ -784,8 +864,7 @@ void AppController::ensurePanels()
         basket_ = new BasketWindow(gallery_, store_);
         connect(basket_, &BasketWindow::openRequested, this, [this](const QStringList &paths){
             if (paths.isEmpty()) return;
-            if (!viewer_) viewer_ = new ImageViewer(nullptr);
-            viewer_->openFile(paths.first());
+            ensureViewer()->openFile(paths.first());
         });
         connect(basket_, &BasketWindow::copyRequested, this, &AppController::onCopyPaths);
         connect(basket_, &BasketWindow::editRequested, this, &AppController::onEditPaths);
@@ -861,6 +940,16 @@ void AppController::ensurePanels()
         connect(colorHistoryWin_, &PanelWindow::hidden, this, &AppController::syncShelfHold);
         colorHistoryWin_->winId();
     }
+    if (!collageWin_) {
+        collageWin_ = new CollageWindow(gallery_);
+        connect(collageWin_, &CollageWindow::collageCaptureReady, this,
+            [this](const QImage &image, const QByteArray &png, const QString &path,
+                   const ImageContent &content){
+                capture_->acceptPreparedCapture(image, png, path, content);   // 保存并自动挂上挂绳
+            });
+        connect(collageWin_, &PanelWindow::hidden, this, &AppController::syncShelfHold);
+        collageWin_->winId();
+    }
 }
 
 void AppController::showPanelBesideDock(PanelWindow *panel)
@@ -872,6 +961,7 @@ void AppController::showPanelBesideDock(PanelWindow *panel)
     if (textsWin_ && textsWin_ != panel) textsWin_->hide();
     if (recordingsWin_ && recordingsWin_ != panel) recordingsWin_->hide();
     if (colorHistoryWin_ && colorHistoryWin_ != panel) colorHistoryWin_->hide();
+    if (collageWin_ && collageWin_ != panel) collageWin_->hide();
 
     // 以鼠标所在屏幕为基准：绳子恰好在该屏展开时贴在工具托板旁，
     // 否则在该屏右上角兜底，保证多屏下呼出的面板落在鼠标当前所在的屏幕
@@ -880,7 +970,17 @@ void AppController::showPanelBesideDock(PanelWindow *panel)
     const QRect wa = target ? target->availableGeometry() : QRect(0, 0, 1280, 800);
 
     QRect anchor;
-    if (shelf_ && shelf_->isShownNow()) {
+    if (sideDock_ && sideDock_->isShownNow()) {
+        const QRect dock = sideDock_->dockRect();
+        if (!dock.isEmpty() && QGuiApplication::screenAt(dock.center()) == target)
+            anchor = dock;
+    }
+    if (anchor.isEmpty() && launchDock_ && launchDock_->isShownNow()) {
+        const QRect dock = launchDock_->dockRect();
+        if (!dock.isEmpty() && QGuiApplication::screenAt(dock.center()) == target)
+            anchor = dock;
+    }
+    if (anchor.isEmpty() && shelf_ && shelf_->isShownNow()) {
         const QRect dock = shelf_->toolDockRect();
         if (!dock.isEmpty() && QGuiApplication::screenAt(dock.center()) == target)
             anchor = dock;
@@ -894,12 +994,10 @@ void AppController::showPanelBesideDock(PanelWindow *panel)
 
 void AppController::syncShelfHold()
 {
-    if (!shelf_) return;
-    const bool open = (basket_ && basket_->isVisible())
-        || (textsWin_ && textsWin_->isVisible())
-        || (recordingsWin_ && recordingsWin_->isVisible())
-        || (colorHistoryWin_ && colorHistoryWin_->isVisible());
-    shelf_->setHoldOpen(open);
+    // 挂绳与快捷菜单不再因软件内面板打开而保持展开：
+    // 即使面板处于打开状态，也按各自的收起延时自动收回。
+    if (shelf_) shelf_->setHoldOpen(false);
+    if (sideDock_) sideDock_->setHoldOpen(false);
 }
 
 void AppController::onCaptureShortcut()
@@ -910,6 +1008,8 @@ void AppController::onCaptureShortcut()
         return;
     }
     if (shelf_) shelf_->slideOut();
+    if (sideDock_) sideDock_->forceHidden();
+    if (launchDock_) launchDock_->forceHidden();
     // 等托盘菜单和挂绳收起动画结束后再抓取屏幕，避免把自身界面截进去
     QTimer::singleShot(220, this, [this]{
         if (!running_ || screenshot_) return;
@@ -942,6 +1042,8 @@ void AppController::onRecordShortcut()
         return;
     }
     if (shelf_) shelf_->slideOut();
+    if (sideDock_) sideDock_->forceHidden();
+    if (launchDock_) launchDock_->forceHidden();
     // 等挂绳收起动画结束再抓桌面，避免把自身界面画进选区预览
     QTimer::singleShot(220, this, [this]{
         if (!running_ || recorder_ || recordOverlay_) return;

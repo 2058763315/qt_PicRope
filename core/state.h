@@ -49,8 +49,16 @@ struct SavedState {
     int    appearanceMode         = 0;        // 界面主题：0 跟随系统 / 1 浅色 / 2 深色（重启生效）
     int    cardSize               = 1;     // 卡片尺寸：0 小 / 1 中 / 2 大
     int    shelfOpacity           = 100;   // 挂绳不透明度（20~100%）
-    int    hideDelayMs            = 1200;  // 鼠标离开后自动收起延迟（毫秒，0 立即 / -1 从不）
+    int    hideDelayMs            = 800;   // 鼠标离开后自动收起延迟（毫秒，0 立即 / -1 从不）
     int    showDelayMs            = 300;   // 鼠标碰到顶边后多久展开挂绳（毫秒，0 立即）
+    int    sideDockShowDelayMs    = 300;   // 快捷菜单：鼠标碰边后多久滑出（毫秒，0 立即）
+    int    sideDockHideDelayMs    = 800;   // 快捷菜单：鼠标离开后多久收起（毫秒，0 立即 / -1 从不）
+    int    sideDockSide           = 1;     // 快捷菜单位置：0 屏幕左侧 / 1 屏幕右侧 / 2 左右两侧 / 3 关闭
+    int    launchDockSide         = 0;     // 启动菜单位置：0 屏幕左侧 / 1 屏幕右侧 / 2 左右两侧 / 3 关闭
+    int    launchDockShowDelayMs  = 300;   // 启动菜单：鼠标碰边后多久滑出（毫秒，0 立即）
+    int    launchDockHideDelayMs  = 800;   // 启动菜单：鼠标离开后多久收起（毫秒，0 立即 / -1 从不）
+    int    launchDockIconSize     = 1;     // 启动菜单图标大小：0 小 / 1 中（默认）/ 2 大 / 3 超大
+    QStringList launchDockOrder;           // 启动菜单快捷方式显示顺序（文件名）
     QString toggleHotkey          = QStringLiteral("Ctrl+Alt+T");  // 显示/收起挂绳的全局热键
     QString captureHotkey         = QStringLiteral("Ctrl+Alt+S");  // 区域截图的全局热键
     QString recordHotkey          = QStringLiteral("Ctrl+Alt+R");  // 录屏的全局热键
@@ -74,15 +82,16 @@ struct SavedState {
     QString accentColor           = QStringLiteral("#2F6BFF");  // 主题色（强调色）
     QString displayDevice;                 // 空 = 跟随鼠标
     QString lastUpdateNotification;
-    // 挂绳菜单（右侧竖排按钮）显示哪些项：用户可在「设置 → 功能」自定义
+    // 快捷菜单（屏幕左右侧边滑出）显示哪些项：默认全选，可在「设置 → 功能」自定义
     bool   ropeShowBasket          = true;
     bool   ropeShowTexts           = true;
     bool   ropeShowRecordings      = true;
-    bool   ropeShowColorHistory    = false;
+    bool   ropeShowColorHistory    = true;
+    bool   ropeShowCollage         = true;
+    bool   ropeShowCapture         = true;
+    bool   ropeShowRecord          = true;
+    bool   ropeShowColorPicker     = true;
     bool   ropeShowSettings        = true;
-    bool   ropeShowCapture         = false;
-    bool   ropeShowRecord          = false;
-    bool   ropeShowColorPicker     = false;
     QStringList images;                    // 挂绳的图片路径（最近 50）
     QStringList collection;                // 已收集的全部图片路径
     QStringList favoriteImages;            // 已收藏的图片路径
@@ -102,6 +111,7 @@ public:
 
     const QString root;      // data 目录
     const QString inbox;     // data/Captures
+    const QString shortcuts; // data/LaunchShortcuts（启动菜单快捷方式目录）
     SavedState state;
 
     bool load();             // 读取拆分文件；旧 state.json 会自动迁移

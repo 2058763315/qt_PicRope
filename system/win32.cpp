@@ -5,6 +5,7 @@
 #include <QKeySequence>
 #include <QScreen>
 #include <QVector>
+#include <QWidget>
 #include <QWindow>
 #include <QDir>
 
@@ -138,43 +139,74 @@ struct Win32WheelStep {
     POINT point{};
 };
 
-struct MonitorSearch {
-    QString name;
+struct MonitorEntry {
+    QString device;
     QRect rect;
 };
 
-BOOL CALLBACK findMonitorProc(HMONITOR monitor, HDC, LPRECT, LPARAM data)
+BOOL CALLBACK collectMonitorProc(HMONITOR monitor, HDC, LPRECT, LPARAM data)
 {
-    auto *search = reinterpret_cast<MonitorSearch *>(data);
+    auto *list = reinterpret_cast<QVector<MonitorEntry> *>(data);
     MONITORINFOEXW info{};
     info.cbSize = sizeof(info);
-    if (!GetMonitorInfoW(monitor, &info)) return TRUE;
-    const QString device = QString::fromWCharArray(info.szDevice);
-    if (device.compare(search->name, Qt::CaseInsensitive) == 0) {
-        search->rect = QRect(info.rcMonitor.left, info.rcMonitor.top,
-                             info.rcMonitor.right - info.rcMonitor.left,
-                             info.rcMonitor.bottom - info.rcMonitor.top);
-        return FALSE;
-    }
+    if (!GetMonitorInfoW(monitor, reinterpret_cast<MONITORINFO *>(&info))) return TRUE;
+    list->append({ QString::fromWCharArray(info.szDevice),
+                   QRect(info.rcMonitor.left, info.rcMonitor.top,
+                         info.rcMonitor.right - info.rcMonitor.left,
+                         info.rcMonitor.bottom - info.rcMonitor.top) });
     return TRUE;
 }
+
+QVector<MonitorEntry> enumerateMonitors()
+{
+    QVector<MonitorEntry> list;
+    EnumDisplayMonitors(nullptr, nullptr, collectMonitorProc,
+                        reinterpret_cast<LPARAM>(&list));
+    return list;
+}
+
+} // namespace
 
 QRect monitorPhysicalRect(QScreen *screen)
 {
     if (!screen) return QRect();
-    MonitorSearch search;
-    search.name = screen->name();
-    EnumDisplayMonitors(nullptr, nullptr, findMonitorProc,
-                        reinterpret_cast<LPARAM>(&search));
-    if (!search.rect.isEmpty()) return search.rect;
-
     const QRect geometry = screen->geometry();
     const qreal ratio = qMax<qreal>(1.0, screen->devicePixelRatio());
-    return QRect(qRound(geometry.left() * ratio),
-                 qRound(geometry.top() * ratio),
+    const QVector<MonitorEntry> monitors = enumerateMonitors();
+
+    // 1) 设备名精确匹配
+    for (const MonitorEntry &entry : monitors) {
+        if (entry.device.compare(screen->name(), Qt::CaseInsensitive) == 0)
+            return entry.rect;
+    }
+    // 2) 部分屏幕的 QScreen::name() 返回的是显示器友好名称（如 "RTK QHD HDR"），
+    //    此时用 Qt 逻辑几何的左上角与显示器物理原点匹配（Qt 6 Windows 下两者一致）。
+    for (const MonitorEntry &entry : monitors) {
+        if (entry.rect.left() == geometry.left() && entry.rect.top() == geometry.top())
+            return entry.rect;
+    }
+    // 3) 尺寸 + 原点最接近的显示器（兼容原点按缩放比换算的坐标约定）
+    const MonitorEntry *best = nullptr;
+    qreal bestScore = 1e30;
+    for (const MonitorEntry &entry : monitors) {
+        const qreal sizeDiff = qAbs(entry.rect.width() / ratio - geometry.width())
+            + qAbs(entry.rect.height() / ratio - geometry.height());
+        const qreal origin1 = qAbs(entry.rect.left() - geometry.left())
+            + qAbs(entry.rect.top() - geometry.top());
+        const qreal origin2 = qAbs(entry.rect.left() - qRound(geometry.left() * ratio))
+            + qAbs(entry.rect.top() - qRound(geometry.top() * ratio));
+        const qreal score = sizeDiff + qMin(origin1, origin2) * 0.01;
+        if (score < bestScore) { bestScore = score; best = &entry; }
+    }
+    if (best) return best->rect;
+
+    // 最终回退：Qt 逻辑原点即物理原点，尺寸按缩放比放大
+    return QRect(geometry.left(), geometry.top(),
                  qRound(geometry.width() * ratio),
                  qRound(geometry.height() * ratio));
 }
+
+namespace {
 
 QRect logicalRectToPhysical(QScreen *screen, const QRect &logical)
 {
@@ -932,6 +964,27 @@ bool overCaptionButtons(QWindow *overlay)
         && pt.y >= top && pt.y < top + bandH;
 }
 
+// ---- 原生窗口拖动（物理像素坐标，避免 Qt 逻辑坐标跨屏空隙） ----
+QPoint nativeWindowDragOffset(QWidget *window)
+{
+    if (!window) return QPoint();
+    POINT cursor{};
+    if (!GetCursorPos(&cursor)) return QPoint();
+    RECT r{};
+    if (!GetWindowRect(reinterpret_cast<HWND>(window->winId()), &r)) return QPoint();
+    return QPoint(cursor.x - r.left, cursor.y - r.top);
+}
+
+void moveWindowToCursor(QWidget *window, const QPoint &offset)
+{
+    if (!window) return;
+    POINT cursor{};
+    if (!GetCursorPos(&cursor)) return;
+    SetWindowPos(reinterpret_cast<HWND>(window->winId()), nullptr,
+                 cursor.x - offset.x(), cursor.y - offset.y(),
+                 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
 // ---- 光标所在顶层窗口的全局逻辑矩形（供截图自动识别窗口） ----
 QRect topLevelWindowAt(QWindow *overlay)
 {
@@ -1006,40 +1059,24 @@ QRect toPhysical(const QRect &globalLogical, const QString &screenName)
     if (!target) target = QGuiApplication::primaryScreen();
     if (!target) return globalLogical;
 
-    struct Ctx { QString name; RECT rect; bool found; } ctx{ target->name(), {}, false };
-    EnumDisplayMonitors(nullptr, nullptr, [](HMONITOR monitor, HDC, LPRECT, LPARAM lp) -> BOOL {
-        auto *ctx = reinterpret_cast<Ctx *>(lp);
-        MONITORINFOEXW info{};
-        info.cbSize = sizeof(info);
-        if (!GetMonitorInfoW(monitor, reinterpret_cast<MONITORINFO *>(&info))) return TRUE;
-        if (QString::fromWCharArray(info.szDevice).compare(ctx->name, Qt::CaseInsensitive) == 0) {
-            ctx->rect = info.rcMonitor;
-            ctx->found = true;
-            return FALSE;
-        }
-        return TRUE;
-    }, reinterpret_cast<LPARAM>(&ctx));
-
+    const QRect monitor = monitorPhysicalRect(target);
     const QRect logical = target->geometry();
-    if (!ctx.found) {
+    if (monitor.isEmpty() || logical.width() <= 0 || logical.height() <= 0) {
         const double scale = target->devicePixelRatio();
         return QRect(qRound(globalLogical.x() * scale), qRound(globalLogical.y() * scale),
                      qRound(globalLogical.width() * scale),
                      qRound(globalLogical.height() * scale));
     }
 
-    const int physicalWidth = int(ctx.rect.right - ctx.rect.left);
-    const int physicalHeight = int(ctx.rect.bottom - ctx.rect.top);
-    const double sx = logical.width() > 0
-        ? double(physicalWidth) / logical.width() : target->devicePixelRatio();
-    const double sy = logical.height() > 0
-        ? double(physicalHeight) / logical.height() : target->devicePixelRatio();
+    const int physicalWidth = monitor.width();
+    const int physicalHeight = monitor.height();
+    const double sx = double(physicalWidth) / logical.width();
+    const double sy = double(physicalHeight) / logical.height();
     const QRect physical(
-        QPoint(ctx.rect.left + qRound((globalLogical.left() - logical.left()) * sx),
-               ctx.rect.top + qRound((globalLogical.top() - logical.top()) * sy)),
+        QPoint(monitor.left() + qRound((globalLogical.left() - logical.left()) * sx),
+               monitor.top() + qRound((globalLogical.top() - logical.top()) * sy)),
         QSize(qRound(globalLogical.width() * sx), qRound(globalLogical.height() * sy)));
-    return physical.intersected(
-        QRect(ctx.rect.left, ctx.rect.top, physicalWidth, physicalHeight));
+    return physical.intersected(monitor);
 }
 
 } // namespace Win32

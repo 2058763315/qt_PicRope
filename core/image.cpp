@@ -74,3 +74,8 @@ ImageContent ImageContent::decode(const QByteArray &bytes, bool fingerprint)
     if (!full.loadFromData(bytes)) return ImageContent();
     return build(full, fingerprint);
 }
+
+ImageContent ImageContent::fromImage(const QImage &full, bool fingerprint)
+{
+    return build(full, fingerprint);
+}

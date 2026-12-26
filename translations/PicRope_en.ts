@@ -317,6 +317,14 @@
         <source>取消收藏</source>
         <translation>Remove from Favorites</translation>
     </message>
+    <message>
+        <source>图片编辑</source>
+        <translation>Image Editor</translation>
+    </message>
+    <message>
+        <source>无法保存修改，请检查文件是否可写。</source>
+        <translation>Unable to save changes. Check whether the file is writable.</translation>
+    </message>
 </context>
 <context>
     <name>ColorPickerOverlay</name>
@@ -362,6 +370,14 @@
         <location filename="../ui/viewer.cpp" line="250"/>
         <source>无法打开图片</source>
         <translation>Unable to open image</translation>
+    </message>
+    <message>
+        <source>图片编辑</source>
+        <translation>Image Editor</translation>
+    </message>
+    <message>
+        <source>无法保存修改，请检查文件是否可写。</source>
+        <translation>Unable to save changes. Check whether the file is writable.</translation>
     </message>
 </context>
 <context>
@@ -993,7 +1009,14 @@
         <translation>Arrow (A)</translation>
     </message>
     <message>
-        <location filename="../ui/screenshot.cpp" line="760"/>
+        <source>虚线箭头 (D)</source>
+        <translation>Dashed Arrow (D)</translation>
+    </message>
+    <message>
+        <source>直线 (L)</source>
+        <translation>Line (L)</translation>
+    </message>
+    <message>
         <source>自由画笔 (F)</source>
         <translation>Freehand Pen (F)</translation>
     </message>
@@ -1339,6 +1362,22 @@
         <translation>Long screenshot editor · Drag selection edges to crop, then double-click the selection or press Enter</translation>
     </message>
     <message>
+        <source>图片编辑</source>
+        <translation>Image Editor</translation>
+    </message>
+    <message>
+        <source>图片编辑 · 拖动选区边缘可裁剪，完成后双击选区或按 Enter</source>
+        <translation>Image editor · Drag selection edges to crop, then double-click the selection or press Enter</translation>
+    </message>
+    <message>
+        <source>取消编辑 (Esc)</source>
+        <translation>Cancel Editing (Esc)</translation>
+    </message>
+    <message>
+        <source>完成编辑 (Enter / 双击选区)</source>
+        <translation>Finish Editing (Enter / double-click selection)</translation>
+    </message>
+    <message>
         <source>矩形</source>
         <translation>Rectangle</translation>
     </message>
@@ -1544,6 +1583,46 @@
         <location filename="../ui/settings.cpp" line="1106"/>
         <source>挂绳菜单</source>
         <translation>Rope menu</translation>
+    </message>
+    <message>
+        <source>快捷菜单</source>
+        <translation>Quick Menu</translation>
+    </message>
+    <message>
+        <source>拼图</source>
+        <translation>Collage</translation>
+    </message>
+    <message>
+        <source>挂绳显示延迟</source>
+        <translation>Rope Show Delay</translation>
+    </message>
+    <message>
+        <source>挂绳收起延迟</source>
+        <translation>Rope Hide Delay</translation>
+    </message>
+    <message>
+        <source>快捷菜单位置</source>
+        <translation>Menu Position</translation>
+    </message>
+    <message>
+        <source>快捷菜单显示延迟</source>
+        <translation>Menu Show Delay</translation>
+    </message>
+    <message>
+        <source>快捷菜单收起延迟</source>
+        <translation>Menu Hide Delay</translation>
+    </message>
+    <message>
+        <source>屏幕左侧</source>
+        <translation>Left</translation>
+    </message>
+    <message>
+        <source>屏幕右侧</source>
+        <translation>Right</translation>
+    </message>
+    <message>
+        <source>屏幕左右</source>
+        <translation>Both</translation>
     </message>
     <message>
         <source>全部显示</source>
@@ -2043,8 +2122,8 @@
     </message>
     <message>
         <location filename="../ui/settings.cpp" line="2166"/>
-        <source>截图工具内置快捷键：选择 / 矩形 / 椭圆 / 箭头 / 画笔 / 马赛克 / 文字，无法在此修改。</source>
-        <translation>Built-in screenshot shortcuts: Select / Rectangle / Ellipse / Arrow / Pen / Mosaic / Text; cannot be changed here.</translation>
+        <source>截图工具内置快捷键：选择 / 矩形 / 椭圆 / 箭头 / 虚线箭头 / 直线 / 画笔 / 马赛克 / 文字，无法在此修改。</source>
+        <translation>Built-in screenshot shortcuts: Select / Rectangle / Ellipse / Arrow / Dashed Arrow / Line / Pen / Mosaic / Text; cannot be changed here.</translation>
     </message>
     <message>
         <source>截图 · 撤销 / 恢复</source>
@@ -2630,6 +2709,82 @@
         <source>将永久删除全部取色记录，此操作无法撤销。是否继续？</source>
         <translation>This will permanently delete all color history and cannot be undone. Continue?</translation>
     </message>
+    <message>
+        <source>通用</source>
+        <translation>General</translation>
+    </message>
+    <message>
+        <source>挂绳</source>
+        <translation>Rope</translation>
+    </message>
+    <message>
+        <source>启动菜单</source>
+        <translation>Launch Menu</translation>
+    </message>
+    <message>
+        <source>剪贴板</source>
+        <translation>Clipboard</translation>
+    </message>
+    <message>
+        <source>关闭</source>
+        <translation>Off</translation>
+    </message>
+    <message>
+        <source>启动菜单位置</source>
+        <translation>Launch Menu Position</translation>
+    </message>
+    <message>
+        <source>位置冲突</source>
+        <translation>Position Conflict</translation>
+    </message>
+    <message>
+        <source>所选位置与启动菜单冲突，继续设置将关闭启动菜单。是否继续？</source>
+        <translation>The selected position conflicts with the Launch Menu. Continuing will turn off the Launch Menu. Continue?</translation>
+    </message>
+    <message>
+        <source>所选位置与快捷菜单冲突，继续设置将关闭快捷菜单。是否继续？</source>
+        <translation>The selected position conflicts with the Quick Menu. Continuing will turn off the Quick Menu. Continue?</translation>
+    </message>
+    <message>
+        <source>启动菜单快捷方式文件夹</source>
+        <translation>Launch Menu Shortcuts Folder</translation>
+    </message>
+    <message>
+        <source>图标大小</source>
+        <translation>Icon Size</translation>
+    </message>
+    <message>
+        <source>超大</source>
+        <translation>Extra Large</translation>
+    </message>
+    <message>
+        <source>启动菜单显示延迟</source>
+        <translation>Launch Menu Show Delay</translation>
+    </message>
+    <message>
+        <source>启动菜单收起延迟</source>
+        <translation>Launch Menu Hide Delay</translation>
+    </message>
+    <message>
+        <source>移除全部快捷方式</source>
+        <translation>Remove All Shortcuts</translation>
+    </message>
+    <message>
+        <source>一键移除</source>
+        <translation>Remove All</translation>
+    </message>
+    <message>
+        <source>启动菜单中还没有快捷方式。</source>
+        <translation>There are no shortcuts in the launch menu yet.</translation>
+    </message>
+    <message>
+        <source>将移除启动菜单中的全部快捷方式，是否继续？</source>
+        <translation>This will remove all shortcuts from the launch menu. Continue?</translation>
+    </message>
+    <message>
+        <source>有 %1 个快捷方式无法移除。</source>
+        <translation>%1 shortcut(s) could not be removed.</translation>
+    </message>
 </context>
 <context>
     <name>ShelfWindow</name>
@@ -3175,7 +3330,12 @@
         <translation>Tools</translation>
     </message>
     <message>
-        <location filename="../ui/tray.cpp" line="102"/>
+        <location filename="../ui/tray.cpp" line="103"/>
+        <source>拼图</source>
+        <translation>Collage</translation>
+    </message>
+    <message>
+        <location filename="../ui/tray.cpp" line="104"/>
         <source>取色器</source>
         <translation>Color picker</translation>
     </message>
@@ -3341,6 +3501,239 @@ Last %4</translation>
     <message>
         <source>清空全部…</source>
         <translation>Clear all…</translation>
+    </message>
+</context>
+<context>
+    <name>SideDock</name>
+    <message>
+        <source>图片篮子</source>
+        <translation>Image Basket</translation>
+    </message>
+    <message>
+        <source>文字笔记</source>
+        <translation>Text Notes</translation>
+    </message>
+    <message>
+        <source>录屏胶卷</source>
+        <translation>Recording Reel</translation>
+    </message>
+    <message>
+        <source>取色记录</source>
+        <translation>Color History</translation>
+    </message>
+    <message>
+        <source>拼图</source>
+        <translation>Collage</translation>
+    </message>
+    <message>
+        <source>区域截图</source>
+        <translation>Region Capture</translation>
+    </message>
+    <message>
+        <source>录屏</source>
+        <translation>Screen Recording</translation>
+    </message>
+    <message>
+        <source>取色器</source>
+        <translation>Color Picker</translation>
+    </message>
+    <message>
+        <source>设置</source>
+        <translation>Settings</translation>
+    </message>
+</context>
+<context>
+    <name>LaunchDock</name>
+    <message>
+        <source>添加程序或快捷方式</source>
+        <translation>Add program or shortcut</translation>
+    </message>
+    <message>
+        <source>快捷方式与程序 (*.lnk *.url *.exe *.bat *.cmd *.msc *.appref-ms);;所有文件 (*.*)</source>
+        <translation>Shortcuts and programs (*.lnk *.url *.exe *.bat *.cmd *.msc *.appref-ms);;All files (*.*)</translation>
+    </message>
+    <message>
+        <source>添加快捷方式</source>
+        <translation>Add Shortcuts</translation>
+    </message>
+    <message>
+        <source>无法添加</source>
+        <translation>Cannot Add</translation>
+    </message>
+    <message>
+        <source>无法创建启动菜单文件夹：%1</source>
+        <translation>Could not create the launch menu folder: %1</translation>
+    </message>
+    <message>
+        <source>以下文件无法添加到启动菜单：%1</source>
+        <translation>The following files could not be added to the launch menu: %1</translation>
+    </message>
+    <message>
+        <source>移除</source>
+        <translation>Remove</translation>
+    </message>
+    <message>
+        <source>无法移除</source>
+        <translation>Cannot Remove</translation>
+    </message>
+    <message>
+        <source>无法移除快捷方式：%1</source>
+        <translation>Could not remove shortcut: %1</translation>
+    </message>
+</context>
+<context>
+    <name>CollageWindow</name>
+    <message>
+        <source>拼图</source>
+        <translation>Collage</translation>
+    </message>
+    <message>
+        <source>选择图片（九宫格最多 9 张）</source>
+        <translation>Select images (up to 9 for 3×3 grid)</translation>
+    </message>
+    <message>
+        <source>导入的图片（可拖入文件）</source>
+        <translation>Imported images (or drop files here)</translation>
+    </message>
+    <message>
+        <source>导入图片</source>
+        <translation>Import</translation>
+    </message>
+    <message>
+        <source>移除所选</source>
+        <translation>Remove</translation>
+    </message>
+    <message>
+        <source>调整顺序</source>
+        <translation>Reorder</translation>
+    </message>
+    <message>
+        <source>完成</source>
+        <translation>Done</translation>
+    </message>
+    <message>
+        <source>拼图方式</source>
+        <translation>Layout</translation>
+    </message>
+    <message>
+        <source>常规拼图</source>
+        <translation>Regular</translation>
+    </message>
+    <message>
+        <source>艺术拼图</source>
+        <translation>Artistic</translation>
+    </message>
+    <message>
+        <source>压缩比率</source>
+        <translation>Scale</translation>
+    </message>
+    <message>
+        <source>竖拼</source>
+        <translation>Vertical</translation>
+    </message>
+    <message>
+        <source>横拼</source>
+        <translation>Horizontal</translation>
+    </message>
+    <message>
+        <source>九宫格拼</source>
+        <translation>3×3 Grid</translation>
+    </message>
+    <message>
+        <source>四宫格拼</source>
+        <translation>2×2 Grid</translation>
+    </message>
+    <message>
+        <source>左大右小</source>
+        <translation>Hero Left</translation>
+    </message>
+    <message>
+        <source>上大下小</source>
+        <translation>Hero Top</translation>
+    </message>
+    <message>
+        <source>双列瀑布</source>
+        <translation>Masonry</translation>
+    </message>
+    <message>
+        <source>圆形拼图</source>
+        <translation>Circle</translation>
+    </message>
+    <message>
+        <source>相框拼图</source>
+        <translation>Frame</translation>
+    </message>
+    <message>
+        <source>斜切拼</source>
+        <translation>Diagonal</translation>
+    </message>
+    <message>
+        <source>蒙太奇拼图</source>
+        <translation>Montage</translation>
+    </message>
+    <message>
+        <source>环形拼图</source>
+        <translation>Ring</translation>
+    </message>
+    <message>
+        <source>图片缝隙</source>
+        <translation>Gap</translation>
+    </message>
+    <message>
+        <source>请选择至少一张图片</source>
+        <translation>Select at least one image</translation>
+    </message>
+    <message>
+        <source>共 0 张</source>
+        <translation>0 images</translation>
+    </message>
+    <message>
+        <source>共 %1 张 · %2 × %3</source>
+        <translation>%1 images · %2 × %3</translation>
+    </message>
+    <message>
+        <source>已复制到剪贴板</source>
+        <translation>Copied to clipboard</translation>
+    </message>
+    <message>
+        <source>复制到剪贴板</source>
+        <translation>Copy to Clipboard</translation>
+    </message>
+    <message>
+        <source>复制中…</source>
+        <translation>Copying…</translation>
+    </message>
+    <message>
+        <source>正在复制…</source>
+        <translation>Copying…</translation>
+    </message>
+    <message>
+        <source>复制失败</source>
+        <translation>Copy failed</translation>
+    </message>
+    <message>
+        <source>保存为 PNG</source>
+        <translation>Save as PNG</translation>
+    </message>
+    <message>
+        <source>保存拼图</source>
+        <translation>Save Collage</translation>
+    </message>
+    <message>
+        <source>拼图_%1.png</source>
+        <translation>collage_%1.png</translation>
+    </message>
+    <message>
+        <source>保存失败</source>
+        <translation>Save Failed</translation>
+    </message>
+    <message>
+        <source>无法写入所选文件。</source>
+        <translation>Unable to write the selected file.</translation>
+    </message>
+    <message>
+        <source>已保存：%1</source>
+        <translation>Saved: %1</translation>
     </message>
 </context>
 </TS>

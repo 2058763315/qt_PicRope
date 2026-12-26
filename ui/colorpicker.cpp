@@ -2,6 +2,7 @@
 
 #include "clipboard.h"
 #include "themes.h"
+#include "win32.h"
 
 #include <QCloseEvent>
 #include <QCursor>
@@ -42,38 +43,115 @@ ColorPickerOverlay::ColorPickerOverlay(QWidget *parent)
 
 void ColorPickerOverlay::captureScreens()
 {
+    struct ScreenSource {
+        QScreen *screen = nullptr;
+        QRect qtLogical;
+        QRect physical;
+        QImage image;
+        qreal ratioX = 1.0;
+        qreal ratioY = 1.0;
+    };
+
     const QList<QScreen *> screens = QGuiApplication::screens();
-    QRect united;
+    QVector<ScreenSource> sources;
+    QRect physUnion;
     bool first = true;
-    pixelScale_ = 1.0;
     for (QScreen *screen : screens) {
         if (!screen) continue;
-        united = first ? screen->geometry() : united.united(screen->geometry());
-        first = false;
-        pixelScale_ = qMax(pixelScale_, screen->devicePixelRatio());
-    }
-    if (first) united = QRect(0, 0, 1280, 800);
-    virtualGeometry_ = united;
+        const QRect qtLogical = screen->geometry();
+        const QPixmap pixmap = screen->grabWindow(0);
+        const QImage image = pixmap.isNull() ? QImage() : pixmap.toImage();
 
-    desktop_ = QImage(QSize(qMax(1, qRound(virtualGeometry_.width() * pixelScale_)),
-                            qMax(1, qRound(virtualGeometry_.height() * pixelScale_))),
-                      QImage::Format_ARGB32_Premultiplied);
+        QRect physical = Win32::monitorPhysicalRect(screen);
+        if (physical.isEmpty() || physical.width() <= 0 || physical.height() <= 0) {
+            const qreal fallback = qMax<qreal>(1.0, screen->devicePixelRatio());
+            physical = QRect(qtLogical.left(), qtLogical.top(),
+                             qRound(qtLogical.width() * fallback),
+                             qRound(qtLogical.height() * fallback));
+        }
+        if (physical.isEmpty()) continue;
+
+        qreal ratioX = qtLogical.width() > 0
+            ? qreal(physical.width()) / qtLogical.width()
+            : qMax<qreal>(1.0, screen->devicePixelRatio());
+        qreal ratioY = qtLogical.height() > 0
+            ? qreal(physical.height()) / qtLogical.height()
+            : qMax<qreal>(1.0, screen->devicePixelRatio());
+        if (ratioX <= 0) ratioX = 1.0;
+        if (ratioY <= 0) ratioY = 1.0;
+
+        physUnion = first ? physical : physUnion.united(physical);
+        first = false;
+        sources.append({ screen, qtLogical, physical, image, ratioX, ratioY });
+    }
+    if (first) {
+        physUnion = QRect(0, 0, 1280, 800);
+        sources.append({ QGuiApplication::primaryScreen(), QRect(0, 0, 1280, 800),
+                         physUnion, QImage(), 1.0, 1.0 });
+    }
+
+    // 按物理像素拼桌面，窗口逻辑坐标按主屏 DPR 归一化，消除不同 DPI 屏幕
+    // 在 Qt 逻辑坐标中的空隙 / 重叠。
+    qreal anchorScale = 1.0;
+    if (QScreen *primary = QGuiApplication::primaryScreen())
+        anchorScale = qMax<qreal>(1.0, primary->devicePixelRatio());
+    if (anchorScale <= 0.0) anchorScale = 1.0;
+
+    const int normW = qMax(1, qRound(physUnion.width() / anchorScale));
+    const int normH = qMax(1, qRound(physUnion.height() / anchorScale));
+    virtualGeometry_ = QRect(qRound(physUnion.left() / anchorScale),
+                             qRound(physUnion.top() / anchorScale),
+                             normW, normH);
+    physicalDesktop_ = physUnion;
+    screenLayouts_.clear();
+    for (const ScreenSource &source : sources) {
+        ScreenLayout layout;
+        layout.screen = source.screen;
+        layout.qtLogical = source.qtLogical;
+        layout.physical = source.physical;
+        layout.ratioX = source.ratioX;
+        layout.ratioY = source.ratioY;
+        screenLayouts_.append(layout);
+    }
+
+    desktop_ = QImage(physUnion.size(), QImage::Format_ARGB32_Premultiplied);
     desktop_.setDevicePixelRatio(1.0);
     desktop_.fill(Qt::black);
     QPainter painter(&desktop_);
     painter.setRenderHint(QPainter::SmoothPixmapTransform);
-    for (QScreen *screen : screens) {
-        if (!screen) continue;
-        const QPixmap pixmap = screen->grabWindow(0);
-        if (pixmap.isNull()) continue;
-        const QImage image = pixmap.toImage();
-        const QRect geometry = screen->geometry();
-        const QRectF target((geometry.left() - virtualGeometry_.left()) * pixelScale_,
-                            (geometry.top() - virtualGeometry_.top()) * pixelScale_,
-                            geometry.width() * pixelScale_,
-                            geometry.height() * pixelScale_);
-        painter.drawImage(target, image, QRectF(image.rect()));
+    for (const ScreenSource &source : sources) {
+        if (source.image.isNull()) continue;
+        const QRect target = source.physical.translated(-physUnion.topLeft());
+        painter.drawImage(target, source.image, QRectF(source.image.rect()));
     }
+
+    pixelScaleX_ = qreal(desktop_.width()) / qMax(1, normW);
+    pixelScaleY_ = qreal(desktop_.height()) / qMax(1, normH);
+}
+
+QPointF ColorPickerOverlay::qtLogicalPointToLocal(const QPointF &qt) const
+{
+    if (screenLayouts_.isEmpty())
+        return qt - QPointF(virtualGeometry_.topLeft());
+    const ScreenLayout *hit = nullptr;
+    for (const ScreenLayout &layout : screenLayouts_) {
+        if (QRectF(layout.qtLogical).contains(qt)) { hit = &layout; break; }
+    }
+    if (!hit) {
+        qreal best = 1e30;
+        for (const ScreenLayout &layout : screenLayouts_) {
+            const QRectF r(layout.qtLogical);
+            const QPointF clamped(qBound(r.left(), qt.x(), r.right()),
+                                  qBound(r.top(), qt.y(), r.bottom()));
+            const qreal d = qAbs(clamped.x() - qt.x()) + qAbs(clamped.y() - qt.y());
+            if (d < best) { best = d; hit = &layout; }
+        }
+    }
+    if (!hit) return qt - QPointF(virtualGeometry_.topLeft());
+    const qreal px = hit->physical.left() + (qt.x() - hit->qtLogical.left()) * hit->ratioX;
+    const qreal py = hit->physical.top() + (qt.y() - hit->qtLogical.top()) * hit->ratioY;
+    return QPointF((px - physicalDesktop_.left()) / pixelScaleX_,
+                   (py - physicalDesktop_.top()) / pixelScaleY_);
 }
 
 void ColorPickerOverlay::start()
@@ -81,8 +159,7 @@ void ColorPickerOverlay::start()
     finished_ = false;
     captureScreens();
     setGeometry(virtualGeometry_);
-    const QPoint cursor = QCursor::pos();
-    cursorLocal_ = QPointF(cursor - virtualGeometry_.topLeft());
+    cursorLocal_ = qtLogicalPointToLocal(QCursor::pos());
     hasCursor_ = true;
     show();
     raise();
@@ -96,7 +173,7 @@ void ColorPickerOverlay::start()
 void ColorPickerOverlay::refreshCursor()
 {
     if (!isVisible() || finished_) return;
-    const QPoint local = mapFromGlobal(QCursor::pos());
+    const QPoint local = qtLogicalPointToLocal(QCursor::pos()).toPoint();
     if (!rect().contains(local)) return;
     if (qRound(cursorLocal_.x()) == local.x()
         && qRound(cursorLocal_.y()) == local.y()) return;
@@ -108,8 +185,8 @@ void ColorPickerOverlay::refreshCursor()
 QPoint ColorPickerOverlay::pixelAt(const QPointF &localPos) const
 {
     if (desktop_.isNull()) return QPoint();
-    const int px = qBound(0, qRound(localPos.x() * pixelScale_), desktop_.width() - 1);
-    const int py = qBound(0, qRound(localPos.y() * pixelScale_), desktop_.height() - 1);
+    const int px = qBound(0, qRound(localPos.x() * pixelScaleX_), desktop_.width() - 1);
+    const int py = qBound(0, qRound(localPos.y() * pixelScaleY_), desktop_.height() - 1);
     return QPoint(px, py);
 }
 
@@ -248,7 +325,7 @@ void ColorPickerOverlay::mousePressEvent(QMouseEvent *event)
         return;
     }
     if (event->button() == Qt::LeftButton) {
-        cursorLocal_ = QPointF(mapFromGlobal(event->globalPosition().toPoint()));
+        cursorLocal_ = event->position();
         hasCursor_ = true;
         update();
         const QColor picked = colorAt(cursorLocal_);
@@ -512,12 +589,11 @@ bool ColorPickerResult::eventFilter(QObject *watched, QEvent *event)
         auto *mouse = static_cast<QMouseEvent *>(event);
         if (mouse->button() == Qt::LeftButton) {
             dragging_ = true;
-            dragOffset_ = mouse->globalPosition().toPoint() - frameGeometry().topLeft();
+            dragOffset_ = Win32::nativeWindowDragOffset(this);
             return true;
         }
     } else if (dragSurface && event->type() == QEvent::MouseMove && dragging_) {
-        auto *mouse = static_cast<QMouseEvent *>(event);
-        move(mouse->globalPosition().toPoint() - dragOffset_);
+        Win32::moveWindowToCursor(this, dragOffset_);
         return true;
     } else if (dragSurface && event->type() == QEvent::MouseButtonRelease) {
         dragging_ = false;

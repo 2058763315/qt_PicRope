@@ -209,39 +209,172 @@ RecordOverlay::RecordOverlay(StateStore *store, QWidget *parent)
 
 void RecordOverlay::captureScreens()
 {
+    struct ScreenSource {
+        QScreen *screen = nullptr;
+        QRect qtLogical;
+        QRect physical;
+        QImage image;
+        qreal ratioX = 1.0;
+        qreal ratioY = 1.0;
+    };
+
     const QList<QScreen *> screens = QGuiApplication::screens();
-    QRect united;
+    QVector<ScreenSource> sources;
+    QRect physUnion;
     bool first = true;
-    pixelScale_ = 1.0;
     for (QScreen *screen : screens) {
         if (!screen) continue;
-        united = first ? screen->geometry() : united.united(screen->geometry());
-        first = false;
-        pixelScale_ = qMax(pixelScale_, screen->devicePixelRatio());
-    }
-    if (first) united = QRect(0, 0, 1280, 800);
-    virtualGeometry_ = united;
+        const QRect qtLogical = screen->geometry();
+        const QPixmap pixmap = screen->grabWindow(0);
+        const QImage image = pixmap.isNull() ? QImage() : pixmap.toImage();
 
-    desktop_ = QImage(QSize(qMax(1, qRound(virtualGeometry_.width() * pixelScale_)),
-                            qMax(1, qRound(virtualGeometry_.height() * pixelScale_))),
-                      QImage::Format_ARGB32_Premultiplied);
+        QRect physical = Win32::monitorPhysicalRect(screen);
+        if (physical.isEmpty() || physical.width() <= 0 || physical.height() <= 0) {
+            const qreal fallback = qMax<qreal>(1.0, screen->devicePixelRatio());
+            physical = QRect(qtLogical.left(), qtLogical.top(),
+                             qRound(qtLogical.width() * fallback),
+                             qRound(qtLogical.height() * fallback));
+        }
+        if (physical.isEmpty()) continue;
+
+        qreal ratioX = qtLogical.width() > 0
+            ? qreal(physical.width()) / qtLogical.width()
+            : qMax<qreal>(1.0, screen->devicePixelRatio());
+        qreal ratioY = qtLogical.height() > 0
+            ? qreal(physical.height()) / qtLogical.height()
+            : qMax<qreal>(1.0, screen->devicePixelRatio());
+        if (ratioX <= 0) ratioX = 1.0;
+        if (ratioY <= 0) ratioY = 1.0;
+
+        physUnion = first ? physical : physUnion.united(physical);
+        first = false;
+        sources.append({ screen, qtLogical, physical, image, ratioX, ratioY });
+    }
+    if (first) {
+        physUnion = QRect(0, 0, 1280, 800);
+        sources.append({ QGuiApplication::primaryScreen(), QRect(0, 0, 1280, 800),
+                         physUnion, QImage(), 1.0, 1.0 });
+    }
+
+    // 按物理像素拼桌面，窗口逻辑坐标按主屏 DPR 归一化，消除不同 DPI 屏幕
+    // 在 Qt 逻辑坐标中的空隙 / 重叠。
+    qreal anchorScale = 1.0;
+    if (QScreen *primary = QGuiApplication::primaryScreen())
+        anchorScale = qMax<qreal>(1.0, primary->devicePixelRatio());
+    if (anchorScale <= 0.0) anchorScale = 1.0;
+
+    const int normW = qMax(1, qRound(physUnion.width() / anchorScale));
+    const int normH = qMax(1, qRound(physUnion.height() / anchorScale));
+    virtualGeometry_ = QRect(qRound(physUnion.left() / anchorScale),
+                             qRound(physUnion.top() / anchorScale),
+                             normW, normH);
+    physicalDesktop_ = physUnion;
+    screenLayouts_.clear();
+    for (const ScreenSource &source : sources) {
+        ScreenLayout layout;
+        layout.screen = source.screen;
+        layout.qtLogical = source.qtLogical;
+        layout.physical = source.physical;
+        layout.ratioX = source.ratioX;
+        layout.ratioY = source.ratioY;
+        screenLayouts_.append(layout);
+    }
+
+    desktop_ = QImage(physUnion.size(), QImage::Format_ARGB32_Premultiplied);
     desktop_.setDevicePixelRatio(1.0);
     desktop_.fill(Qt::black);
 
     QPainter painter(&desktop_);
     painter.setRenderHint(QPainter::SmoothPixmapTransform);
-    for (QScreen *screen : screens) {
-        if (!screen) continue;
-        const QPixmap pixmap = screen->grabWindow(0);
-        if (pixmap.isNull()) continue;
-        const QImage image = pixmap.toImage();
-        const QRect geometry = screen->geometry();
-        const QRectF target((geometry.left() - virtualGeometry_.left()) * pixelScale_,
-                            (geometry.top() - virtualGeometry_.top()) * pixelScale_,
-                            geometry.width() * pixelScale_,
-                            geometry.height() * pixelScale_);
-        painter.drawImage(target, image, QRectF(image.rect()));
+    for (const ScreenSource &source : sources) {
+        if (source.image.isNull()) continue;
+        const QRect target = source.physical.translated(-physUnion.topLeft());
+        painter.drawImage(target, source.image, QRectF(source.image.rect()));
     }
+
+    pixelScaleX_ = qreal(desktop_.width()) / qMax(1, normW);
+    pixelScaleY_ = qreal(desktop_.height()) / qMax(1, normH);
+    pixelScale_ = qMax(pixelScaleX_, pixelScaleY_);
+}
+
+QPointF RecordOverlay::localPointToQtLogical(const QPointF &local) const
+{
+    if (screenLayouts_.isEmpty())
+        return local + QPointF(virtualGeometry_.topLeft());
+    const QPointF phys(physicalDesktop_.left() + local.x() * pixelScaleX_,
+                       physicalDesktop_.top() + local.y() * pixelScaleY_);
+    const QPoint ip = phys.toPoint();
+    const ScreenLayout *hit = nullptr;
+    for (const ScreenLayout &layout : screenLayouts_) {
+        if (layout.physical.contains(ip)) { hit = &layout; break; }
+    }
+    if (!hit) {
+        qreal best = 1e30;
+        for (const ScreenLayout &layout : screenLayouts_) {
+            const QRect r = layout.physical;
+            const QPoint clamped(qBound(r.left(), ip.x(), r.right()),
+                                 qBound(r.top(), ip.y(), r.bottom()));
+            const qreal d = qAbs(clamped.x() - ip.x()) + qAbs(clamped.y() - ip.y());
+            if (d < best) { best = d; hit = &layout; }
+        }
+    }
+    if (!hit) return local + QPointF(virtualGeometry_.topLeft());
+    return QPointF(hit->qtLogical.left() + (phys.x() - hit->physical.left()) / hit->ratioX,
+                   hit->qtLogical.top() + (phys.y() - hit->physical.top()) / hit->ratioY);
+}
+
+QRect RecordOverlay::localRectToQtLogical(const QRect &local) const
+{
+    if (screenLayouts_.isEmpty())
+        return local.translated(virtualGeometry_.topLeft());
+    const qreal px0 = physicalDesktop_.left() + local.left() * pixelScaleX_;
+    const qreal py0 = physicalDesktop_.top() + local.top() * pixelScaleY_;
+    const qreal px1 = physicalDesktop_.left() + (local.left() + local.width()) * pixelScaleX_;
+    const qreal py1 = physicalDesktop_.top() + (local.top() + local.height()) * pixelScaleY_;
+    const QRectF physRect(px0, py0, px1 - px0, py1 - py0);
+    const ScreenLayout *best = nullptr;
+    qreal bestArea = -1.0;
+    for (const ScreenLayout &layout : screenLayouts_) {
+        const QRectF inter = QRectF(layout.physical).intersected(physRect);
+        const qreal area = inter.isEmpty() ? -1.0 : inter.width() * inter.height();
+        if (area > bestArea) { bestArea = area; best = &layout; }
+    }
+    if (!best) return local.translated(virtualGeometry_.topLeft());
+    const qreal x0 = best->qtLogical.left() + (px0 - best->physical.left()) / best->ratioX;
+    const qreal y0 = best->qtLogical.top() + (py0 - best->physical.top()) / best->ratioY;
+    const qreal x1 = best->qtLogical.left() + (px1 - best->physical.left()) / best->ratioX;
+    const qreal y1 = best->qtLogical.top() + (py1 - best->physical.top()) / best->ratioY;
+    return QRect(QPoint(qRound(x0), qRound(y0)),
+                 QSize(qMax(1, qRound(x1 - x0)), qMax(1, qRound(y1 - y0))));
+}
+
+QRect RecordOverlay::qtLogicalRectToLocal(const QRect &qt) const
+{
+    if (screenLayouts_.isEmpty())
+        return qt.translated(-virtualGeometry_.topLeft());
+    const ScreenLayout *best = nullptr;
+    qreal bestArea = -1.0;
+    for (const ScreenLayout &layout : screenLayouts_) {
+        const QRect inter = layout.qtLogical.intersected(qt);
+        const qreal area = inter.isEmpty() ? -1.0
+                                           : qreal(inter.width()) * inter.height();
+        if (area > bestArea) { bestArea = area; best = &layout; }
+    }
+    if (!best) return qt.translated(-virtualGeometry_.topLeft());
+    const qreal px0 = best->physical.left()
+        + (qt.left() - best->qtLogical.left()) * best->ratioX;
+    const qreal py0 = best->physical.top()
+        + (qt.top() - best->qtLogical.top()) * best->ratioY;
+    const qreal px1 = best->physical.left()
+        + (qt.left() + qt.width() - best->qtLogical.left()) * best->ratioX;
+    const qreal py1 = best->physical.top()
+        + (qt.top() + qt.height() - best->qtLogical.top()) * best->ratioY;
+    const qreal x0 = (px0 - physicalDesktop_.left()) / pixelScaleX_;
+    const qreal y0 = (py0 - physicalDesktop_.top()) / pixelScaleY_;
+    const qreal x1 = (px1 - physicalDesktop_.left()) / pixelScaleX_;
+    const qreal y1 = (py1 - physicalDesktop_.top()) / pixelScaleY_;
+    return QRect(QPoint(qRound(x0), qRound(y0)),
+                 QSize(qMax(1, qRound(x1 - x0)), qMax(1, qRound(y1 - y0))));
 }
 
 void RecordOverlay::buildBar()
@@ -309,8 +442,7 @@ void RecordOverlay::buildBar()
         QScreen *screen = QGuiApplication::screenAt(QCursor::pos());
         if (!screen) screen = QGuiApplication::primaryScreen();
         if (!screen) return;
-        selection_ = QRect(screen->geometry().topLeft() - virtualGeometry_.topLeft(),
-                           screen->geometry().size());
+        selection_ = qtLogicalRectToLocal(screen->geometry());
         autoWindow_ = false;
         startRecording();
     });
@@ -331,10 +463,11 @@ void RecordOverlay::updateBarGeometry()
 
     QScreen *screen = QGuiApplication::screenAt(QCursor::pos());
     if (!screen) screen = QGuiApplication::primaryScreen();
-    const QRect work = screen ? screen->availableGeometry() : virtualGeometry_;
+    const QRect work = screen ? qtLogicalRectToLocal(screen->availableGeometry())
+                              : QRect(QPoint(0, 0), virtualGeometry_.size());
 
-    const int x = work.center().x() - hint.width() / 2 - virtualGeometry_.left();
-    const int y = work.bottom() - hint.height() - 30 - virtualGeometry_.top();
+    const int x = work.center().x() - hint.width() / 2;
+    const int y = work.bottom() - hint.height() - 30;
     bar_->move(x, y);
     bar_->raise();
 }
@@ -345,8 +478,8 @@ void RecordOverlay::updateBarState()
     if (!sizeLabel_) return;
     if (hasSelection()) {
         sizeLabel_->setText(tr("%1 × %2")
-            .arg(qRound(selection_.width() * pixelScale_))
-            .arg(qRound(selection_.height() * pixelScale_)));
+            .arg(qRound(selection_.width() * pixelScaleX_))
+            .arg(qRound(selection_.height() * pixelScaleY_)));
     } else {
         sizeLabel_->setText(tr("拖拽选择区域，或直接选择窗口"));
     }
@@ -367,7 +500,7 @@ void RecordOverlay::updateAutoWindow()
             autoWindow_ = false;
         }
     } else {
-        selection_ = window.translated(-virtualGeometry_.topLeft());
+        selection_ = qtLogicalRectToLocal(window);
         autoWindow_ = true;
     }
     updateBarState();
@@ -413,8 +546,8 @@ QPointF RecordOverlay::clampToWindow(const QPointF &pos) const
 void RecordOverlay::startRecording()
 {
     if (!hasSelection()) return;
-    QRect global(selection_.topLeft() + virtualGeometry_.topLeft(), selection_.size());
-    global = global.intersected(virtualGeometry_);
+    const QRect global = localRectToQtLogical(selection_);
+    if (global.isEmpty()) return;
     QScreen *screen = QGuiApplication::screenAt(global.center());
     if (!screen) screen = QGuiApplication::primaryScreen();
     emit confirmed(global, screen ? screen->name() : QString());
@@ -430,8 +563,8 @@ void RecordOverlay::paintEvent(QPaintEvent *)
 
     p.fillRect(rect(), QColor(7, 12, 22, 128));
     if (hasSelection()) {
-        const QRectF source(selection_.left() * pixelScale_, selection_.top() * pixelScale_,
-                            selection_.width() * pixelScale_, selection_.height() * pixelScale_);
+        const QRectF source(selection_.left() * pixelScaleX_, selection_.top() * pixelScaleY_,
+                            selection_.width() * pixelScaleX_, selection_.height() * pixelScaleY_);
         p.drawImage(QRectF(selection_), desktop_, source);
 
         p.setBrush(Qt::NoBrush);
@@ -606,8 +739,7 @@ void RecordOverlay::mouseMoveEvent(QMouseEvent *event)
     }
 
     const QRect window = Win32::topLevelWindowAt(windowHandle());
-    const QRect local = window.isEmpty() ? QRect()
-        : window.translated(-virtualGeometry_.topLeft());
+    const QRect local = window.isEmpty() ? QRect() : qtLogicalRectToLocal(window);
     if (local != selection_) {
         selection_ = local;
         autoWindow_ = !local.isEmpty();
@@ -811,7 +943,7 @@ void RecordBar::mousePressEvent(QMouseEvent *event)
 {
     if (event->button() == Qt::LeftButton) {
         dragging_ = true;
-        dragOffset_ = event->globalPosition().toPoint() - frameGeometry().topLeft();
+        dragOffset_ = Win32::nativeWindowDragOffset(this);
         event->accept();
         return;
     }
@@ -821,7 +953,7 @@ void RecordBar::mousePressEvent(QMouseEvent *event)
 void RecordBar::mouseMoveEvent(QMouseEvent *event)
 {
     if (dragging_) {
-        move(event->globalPosition().toPoint() - dragOffset_);
+        Win32::moveWindowToCursor(this, dragOffset_);
         event->accept();
         return;
     }

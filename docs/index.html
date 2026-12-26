@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>图绳 PicRope · 截图、录屏、识字，一个工具收好</title>
-<meta name="description" content="图绳 PicRope 是一款 Windows 截图暂存与屏幕录制工具：内置区域截图与标注、长截图、文字识别与翻译，以及带系统声音和麦克风的屏幕录制。截图自动收集到屏幕顶部的一条绳子上，随时取用。">
+<meta name="description" content="图绳 PicRope 是一款 Windows 截图暂存与屏幕录制工具：内置区域截图与标注、长截图、文字识别与翻译、带系统声音和麦克风的屏幕录制、拼图、桌面取色器，以及快捷菜单与启动菜单。截图自动收集到屏幕顶部的一条绳子上，随时取用。">
 <meta name="theme-color" content="#f3f6fa">
 <link rel="icon" href="./app.ico" type="image/x-icon">
 <link rel="apple-touch-icon" href="./app.ico">
@@ -24,6 +24,7 @@
       <a href="#basket">篮子</a>
       <a href="#notes">文字</a>
       <a href="#record">录屏</a>
+      <a href="#collage">拼图</a>
       <a href="#download">下载</a>
       <a href="#faq">常见问题</a>
       <a href="guide.html">文档</a>
@@ -50,11 +51,11 @@
   <div class="hero-watermark" aria-hidden="true">截图 · 录屏 · 识字</div>
   <div class="container hero-inner">
     <div class="hero-copy">
-      <span class="hero-eyebrow"><i></i>v1.2.1 · 文字笔记收集优化</span>
+      <span class="hero-eyebrow"><i></i>v1.2.1 · 拼图 · 启动菜单 · 多屏优化</span>
       <h1>图绳<span class="latin">PICROPE</span></h1>
       <p class="tagline">截图、录屏、识字，一个工具收好。</p>
       <p class="lede">
-        内置区域截图与标注、长截图、文字识别与翻译，再加上软件内录屏与系统声音录制：Ctrl + Alt + S 截图、Ctrl + Alt + R 录屏，截完自动挂到屏幕顶部的一条绳子上，鼠标移到顶部即展开，离开自行收起，单击复制、双击用内置查看器打开。
+        内置区域截图与标注、长截图、文字识别与翻译、软件内录屏与系统声音录制，还有拼图、桌面取色器以及快捷菜单与启动菜单：Ctrl + Alt + S 截图、Ctrl + Alt + R 录屏，截完自动挂到屏幕顶部的一条绳子上，鼠标移到顶部即展开，离开自行收起，单击复制、双击用内置查看器打开。
       </p>
       <div class="hero-actions">
         <a class="btn btn-lg" href="https://github.com/2058763315/qt_PicRope/releases" target="_blank" rel="noreferrer">GitHub 下载</a>
@@ -228,6 +229,40 @@
         <div class="card-visual hotspot-visual"><span class="hotspot-rope"></span><span class="hotspot-card"><i></i><i></i></span><span class="hotspot-cursor"></span></div>
       </article>
 
+      <article class="card span-4 tone-orchid reveal">
+        <div class="feature-head"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 4v16"/><path d="M11.5 9h6M11.5 12h6M11.5 15h3.5"/></svg></div></div>
+        <h3>快捷菜单</h3>
+        <p>从屏幕左 / 右边缘滑出，集中图片篮子、文字笔记、录屏胶卷、取色记录、拼图、区域截图、录屏、取色器与设置等入口，可逐项开关；显示与收起延迟可调，与启动菜单占用同一侧时会弹窗确认并自动关闭另一个。</p>
+        <div class="card-visual quickmenu-visual">
+          <span class="qm-dock left"><i></i><i></i><i></i></span>
+          <span class="qm-cursor"></span>
+          <span class="qm-dock right"><i></i><i></i><i></i></span>
+        </div>
+      </article>
+
+      <article class="card span-4 tone-lime reveal">
+        <div class="feature-head"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6" height="6" rx="1.6"/><rect x="14" y="4" width="6" height="6" rx="1.6"/><rect x="4" y="14" width="6" height="6" rx="1.6"/><path d="M17 14v6M14 17h6"/></svg></div></div>
+        <h3>启动菜单</h3>
+        <p>贴在屏幕边缘的常用软件快捷方式栏：底部 + 点击选择或拖入添加，右键移除，长按拖动调整顺序，图标支持小 / 中 / 大 / 超大四档；默认在屏幕左侧，显示与收起延迟可调，与快捷菜单占用同一侧时会弹窗确认并自动关闭另一个。</p>
+        <div class="card-visual launch-visual">
+          <span class="lm-panel">
+            <i class="lm-app a1"></i><i class="lm-app a2"></i><i class="lm-app a3"></i>
+            <i class="lm-app a4"></i><i class="lm-app a5"></i><i class="lm-app a6"></i>
+            <span class="lm-add">+</span>
+          </span>
+        </div>
+      </article>
+
+      <article class="card span-4 tone-coral reveal">
+        <div class="feature-head"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="8" height="16" rx="2"/><rect x="13" y="4" width="8" height="7" rx="2"/><rect x="13" y="13" width="8" height="7" rx="2"/></svg></div></div>
+        <h3>拼图</h3>
+        <p>把多张图片拖进窗口或点击导入，在「拼图方式」里选择竖拼、横拼、宫格，或左大右小、圆形、相框、蒙太奇等艺术拼图；预览区可拖动调整位置、滚轮缩放，图片缝隙精确可调，完成后一键复制或保存 PNG。</p>
+        <div class="card-visual collage-visual">
+          <span class="collage-mini"><i></i><i></i><i></i><i></i></span>
+          <span class="collage-meta"><b>拼图方式</b><span class="collage-select">四宫格拼<i></i></span></span>
+        </div>
+      </article>
+
       <article class="card span-3 tone-green reveal">
         <div class="feature-head"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-5 4 4 3-3 4 4"/></svg></div></div>
         <h3>图片篮子</h3>
@@ -245,7 +280,7 @@
       <article class="card span-3 tone-mint reveal">
         <div class="feature-head"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.5l4 4M13 7l4 4-7.4 7.4-4.8.8.8-4.8z"/><path d="M15.5 4.5a2.8 2.8 0 014 4"/></svg></div></div>
         <h3>取色器</h3>
-        <p>可从挂绳菜单或托盘「更多 → 工具栏 → 取色器」打开全屏取色，屏幕保持原亮度，像素放大镜实时显示光标颜色；左键选中后在右下角弹出固定尺寸结果卡片。每次取色自动进入「取色记录」：相同颜色合并置顶，一行三列色卡显示 HEX、RGB、最近时间与收藏星标，可按需滚动、搜索、复制和删除；清空操作位于设置的数据页。</p>
+        <p>可从挂绳菜单或托盘「工具栏 → 取色器」打开全屏取色，屏幕保持原亮度，像素放大镜实时显示光标颜色；左键选中后在右下角弹出固定尺寸结果卡片。每次取色自动进入「取色记录」：相同颜色合并置顶，一行三列色卡显示 HEX、RGB、最近时间与收藏星标，可按需滚动、搜索、复制和删除；清空操作位于设置的数据页。托盘「工具栏」同时提供「拼图」入口。</p>
         <div class="card-visual picker-visual">
           <span class="picker-mag"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
           <span class="picker-read"><b>#42B5EF</b><i></i></span>
@@ -373,6 +408,67 @@
   </div>
 </section>
 
+<!-- ================= 拼图展示 ================= -->
+<section id="collage" style="padding-top:0">
+  <div class="container">
+    <div class="showcase rev reveal">
+      <div class="copy">
+        <span class="eyebrow">Collage</span>
+        <h3>多张图片，一键拼成一张</h3>
+        <p>把图片拖进窗口或点击导入，左侧调整顺序，右侧点选拼图方式；预览区可拖动单张图片调整位置、滚轮缩放，完成后直接复制或保存 PNG。</p>
+        <ul class="tick">
+          <li>拼图方式分为常规拼图与艺术拼图，点击弹出选择栏，默认竖拼</li>
+          <li>常规拼图：竖拼、横拼、九宫格拼、四宫格拼</li>
+          <li>艺术拼图：左大右小、上大下小、双列瀑布、圆形、相框、斜切、蒙太奇、环形</li>
+          <li>预览区拖动图片调整位置、滚轮缩放，调整同步应用到复制与保存</li>
+          <li>左侧列表支持调整顺序拖动排序；图片缝隙使用带加减号的步进器精确输入</li>
+          <li>复制到剪贴板在后台完成，不阻塞界面；托盘「工具栏 → 拼图」也能直接打开</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <div class="panel-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span style="margin-left:8px">拼图</span></div>
+        <div class="panel-body">
+          <div class="collage-app">
+            <div class="collage-side">
+              <span class="collage-hint">导入的图片</span>
+              <div class="collage-list">
+                <span class="collage-item active"><i class="c1"></i><b></b></span>
+                <span class="collage-item"><i class="c2"></i><b></b></span>
+                <span class="collage-item"><i class="c3"></i><b></b></span>
+                <span class="collage-item"><i class="c4"></i><b></b></span>
+              </div>
+              <div class="collage-sidebtns">
+                <span>导入图片</span><span>移除所选</span><span>调整顺序</span>
+              </div>
+            </div>
+            <div class="collage-main">
+              <div class="collage-row">
+                <span class="collage-label">拼图方式</span>
+                <span class="collage-pick">竖拼<i></i></span>
+              </div>
+              <div class="collage-row">
+                <span class="collage-label">图片缝隙</span>
+                <span class="collage-step"><i>−</i><b>8%</b><i>+</i></span>
+              </div>
+              <div class="collage-preview">
+                <div class="collage-canvas">
+                  <span class="collage-tile t1"></span>
+                  <span class="collage-tile t2"></span>
+                  <span class="collage-tile t3"></span>
+                </div>
+              </div>
+              <div class="collage-actions">
+                <span class="primary">复制到剪贴板</span>
+                <span>保存为 PNG</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
 
 <!-- ================= 快捷键 ================= -->
 <div class="strip">
@@ -434,18 +530,6 @@
         <a class="btn btn-light dl-btn" href="https://github.com/2058763315/qt_PicRope/releases/download/v1.2.1/PicRope-1.2.1-win64.zip" data-asset="zip">下载压缩包</a>
       </article>
     </div>
-
-    <div class="dl-log reveal">
-      <div class="dl-log-head">
-        <span class="ver">1.2.1</span>
-        <h4>本次更新</h4>
-        <a class="link-btn log-more" href="https://github.com/2058763315/qt_PicRope/releases" target="_blank" rel="noreferrer">全部更新记录 →</a>
-      </div>
-      <ul>
-        <li>文字笔记再次收集到相同文字时，删除旧记录并在顶部新建一条，刷新时间并置顶</li>
-        <li>修复挂绳右侧菜单「取色记录」图标无法点击，以及切换明暗主题时图标颜色与悬停样式未同步刷新的问题</li>
-      </ul>
-    </div>
   </div>
 </section>
 
@@ -489,7 +573,7 @@
       </details>
       <details>
         <summary>录好的视频在哪里看？</summary>
-        <p>点挂绳右侧的「录屏胶卷」按钮，或从托盘菜单打开「录屏胶卷…」。面板会为每个视频自动截取首帧作为缩略图，一行 6 个；支持搜索、多选、双击播放、右键收藏或删除。文件默认保存在 data/Recordings，可在「设置 → 录屏」更改。</p>
+        <p>点快捷菜单里的「录屏胶卷」按钮，或从托盘菜单打开「录屏胶卷…」。面板会为每个视频自动截取首帧作为缩略图，一行 6 个；支持搜索、多选、双击播放、右键收藏或删除。文件默认保存在 data/Recordings，可在「设置 → 录屏」更改。</p>
       </details>
       <details>
         <summary>取色记录怎么保存和清空？</summary>

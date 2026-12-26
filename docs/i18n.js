@@ -932,8 +932,8 @@
       "Ctrl + Alt + S opens region capture with multi-monitor selection, resizing and a magnifier. Rectangles, ellipses, arrows, freehand strokes, text and stickers can move, rotate and use eight resize handles: corners change both width and height, edge midpoints change one axis, and text supports independent horizontal and vertical stretching. Mosaic modes and pinning remain available.",
     "点击长截图后以单行菜单选择纵向、横向或全向；横向自动滚动支持原生横向滚轮、Windows UI Automation、传统滚动条与 Shift+滚轮回退。全向模式以手动轨迹包围盒为固定目标补齐空缺，达到 100% 即停止并裁剪；鲁棒配准可容忍静止栏、悬停高亮和大位移，取景框不会截入主题色边框，编辑画布连续缩放无残影。":
       "After clicking Long screenshot, choose Vertical, Horizontal or Omnidirectional from a single-row menu. Horizontal auto-scroll tries the native horizontal wheel, Windows UI Automation, the legacy scrollbar and Shift + wheel. Omnidirectional mode completes the fixed bounding box of the manual path and stops at exact 100% target coverage; robust registration tolerates fixed bars, hover overlays and large shifts. The frame is excluded from capture and editor zooming leaves no ghosting.",
-    "可从挂绳菜单或托盘「更多 → 工具栏 → 取色器」打开全屏取色，屏幕保持原亮度，像素放大镜实时显示光标颜色；左键选中后在右下角弹出固定尺寸结果卡片。每次取色自动进入「取色记录」：相同颜色合并置顶，一行三列色卡显示 HEX、RGB、最近时间与收藏星标，可按需滚动、搜索、复制和删除；清空操作位于设置的数据页。":
-      "Open full-screen color picking from the rope menu or tray More → Tools → Color picker. The screen stays bright, the magnifier shows live cursor colors, and left-clicking opens a fixed-size result card at the bottom-right. Every pick enters Color history: identical colors merge at the top, three-column cards show HEX, RGB, last-used time and a favorite star, with on-demand scrolling, search, copying and deletion. Clear color history is under Settings → Data.",
+    "可从挂绳菜单或托盘「工具栏 → 取色器」打开全屏取色，屏幕保持原亮度，像素放大镜实时显示光标颜色；左键选中后在右下角弹出固定尺寸结果卡片。每次取色自动进入「取色记录」：相同颜色合并置顶，一行三列色卡显示 HEX、RGB、最近时间与收藏星标，可按需滚动、搜索、复制和删除；清空操作位于设置的数据页。托盘「工具栏」同时提供「拼图」入口。":
+      "Open full-screen color picking from the rope menu or tray Tools → Color picker. The screen stays bright, the magnifier shows live cursor colors, and left-clicking opens a fixed-size result card at the bottom-right. Every pick enters Color history: identical colors merge at the top, three-column cards show HEX, RGB, last-used time and a favorite star, with on-demand scrolling, search, copying and deletion. Clear color history is under Settings → Data. The tray Tools submenu also provides a Collage entry.",
     "图片、文字、录屏与取色记录都能收藏，支持多选批量与收藏模式；五套挂绳主题、明暗模式与自定义主题色，界面和卡片一起切换。设置状态按配置、文字笔记、图片路径、录屏路径和取色记录分别保存为 JSON。":
       "Images, text notes, recordings and color history all support favorites, batch selection and favorites-only modes. Five rope themes, light/dark mode and custom accent colors update the UI and cards together. Configuration, text notes, image paths, recording paths and color history are stored in separate JSON files.",
     "取色记录与存储升级：每次取色自动保存，相同 HEX 合并置顶，默认上限 500 色并遵循自动清理；新增三列色卡面板、挂绳 / 托盘入口、收藏与设置内清空。状态拆分为 config.json、texts.json、image_paths.json、recording_paths.json、color_history.json，旧 state.json 自动迁移；存储扫描单独显示文字笔记文件大小，并把配置、路径索引、取色记录和日志计入「配置与其它」":
@@ -1002,7 +1002,196 @@
     "新图片自动上绳": "Auto-hang new images",
     "文字渲染": "Text rendering",
     "主题": "Theme",
-    "挂绳外观": "Rope skin"
+    "挂绳外观": "Rope skin",
+
+    /* ---------- v1.2.1 启动菜单与设置更新 ---------- */
+    "v1.2.1 · 启动菜单 · 功能页分类": "v1.2.1 · Launch menu · Grouped settings",
+    "边缘热区与启动菜单": "Edge hotspots & Launch menu",
+    "绳子常驻在屏幕顶部边缘，鼠标移上去自动展开，离开后收起，不占桌面也不挡视线。屏幕左右边缘还可呼出启动菜单，按网格排列常用软件快捷方式：底部 + 点击选择或拖入添加，右键移除，长按拖动调整顺序，图标大小支持小 / 中 / 大 / 超大四档。":
+      "The rope sits at the top edge of the screen, expands on hover and retracts when you leave, taking no desktop space. The left and right screen edges can also reveal the Launch menu, a grid of app shortcuts: use the bottom + button to pick or drop shortcuts, right-click to remove, press and hold to drag-reorder, and choose from Small / Medium / Large / Extra Large icon sizes.",
+    "启动菜单": "Launch menu",
+    "从屏幕左 / 右边缘滑出，集中图片篮子、文字笔记、录屏胶卷、取色记录、拼图、区域截图、录屏、取色器与设置等入口，可逐项开关；显示与收起延迟可调，与启动菜单占用同一侧时会弹窗确认并自动关闭另一个。":
+      "Slides out from the left / right screen edge with entries for Image basket, Text notes, Recording roll, Color history, Collage, Region capture, Screen recording, Color picker and Settings, each toggleable; show and hide delays are adjustable, and sharing a side with the Launch menu asks for confirmation and turns the other one off.",
+    "贴在屏幕边缘的常用软件快捷方式栏：底部 + 点击选择或拖入添加，右键移除，长按拖动调整顺序，图标支持小 / 中 / 大 / 超大四档；默认在屏幕左侧，显示与收起延迟可调，与快捷菜单占用同一侧时会弹窗确认并自动关闭另一个。":
+      "A side bar of frequently used app shortcuts pinned to the screen edge: click + or drop files to add, right-click to remove, press and hold to drag-reorder, with Small / Medium / Large / Extra Large icon sizes; it sits on the left by default, has adjustable show and hide delays, and sharing a side with the Quick menu asks for confirmation and turns the other one off.",
+    "启动菜单贴在屏幕边缘，鼠标移到对应边缘时滑出，集中放置常用软件与快捷方式，点击图标即可启动。":
+      "The Launch menu stays at the screen edge and slides out when the pointer reaches that edge, gathering frequently used apps and shortcuts; click an icon to launch it.",
+    "快捷方式保存在数据目录下的 LaunchShortcuts 文件夹；图标按网格排列，不显示滚动条，一列放不下时自动向右扩充新列":
+      "Shortcuts are stored in the LaunchShortcuts folder under the data directory. Icons are arranged in a grid with no scrollbar; when one column is full, new columns are added to the right",
+    "点击底部「+」从文件管理器选择快捷方式，或直接把快捷方式文件拖到启动菜单上添加；新添加的图标排在原有图标下方":
+      "Click + at the bottom to pick shortcuts in File Explorer, or drag shortcut files onto the Launch menu; newly added icons are placed below the existing ones",
+    "右键图标可移除；长按图标约 0.4 秒后拖动可调整顺序，顺序自动保存":
+      "Right-click an icon to remove it; press and hold for about 0.4 seconds, then drag to reorder, and the order is saved automatically",
+    "图标大小提供小 / 中 / 大 / 超大四档，默认「中」，可在「设置 → 功能 → 启动菜单」调整":
+      "Icon size offers Small / Medium / Large / Extra Large, with Medium as the default, adjustable under Settings → Features → Launch menu",
+    "显示延迟与收起延迟可单独设置，默认 0.3 秒 / 0.8 秒，可在「设置 → 功能 → 启动菜单」调整":
+      "Show delay and hide delay can be set separately, defaulting to 0.3 s / 0.8 s, adjustable under Settings → Features → Launch menu",
+    "启动菜单显示延迟": "Launch menu show delay",
+    "立即 / 0.2s / 0.3s（默认）/ 0.5s / 0.8s；鼠标碰到屏幕边缘后停留多久才滑出启动菜单":
+      "Immediate / 0.2s / 0.3s (default) / 0.5s / 0.8s; how long the pointer must stay at the screen edge before the Launch menu slides out",
+    "启动菜单收起延迟": "Launch menu hide delay",
+    "立即 / 0.3s / 0.8s（默认）/ 1.2s / 1.5s / 从不；鼠标离开启动菜单后多久自动收起":
+      "Immediate / 0.3s / 0.8s (default) / 1.2s / 1.5s / Never; how long after the pointer leaves before the Launch menu hides",
+    "启动菜单与快捷菜单互斥：两者位置均支持屏幕左侧 / 屏幕右侧 / 屏幕左右 / 关闭，默认启动菜单在左、快捷菜单在右；位置冲突时会弹窗确认，确认后自动关闭另一个菜单":
+      "The Launch menu and Quick menu are mutually exclusive: both support Left / Right / Both / Off, with the Launch menu on the left and the Quick menu on the right by default; a position conflict opens a confirmation dialog and confirming turns the other menu off",
+    "托盘右键菜单「工具栏」提供「拼图」与「取色器」两个工具入口，点击「拼图」可直接打开拼图窗口。":
+      "The tray context menu's Tools submenu provides Collage and Color picker; clicking Collage opens the Collage window directly.",
+    "功能页按「通用 / 挂绳 / 快捷菜单 / 启动菜单 / 剪贴板 / 自动清理」分为六类，每类拥有独立标题与卡片框。":
+      "The Features page is grouped into six categories: General / Rope / Quick menu / Launch menu / Clipboard / Auto cleanup, each with its own title and card.",
+    "快捷菜单位置": "Quick menu position",
+    "屏幕左侧 / 屏幕右侧 / 屏幕左右 / 关闭，默认屏幕右侧；选择关闭后快捷菜单不再滑出，与启动菜单占用同一侧时会弹窗确认并关闭另一个菜单":
+      "Left / Right / Both / Off, Right by default. When set to Off the Quick menu no longer slides out; if it would share a side with the Launch menu, a dialog asks for confirmation and turns the other menu off",
+    "启动菜单位置": "Launch menu position",
+    "屏幕左侧 / 屏幕右侧 / 屏幕左右 / 关闭，默认屏幕左侧；与快捷菜单互斥，冲突时弹窗确认后自动关闭快捷菜单":
+      "Left / Right / Both / Off, Left by default. Mutually exclusive with the Quick menu; a position conflict asks for confirmation and turns the Quick menu off",
+    "启动菜单图标大小": "Launch menu icon size",
+    "小 / 中 / 大 / 超大，默认中；调整后启动菜单图标与底部添加按钮同步缩放":
+      "Small / Medium / Large / Extra Large, Medium by default; the Launch menu icons and bottom add button scale together",
+    "移除全部快捷方式": "Remove all shortcuts",
+    "点击「一键移除」清空启动菜单中的全部快捷方式，操作前会弹窗确认":
+      "Click Remove All to clear every shortcut in the Launch menu; a confirmation dialog appears first",
+    "新增启动菜单：鼠标移到屏幕边缘时滑出，按网格排列 LaunchShortcuts 文件夹中的程序与快捷方式，点击直接启动；不显示滚动条，一列放不下自动向右扩列":
+      "Adds the Launch menu: slides out when the pointer reaches a screen edge, showing programs and shortcuts from the LaunchShortcuts folder in a grid; click to launch. No scrollbar; when one column is full, new columns are added to the right",
+    "底部「+」可点击选择或拖入快捷方式添加，新项排在原有项下方；右键可移除，长按约 0.4 秒后拖动可调整顺序并自动保存":
+      "The bottom + button lets you pick or drop shortcuts, with new items placed below existing ones; right-click to remove, press and hold for about 0.4 seconds then drag to reorder with automatic saving",
+    "图标大小提供小 / 中 / 大 / 超大四档，默认「中」":
+      "Icon size offers Small / Medium / Large / Extra Large, with Medium as the default",
+    "启动菜单支持独立的显示延迟与收起延迟设置，默认 0.3 秒 / 0.8 秒":
+      "The Launch menu supports separate show and hide delay settings, defaulting to 0.3 s / 0.8 s",
+    "快捷菜单与设置": "Quick menu & settings",
+    "快捷菜单与启动菜单位置均提供屏幕左侧 / 屏幕右侧 / 屏幕左右 / 关闭四档，默认启动菜单在左、快捷菜单在右；位置冲突时弹窗确认并自动关闭另一个菜单":
+      "Quick menu and Launch menu positions both offer Left / Right / Both / Off, with the Launch menu on the left and the Quick menu on the right by default; a position conflict prompts for confirmation and turns the other menu off",
+    "设置 → 功能页按通用 / 挂绳 / 快捷菜单 / 启动菜单 / 剪贴板 / 自动清理分类，每类独立标题与卡片框":
+      "The Settings → Features page is grouped into General / Rope / Quick menu / Launch menu / Clipboard / Auto cleanup, each with its own title and card",
+    "启动菜单分类新增图标大小与「移除全部快捷方式」一键移除":
+      "The Launch menu group adds icon size and a one-click Remove all shortcuts action",
+    "托盘": "Tray",
+    "托盘右键菜单「工具栏」新增「拼图」入口，与「取色器」并列":
+      "The tray context menu's Tools submenu adds Collage alongside Color picker",
+
+    /* ---------- v1.2.1 全量更新补充 ---------- */
+    "v1.2.1 · 拼图 · 启动菜单 · 多屏优化": "v1.2.1 · Collage · Launch menu · Multi-monitor fixes",
+    "内置区域截图与标注、长截图、文字识别与翻译、软件内录屏与系统声音录制，还有拼图、桌面取色器以及快捷菜单与启动菜单：Ctrl + Alt + S 截图、Ctrl + Alt + R 录屏，截完自动挂到屏幕顶部的一条绳子上，鼠标移到顶部即展开，离开自行收起，单击复制、双击用内置查看器打开。":
+      "Built-in region capture and annotation, long screenshots, OCR and translation, in-app recording with system audio, plus Collage, desktop color picker, Quick menu and Launch menu: Ctrl + Alt + S to capture, Ctrl + Alt + R to record; captures hang on a rope at the top edge, expand on hover, hide on leave, click to copy and double-click to open in the built-in viewer.",
+    "拼图": "Collage",
+    "多张图片，一键拼成一张": "Turn multiple images into one collage",
+    "把多张图片拖进窗口或点击导入，在「拼图方式」里选择竖拼、横拼、宫格，或左大右小、圆形、相框、蒙太奇等艺术拼图；预览区可拖动调整位置、滚轮缩放，图片缝隙精确可调，完成后一键复制或保存 PNG。":
+      "Drop or import several images and pick a layout such as Vertical, Horizontal or Grid, or artistic options like Hero Left, Circle, Frame and Montage; drag and zoom images in the preview, tune the gap, then copy or save as PNG.",
+    "拼图方式": "Layout",
+    "四宫格拼": "2×2 Grid",
+    "导入的图片": "Imported images",
+    "导入图片": "Import",
+    "移除所选": "Remove",
+    "调整顺序": "Reorder",
+    "竖拼": "Vertical",
+    "图片缝隙": "Gap",
+    "复制到剪贴板": "Copy to Clipboard",
+    "保存为 PNG": "Save as PNG",
+    "把图片拖进窗口或点击导入，左侧调整顺序，右侧点选拼图方式；预览区可拖动单张图片调整位置、滚轮缩放，完成后直接复制或保存 PNG。":
+      "Drag images into the window or import them, reorder them on the left and pick a layout on the right; drag individual images in the preview and zoom with the wheel, then copy or save as PNG.",
+    "拼图方式分为常规拼图与艺术拼图，点击弹出选择栏，默认竖拼":
+      "Layouts are grouped into Regular and Artistic, opened from a click-to-open picker with vertical as the default",
+    "常规拼图：竖拼、横拼、九宫格拼、四宫格拼":
+      "Regular layouts: vertical, horizontal, 3×3, 2×2",
+    "艺术拼图：左大右小、上大下小、双列瀑布、圆形、相框、斜切、蒙太奇、环形":
+      "Artistic layouts: large-left, large-top, dual waterfall, circular, framed, diagonal, montage, ring",
+    "预览区拖动图片调整位置、滚轮缩放，调整同步应用到复制与保存":
+      "Drag images in the preview to adjust their position and zoom with the wheel; adjustments apply to both copy and save",
+    "左侧列表支持调整顺序拖动排序；图片缝隙使用带加减号的步进器精确输入":
+      "The left list supports drag reordering; the image gap uses a minus/plus stepper for precise input",
+    "复制到剪贴板在后台完成，不阻塞界面；托盘「工具栏 → 拼图」也能直接打开":
+      "Copying to the clipboard runs in the background without blocking the UI; tray Tools → Collage also opens it directly",
+    "从托盘右键菜单「工具栏 → 拼图」或快捷菜单打开拼图窗口：左侧管理导入的图片，右侧选择拼图方式并预览，完成后可复制到剪贴板或保存为 PNG。":
+      "Open the Collage window from tray Tools → Collage or the Quick menu: manage imported images on the left, choose a layout and preview on the right, then copy to the clipboard or save as PNG.",
+    "支持点击「导入图片」选择文件，或直接把图片拖进窗口；左侧列表可拖动调整顺序，调整顺序按钮位于列表底部，导入图片 / 移除所选 / 调整顺序三个按钮等宽":
+      "Click Import images to pick files or drag images straight into the window; drag the left list to reorder, with the Reorder button at the bottom and Import / Remove / Reorder sharing equal width",
+    "拼图方式分为「常规拼图」与「艺术拼图」两类，点击后弹出选择栏，默认竖拼；常规拼图包含竖拼、横拼、九宫格拼、四宫格拼":
+      "Layouts are grouped into Regular and Artistic, opened from a popup picker with vertical as the default; regular layouts include vertical, horizontal, 3×3 and 2×2",
+    "艺术拼图包含左大右小、上大下小、双列瀑布、圆形拼图、相框拼图、斜切拼、蒙太奇拼图、环形拼图":
+      "Artistic layouts include large-left, large-top, dual waterfall, circular, framed, diagonal, montage and ring",
+    "预览区支持鼠标拖动单张图片调整显示位置、滚轮缩放，调整结果同步应用到复制与保存":
+      "The preview supports dragging individual images to adjust their position and zooming with the wheel; adjustments apply to both copy and save",
+    "图片缝隙使用带左右加减号的步进器，可直接手动输入数值，回车或点击其它位置自动失焦并提交":
+      "The image gap uses a minus/plus stepper that accepts direct input; pressing Enter or clicking elsewhere commits the value and clears focus",
+    "复制到剪贴板在后台完成，复制期间按钮显示「复制中…」，不会阻塞界面":
+      "Copying to the clipboard runs in the background and the button shows Copying…, keeping the UI responsive",
+    "即使软件内的面板窗口打开，挂绳与快捷菜单也不会保持展开，仍按各自的收起延迟自动收回。":
+      "Even when in-app panels are open, the rope and Quick menu do not stay expanded and still auto-hide by their own hide delays.",
+    "手动切换。即使软件内的面板窗口打开，挂绳与快捷菜单也不会保持展开，仍按各自的收起延迟自动收回。":
+      "to toggle manually. Even when in-app panels are open, the rope and Quick menu do not stay expanded and still auto-hide by their own hide delays.",
+    "开启后展开图片、文字笔记、录屏胶卷与取色记录四个上限设置，关闭时隐藏；超出上限时先删除时间最早的未收藏内容，收藏内容作为最后删除项":
+      "When enabled, expands the four limit fields for images, text notes, recording roll and color history; when disabled they are hidden. Over-limit cleanup removes the oldest non-favorites first, with favorites deleted last",
+    "截图、标注与贴画": "Capture, annotation & stickers",
+    "挂绳菜单、取色器与取色记录": "Rope menu, color picker & color history",
+    "数据与存储": "Data & storage",
+    "在「设置 → 功能 → 快捷菜单」中打开「取色器」后，快捷菜单会出现吸管图标；也可以从托盘右键菜单「更多」下方的「工具栏 → 取色器」直接打开。进入全屏取色后屏幕不会变暗，像素放大镜实时显示光标位置、HEX 与完整 RGB 数值，左键单击会在当前屏幕右下角弹出固定尺寸、可拖动的取色结果卡片，可分别点击":
+      "Enable Color picker under Settings → Features → Quick menu and an eyedropper icon appears in the Quick menu; it can also be opened from tray More → Tools → Color picker. Fullscreen picking keeps the screen bright, the pixel magnifier shows the cursor position, HEX and full RGB values, and left-clicking opens a fixed-size draggable result card at the bottom-right of the current screen with separate",
+    "每次确认取色都会自动写入取色记录，相同 HEX 合并并移到顶部，保留首次 / 最近使用时间与收藏状态。面板按最近使用排序，一行固定三列色卡，底部星标可收藏；支持按 HEX / RGB 搜索、复制 HEX / RGB、多选删除。滚动条按需显示但始终预留宽度，清空入口位于「设置 → 数据 → 清空取色记录」。快捷菜单可显示取色记录入口，托盘「录屏胶卷…」下方也提供「取色记录…」。":
+      "Every confirmed pick is saved to Color history; identical HEX values merge and move to the top, keeping first / last used time and favorite state. The panel sorts by recent use with three color cards per row and bottom star favorites, and supports HEX / RGB search, copying HEX / RGB and multi-delete. The scrollbar appears on demand with reserved width; clearing lives under Settings → Data → Clear color history. The Quick menu can show a Color history entry, and the tray also offers Color history… below Recording roll….",
+    "录好的视频收在「录屏胶卷」里：快捷菜单中位于文字笔记和设置之间（带数量角标），托盘菜单也有":
+      "Recorded videos live in the Recording roll: in the Quick menu it sits between Text notes and Settings (with a count badge), and the tray menu also offers",
+    "快捷菜单": "Quick menu",
+    "快捷菜单从屏幕左 / 右边缘滑出，集中提供常用功能入口，可在「设置 → 功能 → 快捷菜单」中配置显示项与行为。":
+      "The Quick menu slides out from the left / right screen edge with frequently used entries; configure its visible items and behavior under Settings → Features → Quick menu.",
+    "入口包含图片篮子、文字笔记、录屏胶卷、取色记录、拼图、区域截图、录屏、取色器与设置，可逐项开关或一键切换默认显示 / 自定义 / 全部隐藏":
+      "Entries include Image basket, Text notes, Recording roll, Color history, Collage, Region capture, Screen recording, Color picker and Settings, each toggleable or switched between Default / Custom / Hide all",
+    "位置支持屏幕左侧 / 屏幕右侧 / 屏幕左右 / 关闭，默认屏幕右侧；与启动菜单占用同一侧时会弹窗确认并自动关闭另一个菜单":
+      "Position supports Left / Right / Both / Off, Right by default; sharing a side with the Launch menu opens a confirmation dialog and turns the other menu off",
+    "显示延迟与收起延迟可分别设置；即使软件内面板打开，也会按收起延时自动收回":
+      "Show delay and hide delay can be set separately; even when in-app panels are open it still auto-hides by the hide delay",
+    "一级为「默认显示 / 自定义 / 全部隐藏」；二级包含图片篮子 / 文字笔记 / 录屏胶卷 / 取色记录 / 拼图 / 区域截图 / 录屏 / 取色器 / 设置，可逐项开关":
+      "Top level offers Default / Custom / Hide all; sub-items include Image basket / Text notes / Recording roll / Color history / Collage / Region capture / Screen recording / Color picker / Settings, each toggleable",
+    "快捷菜单显示延迟": "Quick menu show delay",
+    "立即 / 0.2s / 0.3s（默认）/ 0.5s / 0.8s；鼠标碰到屏幕边缘后停留多久才滑出快捷菜单":
+      "Immediate / 0.2s / 0.3s (default) / 0.5s / 0.8s; how long the pointer must stay at the screen edge before the Quick menu slides out",
+    "快捷菜单收起延迟": "Quick menu hide delay",
+    "立即 / 0.3s / 0.8s（默认）/ 1.2s / 1.5s / 从不；鼠标离开快捷菜单后多久自动收起":
+      "Immediate / 0.3s / 0.8s (default) / 1.2s / 1.5s / Never; how long after the pointer leaves before the Quick menu hides",
+    "把上限改到低于当前已存数量时会先弹窗确认：选「否」取消修改并恢复原值，选「是」才保存新上限。四个上限输入框均采用带左右加减号的步进器，可直接手动输入数值。":
+      "Lowering a limit below the current count asks for confirmation: No cancels and restores the old value, Yes saves the new limit. All four limit fields use minus/plus steppers that accept direct manual input.",
+    "拼图方式分为「常规拼图」与「艺术拼图」两类，改为点击弹出选择栏，默认竖拼":
+      "Layouts are grouped into Regular and Artistic, opened from a click-to-open popup picker with vertical as the default",
+    "常规拼图提供竖拼 / 横拼 / 九宫格拼 / 四宫格拼；艺术拼图新增圆形、相框、斜切、蒙太奇、环形 5 种，共 8 种艺术拼图":
+      "Regular layouts: vertical / horizontal / 3×3 / 2×2; artistic layouts add circular, framed, diagonal, montage and ring for eight artistic options",
+    "拼图预览区支持鼠标拖动单张图片调整显示位置、滚轮缩放，调整同步应用到复制与保存":
+      "The Collage preview supports dragging individual images to adjust their position and zooming with the wheel; adjustments apply to both copy and save",
+    "左侧图片列表支持「调整顺序」拖动排序；调整顺序按钮移至底部，导入图片 / 移除所选 / 调整顺序三个按钮等宽，英文界面缩短为 Import / Remove":
+      "The left image list supports drag reordering; Reorder moves to the bottom and Import / Remove / Reorder share equal width, shortened to Import / Remove in English",
+    "拼图图片缝隙改为带左右加减号的可手动输入步进器，回车或点击其它位置自动失焦提交":
+      "The collage image-gap field becomes a manual-input minus/plus stepper; Enter or clicking elsewhere commits the value and clears focus",
+    "复制到剪贴板改为后台渲染与编码，复制期间显示「复制中…」，不再阻塞界面":
+      "Copying to the clipboard renders and encodes on a worker thread, showing Copying… while the UI stays responsive",
+    "拼图窗口左栏宽度随内容自适应，修复英文界面右侧超出":
+      "The Collage window sizes its left column from its content, fixing right-side overflow in English",
+    "拖动快捷方式到启动菜单时减少重复重绘、目录监听防抖并缓存图标，操作更流畅":
+      "Dragging shortcuts onto the Launch menu skips redundant repaints, debounces directory watching and caches icons for smoother dragging",
+    "快捷菜单入口包含图片篮子 / 文字笔记 / 录屏胶卷 / 取色记录 / 拼图 / 区域截图 / 录屏 / 取色器 / 设置，可在设置中逐项开关":
+      "Quick menu entries include Image basket / Text notes / Recording roll / Color history / Collage / Region capture / Screen recording / Color picker / Settings, each toggleable in Settings",
+    "启动菜单分类新增显示延迟、收起延迟、图标大小与「移除全部快捷方式」一键移除":
+      "The Launch menu group adds show delay, hide delay, icon size and a one-click Remove all shortcuts action",
+    "自动清理的图片篮子 / 文字笔记 / 录屏胶卷 / 取色记录上限改为带左右加减号的可手动输入步进器":
+      "Auto-clean limits for images / text notes / recording roll / color history now use minus/plus steppers that accept direct input",
+    "设置页内容区按钮统一为自绘圆角按钮，悬停 / 按下使用主题色高亮，修复高 DPI（150%）缩放下顶部描边被裁剪及偶尔悬停不高亮的问题":
+      "Settings content-area buttons now use self-drawn rounded buttons with accent hover / pressed highlights, fixing clipped top borders at 150% scaling and occasional missing hover highlights",
+    "截图、录屏与多屏": "Capture, recording & multi-monitor",
+    "截图工具栏工具顺序调整为箭头 → 虚线箭头 → 直线 → 画笔":
+      "Screenshot toolbar order adjusted to Arrow → Dashed arrow → Line → Pen",
+    "修复双屏不同缩放比例下截图出现黑带的问题，按显示器物理像素拼接桌面":
+      "Fixed black bands in screenshots with dual monitors at different scale factors by compositing the desktop from physical monitor pixels",
+    "修复多屏上下 / 左右排列时截图、录屏、取色器导致主屏幕内容偏移的问题":
+      "Fixed primary-screen content shifting in screenshots, recording and the color picker when monitors are stacked vertically or placed side by side",
+    "挂绳与快捷菜单不再因软件内面板打开而保持展开，始终按各自收起延时自动收回":
+      "The rope and Quick menu no longer stay open because in-app panels are open and always auto-hide by their own hide delays",
+    "修复设置窗口与拼图窗口跨屏移动时出现瞬移的问题，所有软件窗口统一改用原生窗口拖动":
+      "Fixed teleporting when moving the Settings and Collage windows across monitors; all app windows now use native window dragging",
+    "修复快捷菜单鼠标指向时有时不触发悬停背景，以及快捷菜单在左侧显示时面板与菜单重叠的问题":
+      "Fixed missing Quick menu hover highlights and panel / menu overlap when the Quick menu is shown on the left",
+    "修复所有弹窗提示图标顶部被切割的问题":
+      "Fixed clipped tops of all dialog icons",
+    "修复拼图图片缝隙输入框回车或点击其它位置后无法失焦的问题":
+      "Fixed the collage image-gap field not losing focus after Enter or clicking elsewhere",
+    "点快捷菜单里的「录屏胶卷」按钮，或从托盘菜单打开「录屏胶卷…」。面板会为每个视频自动截取首帧作为缩略图，一行 6 个；支持搜索、多选、双击播放、右键收藏或删除。文件默认保存在 data/Recordings，可在「设置 → 录屏」更改。":
+      "Click Recording roll in the Quick menu or open Recording roll… from the tray. The panel captures each video's first frame as a thumbnail, six per row, and supports search, multi-select, double-click playback and right-click favorite or delete. Files are saved to data/Recordings by default and can be changed under Settings → Recording."
   };
 
   var ATTR = {

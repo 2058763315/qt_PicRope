@@ -229,7 +229,7 @@ QString CapturePipeline::acceptCapture(const QImage &picture)
         buf.open(QIODevice::WriteOnly);
         picture.save(&buf, "PNG");
     }
-    ImageContent img = ImageContent::decode(png, true);
+    ImageContent img = ImageContent::fromImage(picture, true);
     QDir().mkpath(store()->inbox);
     QString path = store()->inbox + "/截图_" +
         QDateTime::currentDateTime().toString("yyyyMMdd_HHmmss_zzz") + "_" +
@@ -238,13 +238,19 @@ QString CapturePipeline::acceptCapture(const QImage &picture)
     if (!f.open(QIODevice::WriteOnly)) return QString();
     f.write(png);
     f.close();
+    return acceptPreparedCapture(picture, png, path, img);
+}
 
+QString CapturePipeline::acceptPreparedCapture(const QImage &picture, const QByteArray &png,
+                                               const QString &path, const ImageContent &img)
+{
+    if (picture.isNull() || path.isEmpty() || !img.valid()) return QString();
     receiptsAccept(img.fingerprint, SourceClipboard);
     if (autoHang()) { gallery_->add(path, img); emit arrived(path, false); }
     else gallery_->collect(path, img);
 
-    // 写回剪贴板（含自有标记，避免再次收集自己）
-    Clip::writeImage(path, picture);
+    // 写回剪贴板（含自有标记，避免再次收集自己；复用已编码 PNG）
+    Clip::writeImageWithPng(path, picture, png);
     ignoreCurrentClipboard();
     return path;
 }

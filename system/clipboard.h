@@ -26,6 +26,12 @@ QString readText();
 // 写入：图片 + 文件引用 + PNG 字节 + 自有标记（用于“复制图片”）
 void writeImage(const QString &filePath, const QImage &img);
 
+// 同上，但复用已经编码好的 PNG 字节，避免重复编码
+void writeImageWithPng(const QString &filePath, const QImage &img, const QByteArray &png);
+
+// 仅写入图片数据并带自有标记：避免被本软件剪贴板收集再次解码 / 指纹计算
+void writeImageRaw(const QImage &img);
+
 // 写入纯文本并带上自有标记，供取色器等内部功能避免被剪贴板收集再次收录
 void writeText(const QString &text);
 

@@ -35,6 +35,9 @@ public:
     void hang(CaptureItem *item);
     // 接受一次区域截图并落盘，返回保存路径
     QString acceptCapture(const QImage &picture);
+    // 收尾一个已在后台线程完成渲染、PNG 编码与落盘的结果（必须在界面线程调用）
+    QString acceptPreparedCapture(const QImage &picture, const QByteArray &png,
+                                  const QString &path, const ImageContent &img);
 
     // 剪贴板内容变化（由 QClipboard::dataChanged 触发）
     void clipboardChanged();

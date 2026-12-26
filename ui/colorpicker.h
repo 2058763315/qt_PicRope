@@ -7,12 +7,15 @@
 #include <QColor>
 #include <QImage>
 #include <QPoint>
+#include <QPointF>
 #include <QRect>
+#include <QVector>
 #include <QWidget>
 
 class QFrame;
 class QLabel;
 class QPushButton;
+class QScreen;
 class QTimer;
 
 class ColorPickerOverlay : public QWidget
@@ -43,9 +46,22 @@ private:
     void finishPick(const QColor &color, const QPoint &globalPos);
     void cancelPick();
 
+    // 每块屏幕在物理像素桌面与 Qt 全局逻辑坐标之间的对应关系
+    struct ScreenLayout {
+        QScreen *screen = nullptr;
+        QRect qtLogical;
+        QRect physical;
+        qreal ratioX = 1.0;
+        qreal ratioY = 1.0;
+    };
+    QVector<ScreenLayout> screenLayouts_;
+    QRect physicalDesktop_;
+    QPointF qtLogicalPointToLocal(const QPointF &qt) const;
+
     QImage desktop_;
     QRect virtualGeometry_;
-    qreal pixelScale_ = 1.0;
+    qreal pixelScaleX_ = 1.0;
+    qreal pixelScaleY_ = 1.0;
     QPointF cursorLocal_;
     bool hasCursor_ = false;
     bool finished_ = false;

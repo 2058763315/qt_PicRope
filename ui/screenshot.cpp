@@ -697,7 +697,7 @@ private:
 };
 
 enum class ShotIcon {
-    Select, Rectangle, Ellipse, Arrow, Pen, Mosaic, Text,
+    Select, Rectangle, Ellipse, Arrow, Line, DashedArrow, Pen, Mosaic, Text,
     LongShot, Ocr, Translate,
     Undo, Redo, Save, Pin, Cancel, Done
 };
@@ -740,6 +740,19 @@ void drawShotIcon(QPainter &p, ShotIcon icon, const QRectF &rect, const QColor &
         p.drawLine(QPointF(c.x() + 7, c.y() - 7), QPointF(c.x() + 0.5, c.y() - 6));
         p.drawLine(QPointF(c.x() + 7, c.y() - 7), QPointF(c.x() + 6, c.y() - 0.5));
         break;
+    case ShotIcon::Line:
+        p.drawLine(QPointF(c.x() - 7, c.y() + 7), QPointF(c.x() + 7, c.y() - 7));
+        break;
+    case ShotIcon::DashedArrow: {
+        QPen dashPen(color, 1.75, Qt::CustomDashLine, Qt::RoundCap, Qt::RoundJoin);
+        dashPen.setDashPattern({ 2.6, 2.4 });
+        p.setPen(dashPen);
+        p.drawLine(QPointF(c.x() - 7, c.y() + 7), QPointF(c.x() + 5.6, c.y() - 5.6));
+        p.setPen(QPen(color, 1.75, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.drawLine(QPointF(c.x() + 7, c.y() - 7), QPointF(c.x() + 0.5, c.y() - 6));
+        p.drawLine(QPointF(c.x() + 7, c.y() - 7), QPointF(c.x() + 6, c.y() - 0.5));
+        break;
+    }
     case ShotIcon::Pen: {
         QPainterPath path;
         path.moveTo(c.x() - 7, c.y() + 3.5);
@@ -2411,14 +2424,15 @@ protected:
         }
         if (event->button() == Qt::LeftButton) {
             dragging_ = true;
-            dragOffset_ = event->globalPosition().toPoint() - frameGeometry().topLeft();
+            dragOffset_ = Win32::nativeWindowDragOffset(this);
             setCursor(Qt::ClosedHandCursor);
         }
     }
 
     void mouseMoveEvent(QMouseEvent *event) override
     {
-        if (dragging_) move(event->globalPosition().toPoint() - dragOffset_);
+        Q_UNUSED(event)
+        if (dragging_) Win32::moveWindowToCursor(this, dragOffset_);
     }
 
     void mouseReleaseEvent(QMouseEvent *) override
@@ -2481,25 +2495,67 @@ void warmUpStickerAssets()
     QThreadPool::globalInstance()->start(new WarmStickerTask);
 }
 
-ScreenshotOverlay::ScreenshotOverlay(StateStore *store, QWidget *parent)
-    : QWidget(parent)
+void ScreenshotOverlay::initOverlay(StateStore *store, bool embedded)
 {
     store_ = store;
-    setWindowFlags(Qt::Window | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint);
-    setAttribute(Qt::WA_DeleteOnClose);
+    if (!embedded) {
+        setWindowFlags(Qt::Window | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint);
+        setAttribute(Qt::WA_DeleteOnClose);
+        setWindowTitle(tr("区域截图"));
+    }
     setAttribute(Qt::WA_OpaquePaintEvent);
     setMouseTracking(true);
     setFocusPolicy(Qt::StrongFocus);
     installEventFilter(this);
     setCursor(Qt::CrossCursor);
-    setWindowTitle(tr("区域截图"));
+}
 
+ScreenshotOverlay::ScreenshotOverlay(StateStore *store, QWidget *parent)
+    : QWidget(parent)
+{
+    initOverlay(store, false);
     // 必须在窗口显示前抓取，避免蒙层和工具栏进入桌面位图。
     captureScreens();
     setGeometry(virtualGeometry_);
     buildToolbars();
     updateUndoRedo();
     updateToolbars();
+}
+
+ScreenshotOverlay::ScreenshotOverlay(StateStore *store, const QImage &editImage,
+                                     QWidget *parent, bool embedded)
+    : QWidget(parent)
+{
+    imageEditMode_ = true;
+    embeddedEditor_ = embedded;
+    initOverlay(store, embedded);
+    if (!embedded) {
+        setWindowTitle(tr("图片编辑"));
+
+        // 编辑已有图片无需抓屏，只计算多屏虚拟桌面范围用于铺满窗口
+        QRect united;
+        bool first = true;
+        qreal scale = 1.0;
+        for (QScreen *screen : QGuiApplication::screens()) {
+            if (!screen) continue;
+            const QRect geometry = screen->geometry();
+            united = first ? geometry : united.united(geometry);
+            first = false;
+            scale = qMax(scale, screen->devicePixelRatio());
+        }
+        virtualGeometry_ = first ? QRect(0, 0, 1280, 800) : united;
+        pixelScaleX_ = pixelScaleY_ = pixelScale_ = scale;
+        QScreen *target = QGuiApplication::screenAt(QCursor::pos());
+        if (!target) target = QGuiApplication::primaryScreen();
+        longShotGlobal_ = target ? target->geometry() : virtualGeometry_;
+        setGeometry(virtualGeometry_);
+    } else {
+        virtualGeometry_ = QRect(mapToGlobal(QPoint(0, 0)), size());
+    }
+    buildToolbars();
+    updateUndoRedo();
+    updateToolbars();
+    enterLongShotEditor(editImage);
 }
 
 ScreenshotOverlay::~ScreenshotOverlay()
@@ -2510,48 +2566,79 @@ ScreenshotOverlay::~ScreenshotOverlay()
 void ScreenshotOverlay::captureScreens()
 {
     struct ScreenSource {
-        QRect geometry;
+        QScreen *screen = nullptr;
+        QRect qtLogical;
+        QRect physical;
         QImage image;
+        qreal ratioX = 1.0;
+        qreal ratioY = 1.0;
     };
 
     const QList<QScreen *> screens = QGuiApplication::screens();
-    QRect united;
     QVector<ScreenSource> sources;
+    QRect physUnion;
     bool first = true;
-    pixelScaleX_ = 1.0;
-    pixelScaleY_ = 1.0;
     for (QScreen *screen : screens) {
         if (!screen) continue;
-        const QRect geometry = screen->geometry();
-        united = first ? geometry : united.united(geometry);
-        first = false;
-
+        const QRect qtLogical = screen->geometry();
         const QPixmap pixmap = screen->grabWindow(0);
         const QImage image = pixmap.isNull() ? QImage() : pixmap.toImage();
-        if (!image.isNull() && geometry.width() > 0 && geometry.height() > 0) {
-            // 150% 缩放下 2560 物理像素会变成 1707 逻辑像素；直接乘 DPR 会得到
-            // 2560.5 再进位成 2561。用“实际抓屏像素 / 逻辑尺寸”校准，整屏回算
-            // 可以精确还原为 2560，而不是把 Qt 的逻辑取整误差再次放大。
-            pixelScaleX_ = qMax(pixelScaleX_,
-                                qreal(image.width()) / geometry.width());
-            pixelScaleY_ = qMax(pixelScaleY_,
-                                qreal(image.height()) / geometry.height());
-        } else {
-            const qreal fallback = qMax<qreal>(1.0, screen->devicePixelRatio());
-            pixelScaleX_ = qMax(pixelScaleX_, fallback);
-            pixelScaleY_ = qMax(pixelScaleY_, fallback);
-        }
-        sources.append({ geometry, image });
-    }
-    if (first) united = QRect(0, 0, 1280, 800);
-    virtualGeometry_ = united;
-    pixelScale_ = qMax(pixelScaleX_, pixelScaleY_);
 
-    // 不同 DPI 的屏幕无法共享一个逐像素原生画布：使用按实际抓屏校准出的
-    // 最高横向 / 纵向倍率，高分屏不丢像素，较低 DPI 屏幕在组合时适配采样。
-    desktop_ = QImage(QSize(qMax(1, qRound(virtualGeometry_.width() * pixelScaleX_)),
-                            qMax(1, qRound(virtualGeometry_.height() * pixelScaleY_))),
-                      QImage::Format_ARGB32_Premultiplied);
+        QRect physical = Win32::monitorPhysicalRect(screen);
+        if (physical.isEmpty() || physical.width() <= 0 || physical.height() <= 0) {
+            const qreal fallback = qMax<qreal>(1.0, screen->devicePixelRatio());
+            physical = QRect(qtLogical.left(), qtLogical.top(),
+                             qRound(qtLogical.width() * fallback),
+                             qRound(qtLogical.height() * fallback));
+        }
+        if (physical.isEmpty()) continue;
+
+        qreal ratioX = qtLogical.width() > 0
+            ? qreal(physical.width()) / qtLogical.width()
+            : qMax<qreal>(1.0, screen->devicePixelRatio());
+        qreal ratioY = qtLogical.height() > 0
+            ? qreal(physical.height()) / qtLogical.height()
+            : qMax<qreal>(1.0, screen->devicePixelRatio());
+        if (ratioX <= 0) ratioX = 1.0;
+        if (ratioY <= 0) ratioY = 1.0;
+
+        physUnion = first ? physical : physUnion.united(physical);
+        first = false;
+        sources.append({ screen, qtLogical, physical, image, ratioX, ratioY });
+    }
+    if (first) {
+        physUnion = QRect(0, 0, 1280, 800);
+        sources.append({ QGuiApplication::primaryScreen(), QRect(0, 0, 1280, 800),
+                         physUnion, QImage(), 1.0, 1.0 });
+    }
+
+    // 统一以“物理像素桌面”为底图：不同缩放比例的显示器在 Qt 逻辑坐标里
+    // 会产生空隙/重叠，直接按逻辑并集拼图会出现黑带；按真实物理位置拼接则
+    // 与显示器实际排列一致。窗口逻辑坐标按主屏 DPR 归一化，保证无空隙，
+    // 且与 Qt 窗口默认所在屏幕的缩放一致。
+    qreal anchorScale = 1.0;
+    if (QScreen *primary = QGuiApplication::primaryScreen())
+        anchorScale = qMax<qreal>(1.0, primary->devicePixelRatio());
+    if (anchorScale <= 0.0) anchorScale = 1.0;
+
+    const int normW = qMax(1, qRound(physUnion.width() / anchorScale));
+    const int normH = qMax(1, qRound(physUnion.height() / anchorScale));
+    virtualGeometry_ = QRect(qRound(physUnion.left() / anchorScale),
+                             qRound(physUnion.top() / anchorScale),
+                             normW, normH);
+    physicalDesktop_ = physUnion;
+    screenLayouts_.clear();
+    for (const ScreenSource &source : sources) {
+        ScreenLayout layout;
+        layout.screen = source.screen;
+        layout.qtLogical = source.qtLogical;
+        layout.physical = source.physical;
+        layout.ratioX = source.ratioX;
+        layout.ratioY = source.ratioY;
+        screenLayouts_.append(layout);
+    }
+
+    desktop_ = QImage(physUnion.size(), QImage::Format_ARGB32_Premultiplied);
     desktop_.setDevicePixelRatio(1.0);
     desktop_.fill(Qt::black);
 
@@ -2559,18 +2646,93 @@ void ScreenshotOverlay::captureScreens()
     painter.setRenderHint(QPainter::SmoothPixmapTransform);
     for (const ScreenSource &source : sources) {
         if (source.image.isNull()) continue;
-        const qreal left = source.geometry.left() - virtualGeometry_.left();
-        const qreal top = source.geometry.top() - virtualGeometry_.top();
-        const qreal right = left + source.geometry.width();
-        const qreal bottom = top + source.geometry.height();
-        const int pixelLeft = qRound(left * pixelScaleX_);
-        const int pixelRight = qRound(right * pixelScaleX_);
-        const int pixelTop = qRound(top * pixelScaleY_);
-        const int pixelBottom = qRound(bottom * pixelScaleY_);
-        const QRectF target(pixelLeft, pixelTop,
-                            pixelRight - pixelLeft, pixelBottom - pixelTop);
+        const QRect target = source.physical.translated(-physUnion.topLeft());
         painter.drawImage(target, source.image, QRectF(source.image.rect()));
     }
+
+    pixelScaleX_ = qreal(desktop_.width()) / qMax(1, normW);
+    pixelScaleY_ = qreal(desktop_.height()) / qMax(1, normH);
+    pixelScale_ = qMax(pixelScaleX_, pixelScaleY_);
+}
+
+QPointF ScreenshotOverlay::localPointToQtLogical(const QPointF &local) const
+{
+    if (screenLayouts_.isEmpty() || embeddedEditor_)
+        return local + QPointF(virtualGeometry_.topLeft());
+    const QPointF phys(physicalDesktop_.left() + local.x() * pixelScaleX_,
+                       physicalDesktop_.top() + local.y() * pixelScaleY_);
+    const QPoint ip = phys.toPoint();
+    const ScreenLayout *hit = nullptr;
+    for (const ScreenLayout &layout : screenLayouts_) {
+        if (layout.physical.contains(ip)) { hit = &layout; break; }
+    }
+    if (!hit) {
+        qreal best = 1e30;
+        for (const ScreenLayout &layout : screenLayouts_) {
+            const QRect r = layout.physical;
+            const QPoint clamped(qBound(r.left(), ip.x(), r.right()),
+                                 qBound(r.top(), ip.y(), r.bottom()));
+            const qreal d = qAbs(clamped.x() - ip.x()) + qAbs(clamped.y() - ip.y());
+            if (d < best) { best = d; hit = &layout; }
+        }
+    }
+    if (!hit) return local + QPointF(virtualGeometry_.topLeft());
+    return QPointF(hit->qtLogical.left() + (phys.x() - hit->physical.left()) / hit->ratioX,
+                   hit->qtLogical.top() + (phys.y() - hit->physical.top()) / hit->ratioY);
+}
+
+QRect ScreenshotOverlay::localRectToQtLogical(const QRect &local) const
+{
+    if (screenLayouts_.isEmpty() || embeddedEditor_)
+        return local.translated(virtualGeometry_.topLeft());
+    const qreal px0 = physicalDesktop_.left() + local.left() * pixelScaleX_;
+    const qreal py0 = physicalDesktop_.top() + local.top() * pixelScaleY_;
+    const qreal px1 = physicalDesktop_.left() + (local.left() + local.width()) * pixelScaleX_;
+    const qreal py1 = physicalDesktop_.top() + (local.top() + local.height()) * pixelScaleY_;
+    const QRectF physRect(px0, py0, px1 - px0, py1 - py0);
+    const ScreenLayout *best = nullptr;
+    qreal bestArea = -1.0;
+    for (const ScreenLayout &layout : screenLayouts_) {
+        const QRectF inter = QRectF(layout.physical).intersected(physRect);
+        const qreal area = inter.isEmpty() ? -1.0 : inter.width() * inter.height();
+        if (area > bestArea) { bestArea = area; best = &layout; }
+    }
+    if (!best) return local.translated(virtualGeometry_.topLeft());
+    const qreal x0 = best->qtLogical.left() + (px0 - best->physical.left()) / best->ratioX;
+    const qreal y0 = best->qtLogical.top() + (py0 - best->physical.top()) / best->ratioY;
+    const qreal x1 = best->qtLogical.left() + (px1 - best->physical.left()) / best->ratioX;
+    const qreal y1 = best->qtLogical.top() + (py1 - best->physical.top()) / best->ratioY;
+    return QRect(QPoint(qRound(x0), qRound(y0)),
+                 QSize(qMax(1, qRound(x1 - x0)), qMax(1, qRound(y1 - y0))));
+}
+
+QRect ScreenshotOverlay::qtLogicalRectToLocal(const QRect &qt) const
+{
+    if (screenLayouts_.isEmpty() || embeddedEditor_)
+        return qt.translated(-virtualGeometry_.topLeft());
+    const ScreenLayout *best = nullptr;
+    qreal bestArea = -1.0;
+    for (const ScreenLayout &layout : screenLayouts_) {
+        const QRect inter = layout.qtLogical.intersected(qt);
+        const qreal area = inter.isEmpty() ? -1.0
+                                           : qreal(inter.width()) * inter.height();
+        if (area > bestArea) { bestArea = area; best = &layout; }
+    }
+    if (!best) return qt.translated(-virtualGeometry_.topLeft());
+    const qreal px0 = best->physical.left()
+        + (qt.left() - best->qtLogical.left()) * best->ratioX;
+    const qreal py0 = best->physical.top()
+        + (qt.top() - best->qtLogical.top()) * best->ratioY;
+    const qreal px1 = best->physical.left()
+        + (qt.left() + qt.width() - best->qtLogical.left()) * best->ratioX;
+    const qreal py1 = best->physical.top()
+        + (qt.top() + qt.height() - best->qtLogical.top()) * best->ratioY;
+    const qreal x0 = (px0 - physicalDesktop_.left()) / pixelScaleX_;
+    const qreal y0 = (py0 - physicalDesktop_.top()) / pixelScaleY_;
+    const qreal x1 = (px1 - physicalDesktop_.left()) / pixelScaleX_;
+    const qreal y1 = (py1 - physicalDesktop_.top()) / pixelScaleY_;
+    return QRect(QPoint(qRound(x0), qRound(y0)),
+                 QSize(qMax(1, qRound(x1 - x0)), qMax(1, qRound(y1 - y0))));
 }
 
 void ScreenshotOverlay::buildToolbars()
@@ -2625,6 +2787,8 @@ void ScreenshotOverlay::buildToolbars()
     addTool(Tool::Rectangle, ShotIcon::Rectangle, tr("矩形标注 (R)"));
     addTool(Tool::Ellipse, ShotIcon::Ellipse, tr("椭圆标注 (E)"));
     addTool(Tool::Arrow, ShotIcon::Arrow, tr("箭头标注 (A)"));
+    addTool(Tool::DashedArrow, ShotIcon::DashedArrow, tr("虚线箭头 (D)"));
+    addTool(Tool::Line, ShotIcon::Line, tr("直线 (L)"));
     addTool(Tool::Pen, ShotIcon::Pen, tr("自由画笔 (F)"));
     addTool(Tool::Text, ShotIcon::Text, tr("点击输入文字 (T)"));
     addSeparator(mainLayout, toolbar_);
@@ -2649,9 +2813,10 @@ void ScreenshotOverlay::buildToolbars()
     QAbstractButton *pinButton = addButton(mainLayout, toolbar_, ShotIcon::Pin,
         tr("贴图置顶"), ShotButtonRole::Normal);
     QAbstractButton *cancelButton = addButton(mainLayout, toolbar_, ShotIcon::Cancel,
-        tr("取消截图 (Esc)"), ShotButtonRole::Danger);
+        imageEditMode_ ? tr("取消编辑 (Esc)") : tr("取消截图 (Esc)"), ShotButtonRole::Danger);
     QAbstractButton *doneButton = addButton(mainLayout, toolbar_, ShotIcon::Done,
-        tr("完成截图 (Enter / 双击选区)"), ShotButtonRole::Done);
+        imageEditMode_ ? tr("完成编辑 (Enter / 双击选区)") : tr("完成截图 (Enter / 双击选区)"),
+        ShotButtonRole::Done);
 
     connect(toolGroup_, &QButtonGroup::idClicked, this, [this](int id) {
         setTool(static_cast<Tool>(id));
@@ -2833,6 +2998,27 @@ void ScreenshotOverlay::updateToolbars()
     updateUndoRedo();
     if (!visible) return;
 
+    if (embeddedEditor_) {
+        // 嵌入查看器：编辑工具栏固定贴在底部，选项栏位于工具栏正上方
+        toolbar_->adjustSize();
+        optionsBar_->adjustSize();
+        const QSize toolbarSize = toolbar_->sizeHint();
+        const QSize optionsSize = optionsBar_->sizeHint();
+        const int margin = 6;
+        const int gap = 6;
+        const int toolbarX = qMax(margin, (width() - toolbarSize.width()) / 2);
+        const int toolbarY = height() - margin - toolbarSize.height();
+        toolbar_->move(toolbarX, toolbarY);
+        toolbar_->raise();
+        const bool optionsVisible = visible && tool_ != Tool::Select;
+        if (optionsVisible) {
+            const int optionsX = qMax(margin, (width() - optionsSize.width()) / 2);
+            optionsBar_->move(optionsX, toolbarY - gap - optionsSize.height());
+            optionsBar_->raise();
+        }
+        return;
+    }
+
     toolbar_->adjustSize();
     optionsBar_->adjustSize();
     const QSize toolbarSize = toolbar_->sizeHint();
@@ -2962,7 +3148,7 @@ void ScreenshotOverlay::updateAutoWindow()
 
     QRect w = Win32::topLevelWindowAt(windowHandle());
     if (w.isValid())
-        w.translate(-virtualGeometry_.left(), -virtualGeometry_.top());
+        w = qtLogicalRectToLocal(w);
 
     if (w.isValid() && w.width() >= kMinimumSelection && w.height() >= kMinimumSelection) {
         if (w != selection_ || !autoWindowSelection_) {
@@ -3039,6 +3225,7 @@ bool ScreenshotOverlay::annotationCanTransform(const Annotation &annotation) con
     case Annotation::Type::Rectangle:
     case Annotation::Type::Ellipse:
     case Annotation::Type::Arrow:
+    case Annotation::Type::Line:
     case Annotation::Type::Pen:
     case Annotation::Type::Sticker:
     case Annotation::Type::Text:
@@ -3056,7 +3243,8 @@ QRectF ScreenshotOverlay::annotationLocalBounds(const Annotation &annotation) co
     case Annotation::Type::Ellipse:
     case Annotation::Type::Sticker:
         return annotation.rect.normalized();
-    case Annotation::Type::Arrow: {
+    case Annotation::Type::Arrow:
+    case Annotation::Type::Line: {
         QRectF bounds = QRectF(annotation.p1, annotation.p2).normalized();
         if (bounds.width() < 28) {
             const qreal grow = (28 - bounds.width()) / 2.0;
@@ -3099,6 +3287,7 @@ QRectF ScreenshotOverlay::annotationBounds(const Annotation &annotation) const
     case Annotation::Type::Rectangle:
     case Annotation::Type::Ellipse:
     case Annotation::Type::Arrow:
+    case Annotation::Type::Line:
     case Annotation::Type::Pen:
     case Annotation::Type::Text:
     case Annotation::Type::Sticker: {
@@ -3124,7 +3313,8 @@ int ScreenshotOverlay::annotationAt(const QPointF &pos, bool outlineOnly) const
             testPos = rotatedPoint(pos, annotationLocalBounds(a).center(), -a.rotation);
         }
         const qreal width = annotationWidth(a.widthIndex)
-            * ((a.type == Annotation::Type::Arrow || a.type == Annotation::Type::Pen)
+            * ((a.type == Annotation::Type::Arrow || a.type == Annotation::Type::Line
+                || a.type == Annotation::Type::Pen)
                    ? qMax<qreal>(0.2, a.scaleFactor) : 1.0);
         const qreal tolerance = qMax<qreal>(6.0, width * 2.0 + 2.0);
         switch (a.type) {
@@ -3191,6 +3381,7 @@ int ScreenshotOverlay::annotationAt(const QPointF &pos, bool outlineOnly) const
             break;
         }
         case Annotation::Type::Arrow:
+        case Annotation::Type::Line:
             if (QLineF(a.p1, a.p2).length() >= 1
                 && pointSegmentDistance(testPos, a.p1, a.p2) <= tolerance) return i;
             break;
@@ -3405,6 +3596,7 @@ ScreenshotOverlay::Annotation ScreenshotOverlay::resizedAnnotationFromHandle(
         pointerWorld, anchorWorld, -start.rotation);
     const QPointF delta = pointerLocal - anchorWorld;
     const qreal minSize = (start.type == Annotation::Type::Arrow
+                           || start.type == Annotation::Type::Line
                            || start.type == Annotation::Type::Pen) ? 28.0 : 12.0;
     const bool resizeX = signsX[handle] != 0.0;
     const bool resizeY = signsY[handle] != 0.0;
@@ -3432,6 +3624,7 @@ ScreenshotOverlay::Annotation ScreenshotOverlay::resizedAnnotationFromHandle(
                              QSizeF(width, height));
         break;
     case Annotation::Type::Arrow:
+    case Annotation::Type::Line:
         target.p1 = mapPoint(start.p1);
         target.p2 = mapPoint(start.p2);
         break;
@@ -3471,6 +3664,7 @@ void ScreenshotOverlay::scaleAnnotationFrom(Annotation &target, const Annotation
         break;
     }
     case Annotation::Type::Arrow:
+    case Annotation::Type::Line:
         target.p1 = center + (start.p1 - center) * scale;
         target.p2 = center + (start.p2 - center) * scale;
         target.scaleFactor = qBound<qreal>(0.2, start.scaleFactor * scale, 6.0);
@@ -3496,7 +3690,11 @@ bool ScreenshotOverlay::annotationMatchesTool(const Annotation &annotation) cons
     switch (tool_) {
     case Tool::Rectangle: return annotation.type == Annotation::Type::Rectangle;
     case Tool::Ellipse:   return annotation.type == Annotation::Type::Ellipse;
-    case Tool::Arrow:     return annotation.type == Annotation::Type::Arrow;
+    case Tool::Arrow:     return annotation.type == Annotation::Type::Arrow
+                                 && !annotation.dashed;
+    case Tool::Line:      return annotation.type == Annotation::Type::Line;
+    case Tool::DashedArrow: return annotation.type == Annotation::Type::Arrow
+                                 && annotation.dashed;
     case Tool::Pen:       return annotation.type == Annotation::Type::Pen;
     case Tool::Mosaic:    return annotation.type == Annotation::Type::Mosaic;
     case Tool::Select:
@@ -3599,6 +3797,7 @@ void ScreenshotOverlay::updateDraft(const QPointF &pos)
         }
         break;
     case Annotation::Type::Arrow:
+    case Annotation::Type::Line:
         draft_.p2 = point;
         break;
     case Annotation::Type::Pen:
@@ -3667,7 +3866,8 @@ int ScreenshotOverlay::commitDraft()
     } else if (draft_.type == Annotation::Type::Ellipse
                && (draft_.rect.width() < 4 || draft_.rect.height() < 4)) {
         draft_.rect = boundedSize(QSizeF(140, 100), pressPoint_);
-    } else if (draft_.type == Annotation::Type::Arrow
+    } else if ((draft_.type == Annotation::Type::Arrow
+                || draft_.type == Annotation::Type::Line)
                && QLineF(draft_.p1, draft_.p2).length() < 6) {
         const qreal areaW = qMax<qreal>(1.0, selection_.width() - 8.0);
         const qreal half = qMin<qreal>(78.0, qMax<qreal>(4.0,
@@ -3708,6 +3908,7 @@ int ScreenshotOverlay::commitDraft()
             : draft_.rect.width() >= 2 && draft_.rect.height() >= 2;
         break;
     case Annotation::Type::Arrow:
+    case Annotation::Type::Line:
         accept = QLineF(draft_.p1, draft_.p2).length() >= 4;
         break;
     case Annotation::Type::Pen:
@@ -3728,6 +3929,7 @@ int ScreenshotOverlay::commitDraft()
     if (committed >= 0 && (committedType == Annotation::Type::Rectangle
                            || committedType == Annotation::Type::Ellipse
                            || committedType == Annotation::Type::Arrow
+                           || committedType == Annotation::Type::Line
                            || committedType == Annotation::Type::Pen)) {
         setTool(Tool::Select);
         selectedStickerIndex_ = committed;
@@ -4129,9 +4331,21 @@ void ScreenshotOverlay::drawAnnotation(QPainter &p, const Annotation &annotation
     case Annotation::Type::Ellipse:
         p.drawEllipse(annotation.rect);
         break;
-    case Annotation::Type::Arrow: {
+    case Annotation::Type::Line: {
         const qreal stroke = width * qMax<qreal>(0.2, annotation.scaleFactor);
         p.setPen(QPen(color, stroke, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.drawLine(annotation.p1, annotation.p2);
+        break;
+    }
+    case Annotation::Type::Arrow: {
+        const qreal stroke = width * qMax<qreal>(0.2, annotation.scaleFactor);
+        if (annotation.dashed) {
+            QPen dashPen(color, stroke, Qt::CustomDashLine, Qt::RoundCap, Qt::RoundJoin);
+            dashPen.setDashPattern({ 3.0, 2.4 });
+            p.setPen(dashPen);
+        } else {
+            p.setPen(QPen(color, stroke, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        }
         QLineF line(annotation.p1, annotation.p2);
         if (line.length() < 0.01) break;
         const qreal ux = line.dx() / line.length();
@@ -4325,7 +4539,7 @@ void ScreenshotOverlay::paintEvent(QPaintEvent *)
         // 缩放后视口会改变，必须用 Source 模式写入不透明底色覆盖整张旧画面，
         // 否则上一次放大时留在视口外的像素会变成虚影。
         p.setCompositionMode(QPainter::CompositionMode_Source);
-        p.fillRect(rect(), QColor(7, 12, 22));
+        p.fillRect(rect(), embeddedEditor_ ? QColor(20, 24, 31) : QColor(7, 12, 22));
         p.setCompositionMode(QPainter::CompositionMode_SourceOver);
         p.save();
         p.setClipRect(QRectF(rect()));
@@ -4659,6 +4873,11 @@ void ScreenshotOverlay::mousePressEvent(QMouseEvent *event)
     case Tool::Rectangle: draft_.type = Annotation::Type::Rectangle; break;
     case Tool::Ellipse: draft_.type = Annotation::Type::Ellipse; break;
     case Tool::Arrow: draft_.type = Annotation::Type::Arrow; break;
+    case Tool::Line: draft_.type = Annotation::Type::Line; break;
+    case Tool::DashedArrow:
+        draft_.type = Annotation::Type::Arrow;
+        draft_.dashed = true;
+        break;
     case Tool::Pen: draft_.type = Annotation::Type::Pen; break;
     case Tool::Mosaic:
         draft_.type = Annotation::Type::Mosaic;
@@ -4690,7 +4909,8 @@ void ScreenshotOverlay::mousePressEvent(QMouseEvent *event)
         smudgeTimer_->setInterval(10);
         connect(smudgeTimer_, &QTimer::timeout, this, [this]{
             if (smudgeDragging_) {
-                appendSmudgePoint(mapFromGlobal(QCursor::pos()));
+                appendSmudgePoint(qtLogicalRectToLocal(
+                    QRect(QCursor::pos(), QSize(1, 1))).topLeft());
                 update();
             }
         });
@@ -4973,6 +5193,8 @@ void ScreenshotOverlay::keyPressEvent(QKeyEvent *event)
     case Qt::Key_R: setTool(Tool::Rectangle); return;
     case Qt::Key_E: setTool(Tool::Ellipse); return;
     case Qt::Key_A: setTool(Tool::Arrow); return;
+    case Qt::Key_L: setTool(Tool::Line); return;
+    case Qt::Key_D: setTool(Tool::DashedArrow); return;
     case Qt::Key_F: setTool(Tool::Pen); return;
     case Qt::Key_M: setTool(Tool::Mosaic); return;
     case Qt::Key_T: setTool(Tool::Text); return;
@@ -5093,14 +5315,19 @@ void ScreenshotOverlay::leaveEvent(QEvent *event)
 void ScreenshotOverlay::showEvent(QShowEvent *event)
 {
     QWidget::showEvent(event);
+    if (embeddedEditor_ && longShotEditorActive_) updateEmbeddedLayout();
     setFocus(Qt::ActiveWindowFocusReason);
+    if (embeddedEditor_) updateToolbars();
     updateAutoWindow();   // 启动即识别光标下的窗口
 }
 
 void ScreenshotOverlay::resizeEvent(QResizeEvent *event)
 {
     QWidget::resizeEvent(event);
-    if (longShotEditorActive_) updateLongShotEditorView();
+    if (longShotEditorActive_) {
+        if (embeddedEditor_) updateEmbeddedLayout();
+        else updateLongShotEditorView();
+    }
     updateToolbars();
 }
 
@@ -5123,6 +5350,7 @@ void ScreenshotOverlay::closeEvent(QCloseEvent *event)
     }
     cancelTextEditor();
     QWidget::closeEvent(event);
+    if (embeddedEditor_) emit editorClosed();
 }
 
 void ScreenshotOverlay::finishCapture()
@@ -5168,7 +5396,7 @@ void ScreenshotOverlay::openStickerPicker()
     if (!hasSelection()) return;
     StickerDialog dialog(this);
     dialog.adjustSize();
-    const QPoint globalCenter = mapToGlobal(selection_.center());
+    const QPoint globalCenter = localPointToQtLogical(QPointF(selection_.center())).toPoint();
     QScreen *screen = QGuiApplication::screenAt(globalCenter);
     if (!screen) screen = QGuiApplication::primaryScreen();
     if (screen) {
@@ -5518,9 +5746,49 @@ struct LongShotMotion {
 
 } // namespace
 
-QImage ScreenshotOverlay::grabRegion(const QRect &globalLogical) const
+QImage ScreenshotOverlay::grabRegion(const QRect &localRect) const
 {
-    if (globalLogical.isEmpty()) return QImage();
+    if (localRect.isEmpty()) return QImage();
+
+    // 归一化物理布局：选区在物理画布中的像素矩形与首帧完全一致，
+    // 再按每块屏幕的物理位置逐屏抓取并拼接，避免混合 DPI 下的坐标空隙 / 错位。
+    if (!screenLayouts_.isEmpty()) {
+        const int selLeft = qRound(localRect.left() * pixelScaleX_);
+        const int selTop = qRound(localRect.top() * pixelScaleY_);
+        const int selRight = qRound((localRect.left() + localRect.width()) * pixelScaleX_);
+        const int selBottom = qRound((localRect.top() + localRect.height()) * pixelScaleY_);
+        const QRect physSel(selLeft, selTop,
+                            qMax(1, selRight - selLeft), qMax(1, selBottom - selTop));
+        QImage result(physSel.size(), QImage::Format_ARGB32_Premultiplied);
+        result.fill(Qt::black);
+        QPainter painter(&result);
+        painter.setRenderHint(QPainter::SmoothPixmapTransform);
+        for (const ScreenLayout &layout : screenLayouts_) {
+            if (!layout.screen) continue;
+            const QRect screenPhys = layout.physical.translated(-physicalDesktop_.topLeft());
+            const QRect inter = screenPhys.intersected(physSel);
+            if (inter.isEmpty()) continue;
+            const QPixmap pixmap = layout.screen->grabWindow(0);
+            if (pixmap.isNull()) return QImage();
+            const QImage image = pixmap.toImage();
+            const QRect src = inter.translated(-screenPhys.topLeft());
+            const qreal ratioX = image.width() / qreal(qMax(1, screenPhys.width()));
+            const qreal ratioY = image.height() / qreal(qMax(1, screenPhys.height()));
+            const qreal sx = src.left() * ratioX;
+            const qreal sy = src.top() * ratioY;
+            const QRectF source(sx, sy,
+                                qMax<qreal>(1.0, qMin<qreal>(src.width() * ratioX,
+                                                            image.width() - sx)),
+                                qMax<qreal>(1.0, qMin<qreal>(src.height() * ratioY,
+                                                            image.height() - sy)));
+            const QRectF target(inter.translated(-physSel.topLeft()));
+            painter.drawImage(target, image, source);
+        }
+        return result;
+    }
+
+    // 回退：按窗口逻辑坐标线性换算（无屏幕布局信息时）
+    const QRect globalLogical = localRectToQtLogical(localRect);
     const auto physX = [this](qreal logicalX) {
         return qRound((logicalX - virtualGeometry_.left()) * pixelScaleX_);
     };
@@ -5690,12 +5958,17 @@ void ScreenshotOverlay::startLongShot()
     if (longShotActive_ || longShotEditorActive_ || !hasSelection()) return;
     commitTextEditor();
 
-    longShotGlobal_ = selection_.translated(virtualGeometry_.topLeft());
-    // 首帧取打开截图时抓到的原始画面（不含蒙层与标注）
-    const QPoint origin(qRound(selection_.x() * pixelScaleX_), qRound(selection_.y() * pixelScaleY_));
-    const QImage firstFrame = desktop_.copy(QRect(origin, QSize(
-        qRound((selection_.x() + selection_.width()) * pixelScaleX_) - origin.x(),
-        qRound((selection_.y() + selection_.height()) * pixelScaleY_) - origin.y())));
+    longShotGlobal_ = localRectToQtLogical(selection_);
+    // 首帧取打开截图时抓到的原始画面（不含蒙层与标注）。
+    // 与 grabRegion 使用同一套线性映射，保证首帧与后续抓帧尺寸完全一致。
+    const int firstLeft = qRound(selection_.left() * pixelScaleX_);
+    const int firstTop = qRound(selection_.top() * pixelScaleY_);
+    const int firstRight = qRound((selection_.left() + selection_.width()) * pixelScaleX_);
+    const int firstBottom = qRound((selection_.top() + selection_.height()) * pixelScaleY_);
+    const QRect firstRect(firstLeft, firstTop,
+                          qMax(1, firstRight - firstLeft),
+                          qMax(1, firstBottom - firstTop));
+    const QImage firstFrame = desktop_.copy(firstRect);
     if (firstFrame.isNull()) return;
     const ScrollStitchAxis stitchAxis =
         longShotDirection_ == LongShotDirection::Vertical
@@ -5836,7 +6109,7 @@ void ScreenshotOverlay::appendLongShotFrame()
         longShotBar_->hide();
         hidBar = true;
     }
-    const QImage frame = grabRegion(longShotGlobal_);
+    const QImage frame = grabRegion(selection_);
     if (hidBar) longShotBar_->show();
     if (frame.isNull() || frame.size() != longShotStitcher_->frameSize()) return;
     const qint64 now = longShotClock_.elapsed();
@@ -6525,24 +6798,30 @@ void ScreenshotOverlay::enterLongShotEditor(const QImage &image)
     longShotEditorSource_ = image;
     longShotStitcher_.reset();
 
-    QRect screenArea = virtualGeometry_;
-    if (QScreen *screen = QGuiApplication::screenAt(longShotGlobal_.center())) {
-        screenArea = screen->availableGeometry().translated(-virtualGeometry_.topLeft());
+    QRect screenArea = QRect(QPoint(0, 0), virtualGeometry_.size());
+    if (!embeddedEditor_) {
+        if (QScreen *screen = QGuiApplication::screenAt(longShotGlobal_.center()))
+            screenArea = qtLogicalRectToLocal(screen->availableGeometry());
     }
-    longShotEditorArea_ = QRectF(screenArea).adjusted(24, 58, -24, -78);
-    longShotEditorFitScale_ = qMax<qreal>(0.01, qMin<qreal>(1.0,
-        qMin(longShotEditorArea_.width() / qMax(1, image.width()),
-             longShotEditorArea_.height() / qMax(1, image.height()))));
     longShotEditorZoom_ = 1.0;
     longShotEditorPan_ = QPointF();
     longShotEditorPanning_ = false;
     longShotEditorCropEdited_ = false;
     longShotEditorCrop_ = QRectF(image.rect());
     longShotEditorViewport_ = QRectF();
-    longShotEditorScale_ = longShotEditorFitScale_;
-    updateLongShotEditorView();
+    if (embeddedEditor_) {
+        updateEmbeddedLayout();
+    } else {
+        longShotEditorArea_ = QRectF(screenArea).adjusted(24, 58, -24, -78);
+        longShotEditorFitScale_ = qMax<qreal>(0.01, qMin<qreal>(1.0,
+            qMin(longShotEditorArea_.width() / qMax(1, image.width()),
+                 longShotEditorArea_.height() / qMax(1, image.height()))));
+        longShotEditorScale_ = longShotEditorFitScale_;
+        updateLongShotEditorView();
+    }
     selection_ = longShotEditorViewport_.toAlignedRect();
 
+    if (!embeddedEditor_) {
     longShotEditorBar_ = new QWidget(this);
     longShotEditorBar_->setObjectName(QStringLiteral("longShotEditorBar"));
     longShotEditorBar_->setAttribute(Qt::WA_StyledBackground, true);
@@ -6567,15 +6846,18 @@ void ScreenshotOverlay::enterLongShotEditor(const QImage &image)
     leftWrap->setFixedWidth(120);
     auto *leftLayout = new QHBoxLayout(leftWrap);
     leftLayout->setContentsMargins(0, 0, 0, 0);
-    auto *editorTitle = new QLabel(tr("长截图编辑"), leftWrap);
+    const QString editorTitleText = imageEditMode_ ? tr("图片编辑") : tr("长截图编辑");
+    const QString editorHintText = imageEditMode_
+        ? tr("图片编辑 · 拖动选区边缘可裁剪，完成后双击选区或按 Enter")
+        : tr("长截图编辑 · 拖动选区边缘可裁剪，完成后双击选区或按 Enter");
+    setWindowTitle(editorTitleText);
+    auto *editorTitle = new QLabel(editorTitleText, leftWrap);
     editorTitle->setObjectName(QStringLiteral("longShotEditorTitle"));
     editorTitle->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     leftLayout->addWidget(editorTitle);
     editorHead->addWidget(leftWrap);
 
-    auto *editorHint = new QLabel(
-        tr("长截图编辑 · 拖动选区边缘可裁剪，完成后双击选区或按 Enter"),
-        longShotEditorBar_);
+    auto *editorHint = new QLabel(editorHintText, longShotEditorBar_);
     editorHint->setAlignment(Qt::AlignCenter);
     editorHint->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
     editorHead->addWidget(editorHint, 1);
@@ -6593,17 +6875,34 @@ void ScreenshotOverlay::enterLongShotEditor(const QImage &image)
     connect(editorClose, &QPushButton::clicked, this, &QWidget::close);
     rightLayout->addWidget(editorClose);
     editorHead->addWidget(rightWrap);
+    }
 
     capturedEmitted_ = false;
     setCursor(Qt::CrossCursor);
     updateUndoRedo();
     updateToolbars();
-    show();
-    raise();
-    activateWindow();
+    if (!embeddedEditor_) {
+        show();
+        raise();
+        activateWindow();
+    }
     setFocus();
-    longShotEditorBar_->raise();
+    if (longShotEditorBar_) longShotEditorBar_->raise();
     update();
+}
+
+void ScreenshotOverlay::updateEmbeddedLayout()
+{
+    if (!embeddedEditor_ || longShotEditorSource_.isNull()) return;
+    virtualGeometry_ = QRect(mapToGlobal(QPoint(0, 0)), size());
+    const qreal bottomReserve = 108.0;
+    longShotEditorArea_ = QRectF(rect()).adjusted(12, 10, -12, -bottomReserve);
+    longShotEditorFitScale_ = qMax<qreal>(0.01, qMin<qreal>(1.0,
+        qMin(longShotEditorArea_.width() / qMax(1, longShotEditorSource_.width()),
+             longShotEditorArea_.height() / qMax(1, longShotEditorSource_.height()))));
+    longShotEditorScale_ = longShotEditorFitScale_ * longShotEditorZoom_;
+    updateLongShotEditorView();
+    updateToolbars();
 }
 
 void ScreenshotOverlay::cancelLongShot()
@@ -6674,7 +6973,7 @@ void ScreenshotOverlay::startOcrAndTranslate()
         connect(textTools_, &QObject::destroyed, this, [this]{ textTools_ = nullptr; });
     }
     textTools_->beginOcrAndTranslate(image, store_ ? store_->state.ocrLanguage : 0);
-    textTools_->showNear(selection_.translated(virtualGeometry_.topLeft()));
+    textTools_->showNear(localRectToQtLogical(selection_));
 }
 
 void ScreenshotOverlay::startOcr()
@@ -6692,5 +6991,5 @@ void ScreenshotOverlay::startOcr()
         connect(textTools_, &QObject::destroyed, this, [this]{ textTools_ = nullptr; });
     }
     textTools_->beginOcr(image, store_ ? store_->state.ocrLanguage : 0);
-    textTools_->showNear(selection_.translated(virtualGeometry_.topLeft()));
+    textTools_->showNear(localRectToQtLogical(selection_));
 }

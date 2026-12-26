@@ -14,8 +14,13 @@
 #include <memory>
 
 class QWindow;
+class QScreen;
+class QWidget;
 
 namespace Win32 {
+
+    // 显示器的物理像素矩形（EnumDisplayMonitors 的 rcMonitor）
+    QRect monitorPhysicalRect(QScreen *screen);
 
     // 一块显示器的几何信息（逻辑坐标）
     struct Display {
@@ -45,6 +50,11 @@ namespace Win32 {
     // ---- 窗口工具 ----
     void prepareOverlay(QWindow *w);              // 置顶工具窗口（不抢焦点、不进任务栏）
     void setMousePassthrough(QWindow *w, bool pass); // WS_EX_TRANSPARENT
+
+    // 原生窗口拖动：按物理像素记录光标到窗口左上角的偏移并移动窗口，
+    // 避开 Qt 逻辑坐标在多屏不同缩放 / 排列下存在空隙导致的跨屏瞬移。
+    QPoint nativeWindowDragOffset(QWidget *window);
+    void moveWindowToCursor(QWidget *window, const QPoint &offset);
 
     // ---- 状态检测 ----
     bool foregroundFullscreen(QWindow *overlay);  // 前台窗口是否铺满当前屏
